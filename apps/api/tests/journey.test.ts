@@ -1,0 +1,250 @@
+/**
+ * Release 1 vertical slice against a real, migrated and seeded PostgreSQL.
+ * Each run creates its own learner, so it can be repeated safely.
+ */
+import { randomBytes } from "node:crypto";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createApp } from "../src/app";
+import { prisma } from "../src/infrastructure/database/prisma";
+import { hashPassword } from "../src/modules/auth/auth.service";
+
+const app = createApp();
+const password = process.env.SEED_PASSWORD || "ChangeMe!123";
+const run = randomBytes(4).toString("hex");
+
+async function signIn(email: string) {
+  const agent = request.agent(app);
+  const res = await agent.post("/api/v1/auth/sign-in").send({ email, password });
+  expect(res.status).toBe(200);
+  const csrf: string = res.body.csrfToken;
+  return {
+    id: res.body.user.id as string,
+    get: (url: string) => agent.get(`/api/v1${url}`),
+    post: (url: string, body: object = {}) => agent.post(`/api/v1${url}`).set("x-csrf-token", csrf).send(body),
+    raw: agent,
+  };
+}
+
+async function makeUser(email: string, role: "LEARNER" | "TEACHER" | "PARENT", classroomId?: string) {
+  const r = await prisma.role.findUniqueOrThrow({ where: { name: role } });
+  const user = await prisma.user.create({
+    data: {
+      email,
+      displayName: `Test ${role} ${run}`,
+      passwordHash: await hashPassword(password),
+      roles: { create: { roleId: r.id } },
+    },
+  });
+  if (classroomId) {
+    await prisma.classroomMember.create({ data: { classroomId, userId: user.id, memberType: "LEARNER" } });
+  }
+  return user;
+}
+
+type Client = Awaited<ReturnType<typeof signIn>>;
+let learner: Client, other: Client, teacher: Client, outsider: Client, stranger: Client, admin: Client;
+let lesson: any, matching: any, answers: any[];
+
+/** Test-only: reads the answer key straight from the database. */
+async function correctAnswers(activityId: string) {
+  const qs = await prisma.question.findMany({ where: { activityId } });
+  return qs.map((q) => {
+    const key = q.answerKey as any;
+    return { questionId: q.id, answer: q.questionType === "MATCHING" ? { pairs: key.pairs } : { choice: key.correct } };
+  });
+}
+
+beforeAll(async () => {
+  const room = await prisma.classroom.findFirstOrThrow({ where: { name: "Grade 1 Blue" } });
+  await makeUser(`l1-${run}@jifunze.test`, "LEARNER", room.id);
+  await makeUser(`l2-${run}@jifunze.test`, "LEARNER", room.id);
+  await makeUser(`t-${run}@jifunze.test`, "TEACHER"); // teaches no classroom
+  await makeUser(`p-${run}@jifunze.test`, "PARENT"); // linked to no child
+  learner = await signIn(`l1-${run}@jifunze.test`);
+  other = await signIn(`l2-${run}@jifunze.test`);
+  outsider = await signIn(`t-${run}@jifunze.test`);
+  stranger = await signIn(`p-${run}@jifunze.test`);
+  teacher = await signIn("teacher@jifunze.test");
+  admin = await signIn("admin@jifunze.test");
+});
+afterAll(() => prisma.$disconnect());
+
+describe("security", () => {
+  it("requires a session", async () => {
+    expect((await request(app).get("/api/v1/learner/progress")).status).toBe(401);
+  });
+  it("sets an HTTP-only cookie", async () => {
+    const res = await request(app).post("/api/v1/auth/sign-in").send({ email: "learner@jifunze.test", password });
+    expect(res.headers["set-cookie"]?.[0]).toMatch(/HttpOnly/);
+  });
+  it("enforces roles", async () => {
+    expect((await learner.get("/admin/curriculum/versions")).status).toBe(403);
+    expect((await teacher.get("/learner/progress")).status).toBe(403);
+    expect((await learner.post("/admin/users")).status).toBe(403);
+  });
+  it("rejects writes without a CSRF token", async () => {
+    expect((await learner.raw.post("/api/v1/auth/sign-out")).status).toBe(403);
+  });
+  it("rejects foreign origins", async () => {
+    const res = await request(app).post("/api/v1/auth/sign-in").set("origin", "https://evil.test").send({});
+    expect(res.status).toBe(403);
+  });
+});
+
+describe("Release 1 learner journey", () => {
+  it("shows only the learner's grade", async () => {
+    const res = await learner.get("/learner/curriculum");
+    expect(res.body.grades.map((g: any) => g.level)).toEqual([1]);
+    const id = res.body.grades[0].learningAreas[0].strands[0].subStrands[0].outcomes[0].lessons[0].id;
+    const opened = await learner.get(`/learner/lessons/${id}`);
+    expect(opened.status).toBe(200);
+    lesson = opened.body.lesson;
+    matching = lesson.activities.find((a: any) => a.activityType === "MATCHING");
+  });
+  it("never sends the answer key", () => {
+    expect(JSON.stringify(lesson)).not.toMatch(/answerKey|answer_key|"correct"|"pairs"/);
+  });
+  it("grades on the server, awards XP once, and ignores client-sent scores", async () => {
+    const attempt = (await learner.post(`/learner/activities/${matching.id}/attempts`)).body.attempt;
+    answers = await correctAnswers(matching.id);
+    expect((await other.post(`/learner/attempts/${attempt.id}/submit`, { responses: answers })).status).toBe(404);
+
+    // Five identical submissions at the same moment.
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        learner.post(`/learner/attempts/${attempt.id}/submit`, { responses: answers, score: 0, xp: 9999 }),
+      ),
+    );
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+    expect(results.filter((r) => !r.body.duplicate)).toHaveLength(1);
+    expect(results.every((r) => r.body.score === 100)).toBe(true);
+    expect(results.reduce((s, r) => s + r.body.xpAwarded, 0)).toBe(matching.xpReward);
+    expect(await prisma.assessmentResult.count({ where: { attemptId: attempt.id } })).toBe(1);
+  });
+  it("does not award XP again on a retake, and enforces the retake limit", async () => {
+    // Parallel starts must share one open attempt.
+    const starts = await Promise.all([1, 2, 3].map(() => learner.post(`/learner/activities/${matching.id}/attempts`)));
+    expect(new Set(starts.map((s) => s.body.attempt.id)).size).toBe(1);
+    const second = await learner.post(`/learner/attempts/${starts[0]!.body.attempt.id}/submit`, { responses: answers });
+    expect(second.body.xpAwarded).toBe(0);
+    const third = (await learner.post(`/learner/activities/${matching.id}/attempts`)).body.attempt;
+    await learner.post(`/learner/attempts/${third.id}/submit`, { responses: answers });
+    expect((await learner.post(`/learner/activities/${matching.id}/attempts`)).status).toBe(409);
+  });
+  it("persists progress across a new sign-in, without over-claiming mastery", async () => {
+    let report = (await learner.get("/learner/progress")).body;
+    expect(report.lessons[0].status).toBe("IN_PROGRESS");
+
+    const quiz = lesson.activities.find((a: any) => a.id !== matching.id);
+    const attempt = (await learner.post(`/learner/activities/${quiz.id}/attempts`)).body.attempt;
+    await learner.post(`/learner/attempts/${attempt.id}/submit`, { responses: await correctAnswers(quiz.id) });
+
+    const again = await signIn(`l1-${run}@jifunze.test`);
+    report = (await again.get("/learner/progress")).body;
+    expect(report.totalXp).toBe(matching.xpReward + quiz.xpReward);
+    expect(report.lessons[0].status).toBe("COMPLETED");
+    expect(report.badges.map((b: any) => b.code).sort()).toEqual(["FIRST_QUEST", "PERFECT_SCORE"]);
+    expect(report.mastery[0]).toMatchObject({ evidenceCount: 2, level: "NOT_ENOUGH_EVIDENCE" });
+  });
+  it("lets only the assigned teacher see results", async () => {
+    const url = `/teacher/learners/${learner.id}/report`;
+    const res = await teacher.get(url);
+    expect(res.status).toBe(200);
+    expect(res.body.results.length).toBeGreaterThan(0);
+    expect((await outsider.get(url)).status).toBe(404);
+    expect((await stranger.get(`/parent/children/${learner.id}/report`)).status).toBe(404);
+  });
+  it("calls the tutor through the provider interface", async () => {
+    const res = await learner.post(`/learner/lessons/${lesson.id}/tutor`, { question: "Why do we use soap?" });
+    expect(res.body.provider).toBe("mock");
+  });
+});
+
+describe("curriculum and AI controls", () => {
+  it("imports as a hidden draft and rejects duplicates and bad answer keys", async () => {
+    const doc = {
+      name: `Test ${run}`,
+      version: "1",
+      sourceNote: "test",
+      grades: [
+        {
+          level: 2,
+          learningAreas: [
+            {
+              name: "A",
+              strands: [
+                {
+                  code: "S",
+                  title: "S",
+                  subStrands: [
+                    { code: "SS", title: "SS", outcomes: [{ code: "O", description: "Outcome", lessons: [] }] },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const res = await admin.post("/admin/curriculum/import", doc);
+    expect(res.status).toBe(201);
+    expect(res.body.version.status).toBe("DRAFT");
+    expect((await admin.post("/admin/curriculum/import", doc)).status).toBe(409);
+    const bad: any = structuredClone(doc);
+    bad.version = "2";
+    bad.grades[0].learningAreas[0].strands[0].subStrands[0].outcomes[0].lessons = [
+      {
+        title: "L",
+        content: "C",
+        activities: [
+          {
+            title: "A",
+            type: "MULTIPLE_CHOICE",
+            questions: [
+              {
+                type: "MULTIPLE_CHOICE",
+                content: "Q",
+                options: [
+                  { key: "a", content: "1" },
+                  { key: "b", content: "2" },
+                ],
+                answer: { correct: "z" },
+              },
+            ],
+          },
+        ],
+      },
+    ];
+    expect((await admin.post("/admin/curriculum/import", bad)).status).toBe(400);
+    await prisma.curriculumVersion.delete({ where: { id: res.body.version.id } });
+  });
+  it("answers duplicate codes with 409 and saves nothing", async () => {
+    const strand = {
+      code: "S",
+      title: "S",
+      subStrands: [{ code: "SS", title: "SS", outcomes: [{ code: "O", description: "D" }] }],
+    };
+    const name = `Dup ${run}`;
+    const res = await admin.post("/admin/curriculum/import", {
+      name,
+      version: "1",
+      sourceNote: "test",
+      grades: [{ level: 3, learningAreas: [{ name: "A", strands: [strand, strand] }] }],
+    });
+    expect(res.status).toBe(409);
+    expect(await prisma.curriculumVersion.count({ where: { name } })).toBe(0);
+  });
+  it("keeps AI output as a draft until reviewed, once", async () => {
+    const outcome = await prisma.learningOutcome.findFirstOrThrow();
+    const gen = (await admin.post("/admin/ai/generations", { outcomeId: outcome.id })).body.generation;
+    expect(gen.status).toBe("DRAFT");
+    expect((await admin.post(`/admin/ai/generations/${gen.id}/review`, { decision: "APPROVED" })).status).toBe(200);
+    expect((await admin.post(`/admin/ai/generations/${gen.id}/review`, { decision: "REJECTED" })).status).toBe(409);
+  });
+  it("labels unfinished endpoints with their ticket", async () => {
+    const res = await learner.get("/learner/quests");
+    expect(res.status).toBe(501);
+    expect(res.body.error.ticket).toBe("JQ-505");
+  });
+});

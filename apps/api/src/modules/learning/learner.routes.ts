@@ -1,0 +1,42 @@
+import { Router } from "express";
+import { submitAttemptSchema, tutorSchema } from "@jq/validation";
+import { requireAuth, requireRole } from "../../middleware/auth";
+import { todo } from "../../shared/todo";
+import { publishedTree } from "../curriculum/curriculum.service";
+import { learnerGradeLevels } from "../schools/schools.service";
+import { startAttempt, submitAttempt } from "../assessments/assessment.service";
+import { getLearnerReport } from "../progress/progress.service";
+import { askTutor } from "../ai/ai.service";
+import * as learning from "./learning.service";
+
+export const learnerRoutes = Router();
+learnerRoutes.use(requireAuth, requireRole("LEARNER"));
+
+learnerRoutes.get("/curriculum", async (req, res) => {
+  res.json({ grades: await publishedTree(await learnerGradeLevels(req.auth!.userId)) });
+});
+learnerRoutes.get("/lessons/:id", async (req, res) => {
+  const id = String(req.params.id);
+  const lesson = await learning.getLessonForLearner(id, req.auth!.userId);
+  await learning.markLessonStarted(req.auth!.userId, id);
+  res.json({ lesson });
+});
+learnerRoutes.post("/activities/:id/attempts", async (req, res) => {
+  res.status(201).json({ attempt: await startAttempt(String(req.params.id), req.auth!.userId) });
+});
+learnerRoutes.post("/attempts/:id/submit", async (req, res) => {
+  const { responses } = submitAttemptSchema.parse(req.body);
+  res.json(await submitAttempt(String(req.params.id), req.auth!.userId, responses));
+});
+learnerRoutes.get("/progress", async (req, res) => {
+  res.json(await getLearnerReport(req.auth!.userId));
+});
+learnerRoutes.post("/lessons/:id/tutor", async (req, res) => {
+  const { question } = tutorSchema.parse(req.body);
+  res.json(await askTutor(req.auth!, String(req.params.id), question));
+});
+learnerRoutes.get("/quests", todo("JQ-505", "AI & Gamification", "Quest list and quest progress"));
+learnerRoutes.get(
+  "/leaderboard",
+  todo("JQ-509", "AI & Gamification", "Optional, opt-in leaderboard. No full names or performance detail."),
+);

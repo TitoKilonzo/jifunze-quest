@@ -1,0 +1,26 @@
+import { defineConfig } from "vitest/config";
+import { readFileSync, existsSync } from "node:fs";
+
+const env: Record<string, string> = {};
+const file = new URL("../../.env", import.meta.url);
+if (existsSync(file)) {
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+    if (m) env[m[1]!] = m[2]!.replace(/^"|"$/g, "");
+  }
+}
+
+export default defineConfig({
+  test: {
+    // Real variables (CI) win over .env. Tests never call a real AI provider.
+    env: {
+      ...env,
+      ...(process.env as Record<string, string>),
+      NODE_ENV: "test",
+      AI_ROUTE_TUTOR: "mock",
+      AI_ROUTE_GENERATION: "mock",
+    },
+    fileParallelism: false,
+    testTimeout: 20_000,
+  },
+});

@@ -1,0 +1,63 @@
+{
+  "name": "Jifunze Quest Demo Curriculum",
+  "version": "0.1.0",
+  "sourceNote": "DEMO CONTENT written to test the software. NOT verified against official KICD curriculum designs. DEMO- codes are not official codes.",
+  "grades": [{
+    "level": 1,
+    "learningAreas": [{
+      "name": "Environmental Activities",
+      "strands": [{
+        "code": "DEMO-S1", "title": "Social Environment",
+        "subStrands": [{
+          "code": "DEMO-SS1", "title": "Cleaning My Body",
+          "outcomes": [{
+            "code": "DEMO-ENV-G1-01",
+            "description": "The learner can name items used to keep the body clean and say when to use them.",
+            "lessons": [{
+              "title": "Cleaning My Body",
+              "content": "We keep our bodies clean to stay healthy.\n\nWe wash our hands with clean water and soap, before we eat and after we use the toilet.\n\nWe brush our teeth with a toothbrush.\n\nWe dry our bodies with a clean towel.\n\nWe tidy our hair with a comb.",
+              "activities": [
+                {
+                  "title": "Match the cleaning item", "type": "MATCHING", "passMark": 75, "maxAttempts": 3, "xpReward": 20,
+                  "questions": [{
+                    "type": "MATCHING", "content": "Match each job to the thing we use.",
+                    "options": [
+                      { "key": "p1", "side": "PROMPT", "content": "Brush teeth" },
+                      { "key": "p2", "side": "PROMPT", "content": "Wash hands" },
+                      { "key": "p3", "side": "PROMPT", "content": "Dry the body" },
+                      { "key": "p4", "side": "PROMPT", "content": "Tidy hair" },
+                      { "key": "t1", "side": "TARGET", "content": "Toothbrush" },
+                      { "key": "t2", "side": "TARGET", "content": "Soap and water" },
+                      { "key": "t3", "side": "TARGET", "content": "Towel" },
+                      { "key": "t4", "side": "TARGET", "content": "Comb" }
+                    ],
+                    "answer": { "pairs": { "p1": "t1", "p2": "t2", "p3": "t3", "p4": "t4" } }
+                  }]
+                },
+                {
+                  "title": "Clean habits quiz", "type": "MIXED", "passMark": 50, "maxAttempts": 3, "xpReward": 10,
+                  "questions": [
+                    {
+                      "type": "MULTIPLE_CHOICE", "content": "When should you wash your hands?",
+                      "options": [
+                        { "key": "a", "content": "Before eating" },
+                        { "key": "b", "content": "Only on Sunday" },
+                        { "key": "c", "content": "Never" }
+                      ],
+                      "answer": { "correct": "a" }
+                    },
+                    {
+                      "type": "TRUE_FALSE", "content": "It is good to share your toothbrush.",
+                      "options": [ { "key": "t", "content": "True" }, { "key": "f", "content": "False" } ],
+                      "answer": { "correct": "f" }
+                    }
+                  ]
+                }
+              ]
+            }]
+          }]
+        }]
+      }]
+    }]
+  }]
+}

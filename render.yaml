@@ -1,0 +1,14 @@
+# Starting point for the API on Render. Not yet deployed or tested (JQ-801).
+services:
+  - type: web
+    name: jifunze-quest-api
+    runtime: node
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm db:generate
+    preDeployCommand: pnpm db:migrate
+    startCommand: pnpm --filter @jq/api start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: DATABASE_URL, sync: false }
+      - { key: WEB_ORIGIN, sync: false }
+      - { key: TRUST_PROXY, value: "1" }

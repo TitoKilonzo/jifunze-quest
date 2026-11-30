@@ -1,0 +1,60 @@
+import express, { Router } from "express";
+import cookieParser from "cookie-parser";
+import helmet from "helmet";
+import cors from "cors";
+import { rateLimit } from "express-rate-limit";
+import { env } from "./config/env";
+import { prisma } from "./infrastructure/database/prisma";
+import { checkOrigin, requireAuth, requireRole } from "./middleware/auth";
+import { errorHandler } from "./middleware/error";
+import { authRoutes } from "./modules/auth/auth.routes";
+import { learnerRoutes } from "./modules/learning/learner.routes";
+import { teacherRoutes, parentRoutes } from "./modules/schools/schools.routes";
+import { curriculumAdminRoutes } from "./modules/curriculum/curriculum.routes";
+import { aiAdminRoutes } from "./modules/ai/ai.routes";
+import { userAdminRoutes } from "./modules/users/users.routes";
+import { analyticsAdminRoutes } from "./modules/analytics/analytics.routes";
+import { notificationRoutes } from "./modules/notifications/notifications.routes";
+
+export function createApp() {
+  const app = express();
+  app.set("trust proxy", env.TRUST_PROXY);
+  app.use(helmet());
+  app.use(cors({ origin: env.WEB_ORIGIN.split(","), credentials: true }));
+  // High ceiling: many children in one school share an IP address.
+  app.use(rateLimit({ windowMs: 60_000, limit: 600 }));
+  app.use(express.json({ limit: "1mb" }));
+  app.use(cookieParser());
+  app.use(checkOrigin);
+  app.use("/api", (_req, res, next) => {
+    res.set("cache-control", "no-store");
+    next();
+  });
+
+  app.get("/api/v1/health", async (_req, res) => {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: "ok" });
+  });
+
+  const admin = Router();
+  admin.use(requireAuth, requireRole("ADMIN"));
+  admin.use("/curriculum", curriculumAdminRoutes);
+  admin.use("/ai", aiAdminRoutes);
+  admin.use(userAdminRoutes);
+  admin.use(analyticsAdminRoutes);
+
+  const v1 = Router();
+  v1.use("/auth", authRoutes);
+  v1.use("/learner", learnerRoutes);
+  v1.use("/teacher", teacherRoutes);
+  v1.use("/parent", parentRoutes);
+  v1.use("/admin", admin);
+  v1.use("/notifications", notificationRoutes);
+  app.use("/api/v1", v1);
+
+  app.use((_req, res) => {
+    res.status(404).json({ error: { code: "NOT_FOUND", message: "No such route" } });
+  });
+  app.use(errorHandler);
+  return app;
+}

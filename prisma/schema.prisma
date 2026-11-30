@@ -1,0 +1,633 @@
+// Jifunze Quest - the ONLY Prisma schema. Do not create a second one.
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client" // pure TS client + pg driver adapter (no native query engine)
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum RoleName {
+  LEARNER
+  TEACHER
+  PARENT
+  ADMIN
+}
+
+enum MemberType {
+  LEARNER
+  TEACHER
+}
+
+enum PublishStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ActivityType {
+  MATCHING
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  ORDERING
+  IMAGE
+  AUDIO
+  MIXED
+}
+
+enum QuestionType {
+  MATCHING
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  ORDERING
+  IMAGE
+  AUDIO
+}
+
+enum AttemptStatus {
+  CREATED
+  IN_PROGRESS
+  SUBMITTED
+  GRADED
+}
+
+enum CompletionStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum MasteryLevel {
+  NOT_ENOUGH_EVIDENCE
+  DEVELOPING
+  PROFICIENT
+  MASTERED
+}
+
+enum GenerationStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  PUBLISHED
+}
+
+enum ReviewDecision {
+  APPROVED
+  REJECTED
+}
+
+enum QuestStatus {
+  ASSIGNED
+  COMPLETED
+}
+
+// ---------- Identity and organisation ----------
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique @map("email")
+  passwordHash String     @map("password_hash")
+  displayName  String     @map("display_name")
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  roles          UserRole[]
+  sessions       Session[]
+  memberships    SchoolMembership[]
+  classrooms     ClassroomMember[]
+  wards          GuardianRelationship[] @relation("guardian")
+  guardians      GuardianRelationship[] @relation("learner")
+  attempts       AssessmentAttempt[]
+  lessonProgress LessonProgress[]
+  xp             XpTransaction[]
+  badges         LearnerBadge[]
+  mastery        LearnerMastery[]
+  evidence       MasteryEvidence[]
+  quests         QuestAssignment[]
+  aiInteractions AiInteraction[]
+  aiReviews      AiReview[]
+  auditLogs      AuditLog[]
+
+  @@map("users")
+}
+
+model Role {
+  id    String     @id @default(cuid())
+  name  RoleName   @unique
+  users UserRole[]
+
+  @@map("roles")
+}
+
+model UserRole {
+  userId String @map("user_id")
+  roleId String @map("role_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id])
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique @map("token_hash")
+  csrfToken String   @map("csrf_token")
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model School {
+  id          String             @id @default(cuid())
+  name        String
+  code        String             @unique
+  memberships SchoolMembership[]
+  classrooms  Classroom[]
+
+  @@map("schools")
+}
+
+model SchoolMembership {
+  userId         String     @map("user_id")
+  schoolId       String     @map("school_id")
+  membershipType MemberType @map("membership_type")
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  school         School     @relation(fields: [schoolId], references: [id])
+
+  @@id([userId, schoolId])
+  @@map("school_memberships")
+}
+
+model Classroom {
+  id         String            @id @default(cuid())
+  schoolId   String            @map("school_id")
+  // Grade LEVEL (1-9), not a grade row id: rows belong to one curriculum version.
+  gradeLevel Int               @map("grade_level")
+  name       String
+  school     School            @relation(fields: [schoolId], references: [id])
+  members    ClassroomMember[]
+
+  @@unique([schoolId, name])
+  @@index([schoolId])
+  @@map("classrooms")
+}
+
+model ClassroomMember {
+  classroomId String     @map("classroom_id")
+  userId      String     @map("user_id")
+  memberType  MemberType @map("member_type")
+  classroom   Classroom  @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([classroomId, userId])
+  @@index([userId])
+  @@map("classroom_members")
+}
+
+model GuardianRelationship {
+  guardianId   String @map("guardian_id")
+  learnerId    String @map("learner_id")
+  relationship String
+  guardian     User   @relation("guardian", fields: [guardianId], references: [id], onDelete: Cascade)
+  learner      User   @relation("learner", fields: [learnerId], references: [id], onDelete: Cascade)
+
+  @@id([guardianId, learnerId])
+  @@index([learnerId])
+  @@map("guardian_relationships")
+}
+
+// ---------- Curriculum ----------
+model CurriculumVersion {
+  id          String        @id @default(cuid())
+  name        String
+  version     String
+  status      PublishStatus @default(DRAFT)
+  sourceNote  String        @map("source_note")
+  publishedAt DateTime?     @map("published_at")
+  grades      Grade[]
+
+  @@unique([name, version])
+  @@map("curriculum_versions")
+}
+
+model Grade {
+  id                  String            @id @default(cuid())
+  curriculumVersionId String            @map("curriculum_version_id")
+  level               Int
+  curriculumVersion   CurriculumVersion @relation(fields: [curriculumVersionId], references: [id], onDelete: Cascade)
+  learningAreas       LearningArea[]
+
+  @@unique([curriculumVersionId, level])
+  @@map("grades")
+}
+
+model LearningArea {
+  id      String   @id @default(cuid())
+  gradeId String   @map("grade_id")
+  name    String
+  grade   Grade    @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+  strands Strand[]
+
+  @@unique([gradeId, name])
+  @@index([gradeId])
+  @@map("learning_areas")
+}
+
+model Strand {
+  id             String       @id @default(cuid())
+  learningAreaId String       @map("learning_area_id")
+  code           String
+  title          String
+  learningArea   LearningArea @relation(fields: [learningAreaId], references: [id], onDelete: Cascade)
+  subStrands     SubStrand[]
+
+  @@unique([learningAreaId, code])
+  @@index([learningAreaId])
+  @@map("strands")
+}
+
+model SubStrand {
+  id       String            @id @default(cuid())
+  strandId String            @map("strand_id")
+  code     String
+  title    String
+  strand   Strand            @relation(fields: [strandId], references: [id], onDelete: Cascade)
+  outcomes LearningOutcome[]
+
+  @@unique([strandId, code])
+  @@index([strandId])
+  @@map("sub_strands")
+}
+
+model LearningOutcome {
+  id           String              @id @default(cuid())
+  subStrandId  String              @map("sub_strand_id")
+  code         String
+  description  String
+  subStrand    SubStrand           @relation(fields: [subStrandId], references: [id], onDelete: Cascade)
+  lessons      Lesson[]
+  competencies OutcomeCompetency[]
+  values       OutcomeValue[]
+  mastery      LearnerMastery[]
+  evidence     MasteryEvidence[]
+
+  @@unique([subStrandId, code])
+  @@index([subStrandId])
+  @@map("learning_outcomes")
+}
+
+model Competency {
+  id          String              @id @default(cuid())
+  name        String              @unique
+  description String
+  outcomes    OutcomeCompetency[]
+
+  @@map("competencies")
+}
+
+model Value {
+  id          String         @id @default(cuid())
+  name        String         @unique
+  description String
+  outcomes    OutcomeValue[]
+
+  @@map("values")
+}
+
+model OutcomeCompetency {
+  outcomeId    String          @map("outcome_id")
+  competencyId String          @map("competency_id")
+  outcome      LearningOutcome @relation(fields: [outcomeId], references: [id], onDelete: Cascade)
+  competency   Competency      @relation(fields: [competencyId], references: [id])
+
+  @@id([outcomeId, competencyId])
+  @@map("outcome_competencies")
+}
+
+model OutcomeValue {
+  outcomeId String          @map("outcome_id")
+  valueId   String          @map("value_id")
+  outcome   LearningOutcome @relation(fields: [outcomeId], references: [id], onDelete: Cascade)
+  value     Value           @relation(fields: [valueId], references: [id])
+
+  @@id([outcomeId, valueId])
+  @@map("outcome_values")
+}
+
+// ---------- Learning and assessment ----------
+model Lesson {
+  id         String           @id @default(cuid())
+  outcomeId  String           @map("outcome_id")
+  title      String
+  content    String
+  status     PublishStatus    @default(DRAFT)
+  outcome    LearningOutcome  @relation(fields: [outcomeId], references: [id], onDelete: Cascade)
+  activities Activity[]
+  progress   LessonProgress[]
+
+  @@index([outcomeId])
+  @@map("lessons")
+}
+
+model Activity {
+  id           String              @id @default(cuid())
+  lessonId     String              @map("lesson_id")
+  title        String
+  activityType ActivityType        @map("activity_type")
+  passMark     Int                 @default(70) @map("pass_mark")
+  maxAttempts  Int                 @default(3) @map("max_attempts")
+  xpReward     Int                 @default(10) @map("xp_reward")
+  lesson       Lesson              @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  questions    Question[]
+  attempts     AssessmentAttempt[]
+
+  @@index([lessonId])
+  @@map("activities")
+}
+
+model Question {
+  id           String            @id @default(cuid())
+  activityId   String            @map("activity_id")
+  questionType QuestionType      @map("question_type")
+  content      String
+  position     Int
+  // SERVER ONLY. Never select this in a learner-facing query.
+  answerKey    Json              @map("answer_key")
+  activity     Activity          @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  options      QuestionOption[]
+  responses    LearnerResponse[]
+
+  @@unique([activityId, position])
+  @@map("questions")
+}
+
+model QuestionOption {
+  id         String   @id @default(cuid())
+  questionId String   @map("question_id")
+  // Stable key used by responses, e.g. "a". MATCHING uses side = PROMPT | TARGET.
+  key        String
+  side       String?
+  content    String
+  position   Int
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, key])
+  @@map("question_options")
+}
+
+model AssessmentAttempt {
+  id            String            @id @default(cuid())
+  learnerId     String            @map("learner_id")
+  activityId    String            @map("activity_id")
+  attemptNumber Int               @map("attempt_number")
+  status        AttemptStatus     @default(CREATED)
+  startedAt     DateTime          @default(now()) @map("started_at")
+  submittedAt   DateTime?         @map("submitted_at")
+  learner       User              @relation(fields: [learnerId], references: [id])
+  activity      Activity          @relation(fields: [activityId], references: [id])
+  responses     LearnerResponse[]
+  result        AssessmentResult?
+
+  @@unique([learnerId, activityId, attemptNumber])
+  @@index([learnerId])
+  @@map("assessment_attempts")
+}
+
+model LearnerResponse {
+  id         String            @id @default(cuid())
+  attemptId  String            @map("attempt_id")
+  questionId String            @map("question_id")
+  response   Json
+  isCorrect  Boolean           @map("is_correct")
+  attempt    AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question   Question          @relation(fields: [questionId], references: [id])
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+  @@map("learner_responses")
+}
+
+model AssessmentResult {
+  id        String            @id @default(cuid())
+  attemptId String            @unique @map("attempt_id")
+  score     Int
+  passed    Boolean
+  feedback  String
+  gradedAt  DateTime          @default(now()) @map("graded_at")
+  attempt   AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@map("assessment_results")
+}
+
+model LessonProgress {
+  learnerId        String           @map("learner_id")
+  lessonId         String           @map("lesson_id")
+  completionStatus CompletionStatus @map("completion_status")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+  learner          User             @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  lesson           Lesson           @relation(fields: [lessonId], references: [id])
+
+  @@id([learnerId, lessonId])
+  @@map("lesson_progress")
+}
+
+// ---------- Gamification and progress ----------
+model Quest {
+  id          String            @id @default(cuid())
+  title       String
+  description String
+  criteria    Json
+  assignments QuestAssignment[]
+
+  @@map("quests")
+}
+
+model QuestAssignment {
+  id        String      @id @default(cuid())
+  questId   String      @map("quest_id")
+  learnerId String      @map("learner_id")
+  status    QuestStatus @default(ASSIGNED)
+  quest     Quest       @relation(fields: [questId], references: [id])
+  learner   User        @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+
+  @@unique([questId, learnerId])
+  @@map("quest_assignments")
+}
+
+model Badge {
+  id       String         @id @default(cuid())
+  code     String         @unique
+  name     String
+  criteria Json
+  learners LearnerBadge[]
+
+  @@map("badges")
+}
+
+model LearnerBadge {
+  learnerId String   @map("learner_id")
+  badgeId   String   @map("badge_id")
+  awardedAt DateTime @default(now()) @map("awarded_at")
+  learner   User     @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  badge     Badge    @relation(fields: [badgeId], references: [id])
+
+  @@id([learnerId, badgeId])
+  @@map("learner_badges")
+}
+
+model XpTransaction {
+  id         String   @id @default(cuid())
+  learnerId  String   @map("learner_id")
+  sourceType String   @map("source_type")
+  sourceId   String   @map("source_id")
+  points     Int
+  createdAt  DateTime @default(now()) @map("created_at")
+  learner    User     @relation(fields: [learnerId], references: [id])
+
+  // Reward integrity: one award per learner per source.
+  @@unique([learnerId, sourceType, sourceId])
+  @@index([learnerId])
+  @@map("xp_transactions")
+}
+
+model Level {
+  id          String @id @default(cuid())
+  name        String @unique
+  xpThreshold Int    @unique @map("xp_threshold")
+
+  @@map("levels")
+}
+
+model MasteryEvidence {
+  id         String          @id @default(cuid())
+  learnerId  String          @map("learner_id")
+  outcomeId  String          @map("outcome_id")
+  sourceType String          @map("source_type")
+  sourceId   String          @map("source_id")
+  score      Int
+  createdAt  DateTime        @default(now()) @map("created_at")
+  learner    User            @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  outcome    LearningOutcome @relation(fields: [outcomeId], references: [id])
+
+  @@unique([learnerId, outcomeId, sourceType, sourceId])
+  @@map("mastery_evidence")
+}
+
+model LearnerMastery {
+  learnerId     String          @map("learner_id")
+  outcomeId     String          @map("outcome_id")
+  masteryLevel  MasteryLevel    @map("mastery_level")
+  evidenceCount Int             @map("evidence_count")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+  learner       User            @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  outcome       LearningOutcome @relation(fields: [outcomeId], references: [id])
+
+  @@id([learnerId, outcomeId])
+  @@index([learnerId])
+  @@map("learner_mastery")
+}
+
+// ---------- AI management ----------
+model AiProvider {
+  id           String    @id @default(cuid())
+  providerName String    @unique @map("provider_name")
+  enabled      Boolean   @default(true)
+  models       AiModel[]
+
+  @@map("ai_providers")
+}
+
+model AiModel {
+  id           String          @id @default(cuid())
+  providerId   String          @map("provider_id")
+  modelName    String          @map("model_name")
+  provider     AiProvider      @relation(fields: [providerId], references: [id])
+  interactions AiInteraction[]
+  generations  AiGeneration[]
+  usage        AiUsageLog[]
+
+  @@unique([providerId, modelName])
+  @@map("ai_models")
+}
+
+model AiPromptVersion {
+  id         String @id @default(cuid())
+  promptName String @map("prompt_name")
+  version    Int
+  template   String
+
+  @@unique([promptName, version])
+  @@map("ai_prompt_versions")
+}
+
+model AiInteraction {
+  id            String   @id @default(cuid())
+  learnerId     String   @map("learner_id")
+  modelId       String   @map("model_id")
+  requestType   String   @map("request_type")
+  promptVersion String   @map("prompt_version")
+  createdAt     DateTime @default(now()) @map("created_at")
+  learner       User     @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  model         AiModel  @relation(fields: [modelId], references: [id])
+
+  @@index([learnerId, createdAt])
+  @@map("ai_interactions")
+}
+
+model AiGeneration {
+  id            String           @id @default(cuid())
+  modelId       String           @map("model_id")
+  promptVersion String           @map("prompt_version")
+  content       Json
+  status        GenerationStatus @default(DRAFT)
+  createdAt     DateTime         @default(now()) @map("created_at")
+  model         AiModel          @relation(fields: [modelId], references: [id])
+  reviews       AiReview[]
+
+  @@map("ai_generations")
+}
+
+model AiReview {
+  id           String         @id @default(cuid())
+  generationId String         @map("generation_id")
+  reviewerId   String         @map("reviewer_id")
+  decision     ReviewDecision
+  createdAt    DateTime       @default(now()) @map("created_at")
+  generation   AiGeneration   @relation(fields: [generationId], references: [id], onDelete: Cascade)
+  reviewer     User           @relation(fields: [reviewerId], references: [id])
+
+  @@map("ai_reviews")
+}
+
+model AiUsageLog {
+  id           String   @id @default(cuid())
+  modelId      String   @map("model_id")
+  tokens       Int
+  costEstimate Decimal  @default(0) @map("cost_estimate") @db.Decimal(12, 6)
+  createdAt    DateTime @default(now()) @map("created_at")
+  model        AiModel  @relation(fields: [modelId], references: [id])
+
+  @@index([createdAt])
+  @@map("ai_usage_logs")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String   @map("actor_id")
+  action    String
+  target    String
+  createdAt DateTime @default(now()) @map("created_at")
+  actor     User     @relation(fields: [actorId], references: [id])
+
+  @@map("audit_logs")
+}

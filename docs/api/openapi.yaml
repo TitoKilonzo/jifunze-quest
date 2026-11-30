@@ -1,0 +1,75 @@
+openapi: 3.0.3
+info:
+  title: Jifunze Quest API
+  version: 0.1.0
+  description: |
+    Implemented endpoints only. Stub routes return 501 and are listed in docs/BACKLOG.md.
+    Signed-in POST requests need the x-csrf-token header (from sign-in or /auth/me).
+    Errors: { "error": { "code": string, "message": string } }.
+    Request bodies are defined by the Zod schemas in packages/validation.
+servers: [{ url: /api/v1 }]
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: jq_session }
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: string } }
+    learnerId: { name: learnerId, in: path, required: true, schema: { type: string } }
+    csrf: { name: x-csrf-token, in: header, required: true, schema: { type: string } }
+security: [{ session: [] }]
+paths:
+  /health:
+    get: { summary: Health check, security: [], responses: { "200": { description: "OK" } } }
+  /auth/sign-in:
+    post:
+      summary: Sign in (sets the session cookie)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string } } }
+      responses: { "200": { description: "user and csrfToken" }, "401": { description: "Bad credentials" }, "429": { description: "Rate limited" } }
+  /auth/me:
+    get: { summary: Current user, responses: { "200": { description: "user and csrfToken" }, "401": { description: "Not signed in" } } }
+  /auth/sign-out:
+    post: { summary: Sign out, parameters: [{ $ref: "#/components/parameters/csrf" }], responses: { "204": { description: "Signed out" } } }
+  /learner/curriculum:
+    get: { summary: "LEARNER: published tree for own grade", responses: { "200": { description: "grades" } } }
+  /learner/lessons/{id}:
+    get: { summary: "LEARNER: lesson without answer keys; marks it started", parameters: [{ $ref: "#/components/parameters/id" }], responses: { "200": { description: "lesson" }, "404": { description: "Not visible" } } }
+  /learner/activities/{id}/attempts:
+    post: { summary: "LEARNER: start or resume an attempt", parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }], responses: { "201": { description: "attempt" }, "409": { description: "No tries left" } } }
+  /learner/attempts/{id}/submit:
+    post:
+      summary: "LEARNER: submit and grade (safe to repeat)"
+      parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [responses], properties: { responses: { type: array, items: { type: object } } } }
+            example: { responses: [{ questionId: q1, answer: { choice: abc } }, { questionId: q2, answer: { pairs: { k1: k9 } } }] }
+      responses: { "200": { description: "score, passed, feedback, per-question result, rewards" }, "400": { description: "Invalid answers" }, "404": { description: "Not your attempt" } }
+  /learner/progress:
+    get: { summary: "LEARNER: own report", responses: { "200": { description: "report" } } }
+  /learner/lessons/{id}/tutor:
+    post: { summary: "LEARNER: ask the tutor (mock by default). Body { question }", parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }], responses: { "200": { description: "reply" }, "429": { description: "Daily limit" }, "503": { description: "No provider available" } } }
+  /teacher/classrooms:
+    get: { summary: "TEACHER: own classrooms", responses: { "200": { description: "classrooms" } } }
+  /teacher/learners/{learnerId}/report:
+    get: { summary: "TEACHER: report for a learner in own classroom", parameters: [{ $ref: "#/components/parameters/learnerId" }], responses: { "200": { description: "report" }, "404": { description: "Not your learner" } } }
+  /parent/children:
+    get: { summary: "PARENT: linked children", responses: { "200": { description: "children" } } }
+  /parent/children/{learnerId}/report:
+    get: { summary: "PARENT: report for a linked child", parameters: [{ $ref: "#/components/parameters/learnerId" }], responses: { "200": { description: "report" }, "404": { description: "Not linked" } } }
+  /admin/curriculum/versions:
+    get: { summary: "ADMIN: list versions", responses: { "200": { description: "versions" } } }
+  /admin/curriculum/import:
+    post: { summary: "ADMIN: import a new draft (format - prisma/seed/content/grade1-demo.json)", parameters: [{ $ref: "#/components/parameters/csrf" }], responses: { "201": { description: "version" }, "400": { description: "Invalid" }, "409": { description: "Version exists" } } }
+  /admin/curriculum/versions/{id}/publish:
+    post: { summary: "ADMIN: publish a draft", parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }], responses: { "200": { description: "version" }, "409": { description: "Not a draft" } } }
+  /admin/ai/generations:
+    get: { summary: "ADMIN: list drafts", responses: { "200": { description: "generations" } } }
+    post: { summary: "ADMIN: create a question draft. Body { outcomeId }", parameters: [{ $ref: "#/components/parameters/csrf" }], responses: { "201": { description: "generation" } } }
+  /admin/ai/generations/{id}/review:
+    post: { summary: "ADMIN: approve or reject. Body { decision }", parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }], responses: { "200": { description: "review" }, "409": { description: "Already reviewed" } } }

@@ -1,0 +1,50 @@
+# Architecture
+
+A modular monolith: one React app and one Express API over one PostgreSQL database.
+
+```mermaid
+flowchart TB
+  U[Learner / Teacher / Parent / Admin] --> W[React web app]
+  W -->|same-origin /api/v1| S[Security: origin, session, CSRF, roles, rate limits]
+  S --> M[Domain modules]
+  M --> DB[(PostgreSQL via Prisma)]
+  M --> G[AI orchestrator]
+  G --> P[Provider adapters: A, B, C or mock]
+  M -.planned.-> O[(Object storage)]
+```
+
+## Modules
+
+| Module | Owns | Calls | State |
+|---|---|---|---|
+| auth | accounts, sessions | database | working |
+| users | user administration | auth | stub |
+| schools | classrooms, guardians, "who can see this learner" | progress (report routes) | read paths working |
+| curriculum | versions, outcomes, import, publish | database | working (core) |
+| learning | learner lesson view | schools | working (core) |
+| assessments | attempts, scoring | learning, progress, gamification | working (core) |
+| gamification | XP, badges, levels | database | working (core) |
+| progress | lesson progress, mastery, reports | gamification | working (core) |
+| ai | tutor, drafts, review, routing | learning, ai-providers | mock only |
+| analytics, notifications | | | stubs |
+
+`learning/learner.routes.ts` is the learner-facing route file; it calls several services.
+
+**Boundary rule:** change another module's data only through its service. Some read paths still join across tables for efficiency (for example the curriculum filter in learning, the lesson-completion count in progress, and role lookups). The rule is a review convention; nothing enforces it automatically.
+
+## The submit transaction
+
+`submitAttempt` takes a per-learner database lock, then in **one transaction**: checks ownership and state, scores, stores responses and the result, records mastery evidence and lesson progress, and awards XP and badges. A repeat returns the stored result and awards nothing.
+
+## Hosting
+
+The web app calls `/api` on its own origin. In development Vite proxies it; on Vercel `apps/web/vercel.json` rewrites it to Render. This keeps the session cookie first-party. Replace the placeholder URL in that file, and set `WEB_ORIGIN` to the web address.
+
+## Known design limits
+
+- A new curriculum version creates new activity IDs, so XP and mastery evidence could be earned again (JQ-211).
+- Published versions are immutable only because no edit endpoint exists. The database does not enforce it (JQ-210).
+- Rate limits are held in memory, so they are per API instance.
+- AI daily limits are soft under parallel requests (JQ-611).
+- Expired sessions are rejected but not yet deleted.
+- Audit logs cover curriculum import and publish only.

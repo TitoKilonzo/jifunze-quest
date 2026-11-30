@@ -1,0 +1,43 @@
+# Milestone tracker
+
+**5 of 24 complete.** "Partial" means the Release 1 path works but the milestone is not finished.
+
+| # | Milestone | Status |
+|---|---|---|
+| 1 | Approve system architecture | To do (team) |
+| 2 | Approve database ERD | To do (team) |
+| 3 | Approve module contracts and API conventions | To do (team) |
+| 4 | Create architecture decision records | **Done** (status: proposed) |
+| 5 | Create GitHub monorepo | Partial: code ready, not pushed |
+| 6 | Configure React and Express | **Done** |
+| 7 | Configure PostgreSQL and Prisma | **Done** (see README checks) |
+| 8 | Configure authentication and RBAC | **Done** (core; account features in backlog) |
+| 9 | Set up CI/CD | Partial: CI written, not run; no CD |
+| 10 | Build curriculum engine | Partial |
+| 11 | Build lesson engine | Partial |
+| 12 | Build question engine | Partial |
+| 13 | Build assessment engine | Partial |
+| 14 | Build learner dashboard | Partial |
+| 15 | Build XP ledger | **Done** (see JQ-211) |
+| 16 | Build badges and quests | Partial: badges only |
+| 17 | Build mastery tracking | Partial |
+| 18 | Integrate multiple AI providers | Partial: interface and mock only |
+| 19 | Implement AI content review | Partial: API only |
+| 20 | Build teacher and parent portals | Partial |
+| 21 | Complete automated tests | Partial |
+| 22 | Verify security and child protection | To do |
+| 23 | Deploy staging application | To do |
+| 24 | Conduct end-to-end demonstration | To do (team) |
+
+## Suggested order (relative weeks from kickoff)
+
+| Weeks | Focus | Tickets |
+|---|---|---|
+| 1 | Everyone runs the quick start; approve design; GitHub, CI, staging | JQ-809, JQ-110, JQ-801 |
+| 2-4 | Accounts, content approval, verified content, version identity | JQ-105, 108, 109, 208, 209, 211 |
+| 5-7 | More question types, quests, school management, assignments | JQ-304, 305, 505, 506, 701, 703 |
+| 8 | AI safety first, then real providers | JQ-612, 610, 605 |
+| 9 | Portals and reports | JQ-702, 704, 705 |
+| 10 | Security, accessibility, backups, acceptance | JQ-802 to 808 |
+
+This is a planning guide, not a delivery estimate. P1 and P2 tickets may not all fit in 10 weeks: cut scope from them first.

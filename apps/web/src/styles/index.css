@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/*
+ * Team palette, 60-30-10:
+ *   60% Polar White  - page and card surfaces
+ *   30% Glacier Blue - header, card title bands, borders, selected states
+ *   10% Racing Red   - primary actions and key highlights only
+ * Change colours here, not in components.
+ * Ink (dark navy) is for text. Do not put white text on Glacier Blue: it is too faint.
+ */
+@theme {
+  --color-polar: #f5f9fc;
+  --color-surface: #fdfeff;
+  --color-glacier: #8ec5de;
+  --color-glacier-soft: #dceef6;
+  --color-racing: #c8102e;
+  --color-racing-dark: #9e0c23;
+  --color-ink: #102a3a;
+}
+body {
+  background: var(--color-polar);
+  color: var(--color-ink);
+  font-family: ui-rounded, "Segoe UI", system-ui, sans-serif;
+}
+input[type="radio"] {
+  accent-color: var(--color-racing);
+}
+:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+@layer components {
+  .card {
+    @apply rounded-2xl border-2 border-glacier bg-surface p-5 shadow-sm;
+  }
+  /* Glacier title band across the top of a card. Must be the card's first child. */
+  .card-head {
+    @apply -mx-5 -mt-5! mb-4 rounded-t-[14px] bg-glacier px-5 py-3;
+  }
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-racing px-5 font-semibold text-white hover:bg-racing-dark disabled:opacity-50;
+  }
+  .field {
+    @apply min-h-11 w-full rounded-xl border border-ink/40 bg-surface px-3;
+  }
+}

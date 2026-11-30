@@ -1,0 +1,167 @@
+import { randomBytes } from "node:crypto";
+import type { CurriculumImport } from "@jq/validation";
+import { prisma } from "../../infrastructure/database/prisma";
+import { AppError, notFound } from "../../shared/errors";
+
+const opaqueKey = () => randomBytes(6).toString("base64url");
+
+/**
+ * Replace author-chosen option keys with random ones, so a key such as
+ * p1/t1 can never hint at the correct answer.
+ */
+function anonymise(q: CurriculumImportQuestion) {
+  const map = new Map(q.options.map((o) => [o.key, opaqueKey()]));
+  const answerKey =
+    q.type === "MATCHING"
+      ? { pairs: Object.fromEntries(Object.entries(q.answer.pairs).map(([p, t]) => [map.get(p)!, map.get(t)!])) }
+      : { correct: map.get(q.answer.correct)! };
+  const options = q.options.map((o, position) => ({
+    key: map.get(o.key)!,
+    content: o.content,
+    side: "side" in o ? o.side : null,
+    position,
+  }));
+  return { answerKey, options };
+}
+type CurriculumImportQuestion =
+  CurriculumImport["grades"][number]["learningAreas"][number]["strands"][number]["subStrands"][number]["outcomes"][number]["lessons"][number]["activities"][number]["questions"][number];
+
+/** An import always creates a NEW draft version. Existing versions are never edited. */
+export async function importCurriculum(data: CurriculumImport, actorId: string) {
+  const exists = await prisma.curriculumVersion.findUnique({
+    where: { name_version: { name: data.name, version: data.version } },
+  });
+  if (exists) throw new AppError(409, "VERSION_EXISTS", "That version already exists. Use a new version number.");
+
+  // One nested create = one transaction: all of it is saved, or none of it.
+  const version = await prisma.curriculumVersion.create({
+    data: {
+      name: data.name,
+      version: data.version,
+      sourceNote: data.sourceNote,
+      grades: {
+        create: data.grades.map((g) => ({
+          level: g.level,
+          learningAreas: {
+            create: g.learningAreas.map((a) => ({
+              name: a.name,
+              strands: {
+                create: a.strands.map((s) => ({
+                  code: s.code,
+                  title: s.title,
+                  subStrands: {
+                    create: s.subStrands.map((ss) => ({
+                      code: ss.code,
+                      title: ss.title,
+                      outcomes: {
+                        create: ss.outcomes.map((o) => ({
+                          code: o.code,
+                          description: o.description,
+                          lessons: {
+                            create: o.lessons.map((l) => ({
+                              title: l.title,
+                              content: l.content,
+                              activities: {
+                                create: l.activities.map((act) => ({
+                                  title: act.title,
+                                  activityType: act.type,
+                                  passMark: act.passMark,
+                                  maxAttempts: act.maxAttempts,
+                                  xpReward: act.xpReward,
+                                  questions: {
+                                    create: act.questions.map((q, position) => {
+                                      const { answerKey, options } = anonymise(q);
+                                      return {
+                                        questionType: q.type,
+                                        content: q.content,
+                                        position,
+                                        answerKey,
+                                        options: { create: options },
+                                      };
+                                    }),
+                                  },
+                                })),
+                              },
+                            })),
+                          },
+                        })),
+                      },
+                    })),
+                  },
+                })),
+              },
+            })),
+          },
+        })),
+      },
+    },
+  });
+  await prisma.auditLog.create({ data: { actorId, action: "CURRICULUM_IMPORT", target: version.id } });
+  return version;
+}
+
+/** Publish a draft. The previously published version is archived, not deleted. */
+export async function publishVersion(id: string, actorId: string) {
+  return prisma.$transaction(async (tx) => {
+    // Serialise publishing so two versions can never both be live.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('curriculum-publish'))`;
+    const v = await tx.curriculumVersion.findUnique({ where: { id } });
+    if (!v) throw notFound("Curriculum version");
+    if (v.status !== "DRAFT") throw new AppError(409, "NOT_DRAFT", "Only a draft version can be published");
+    await tx.curriculumVersion.updateMany({ where: { status: "PUBLISHED" }, data: { status: "ARCHIVED" } });
+    await tx.lesson.updateMany({
+      where: { outcome: { subStrand: { strand: { learningArea: { grade: { curriculumVersionId: id } } } } } },
+      data: { status: "PUBLISHED" },
+    });
+    const published = await tx.curriculumVersion.update({
+      where: { id },
+      data: { status: "PUBLISHED", publishedAt: new Date() },
+    });
+    await tx.auditLog.create({ data: { actorId, action: "CURRICULUM_PUBLISH", target: id } });
+    return published;
+  });
+}
+
+export const listVersions = () =>
+  prisma.curriculumVersion.findMany({ orderBy: [{ name: "asc" }, { version: "desc" }] });
+
+/** Published curriculum tree, limited to the given grade levels. */
+export const publishedTree = (levels: number[]) =>
+  prisma.grade.findMany({
+    where: { level: { in: levels }, curriculumVersion: { status: "PUBLISHED" } },
+    orderBy: { level: "asc" },
+    select: {
+      level: true,
+      curriculumVersion: { select: { name: true, version: true, sourceNote: true } },
+      learningAreas: {
+        orderBy: { name: "asc" },
+        select: {
+          id: true,
+          name: true,
+          strands: {
+            orderBy: { code: "asc" },
+            select: {
+              id: true,
+              title: true,
+              subStrands: {
+                orderBy: { code: "asc" },
+                select: {
+                  id: true,
+                  title: true,
+                  outcomes: {
+                    orderBy: { code: "asc" },
+                    select: {
+                      id: true,
+                      code: true,
+                      description: true,
+                      lessons: { where: { status: "PUBLISHED" }, select: { id: true, title: true } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });

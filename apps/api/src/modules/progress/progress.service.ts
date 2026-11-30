@@ -1,0 +1,98 @@
+import type { LearnerReport } from "@jq/shared-types";
+import { prisma, type Tx } from "../../infrastructure/database/prisma";
+import { notFound } from "../../shared/errors";
+import { gamificationSummary } from "../gamification/gamification.service";
+import { calculateMastery } from "./mastery";
+
+export async function recordAssessmentProgress(
+  tx: Tx,
+  i: { learnerId: string; activityId: string; lessonId: string; outcomeId: string; score: number; passed: boolean },
+) {
+  // Evidence = the FIRST graded attempt per activity, so retries after feedback do not inflate mastery.
+  await tx.masteryEvidence.createMany({
+    data: [
+      {
+        learnerId: i.learnerId,
+        outcomeId: i.outcomeId,
+        sourceType: "ACTIVITY",
+        sourceId: i.activityId,
+        score: i.score,
+      },
+    ],
+    skipDuplicates: true,
+  });
+  const evidence = await tx.masteryEvidence.findMany({ where: { learnerId: i.learnerId, outcomeId: i.outcomeId } });
+  const value = { masteryLevel: calculateMastery(evidence.map((e) => e.score)), evidenceCount: evidence.length };
+  await tx.learnerMastery.upsert({
+    where: { learnerId_outcomeId: { learnerId: i.learnerId, outcomeId: i.outcomeId } },
+    create: { learnerId: i.learnerId, outcomeId: i.outcomeId, ...value },
+    update: value,
+  });
+
+  // A lesson is complete once every activity in it has been passed.
+  const remaining = await tx.activity.count({
+    where: {
+      lessonId: i.lessonId,
+      attempts: { none: { learnerId: i.learnerId, result: { is: { passed: true } } } },
+    },
+  });
+  const completionStatus = remaining === 0 ? "COMPLETED" : "IN_PROGRESS";
+  await tx.lessonProgress.upsert({
+    where: { learnerId_lessonId: { learnerId: i.learnerId, lessonId: i.lessonId } },
+    create: { learnerId: i.learnerId, lessonId: i.lessonId, completionStatus },
+    update: completionStatus === "COMPLETED" ? { completionStatus } : {},
+  });
+}
+
+/** Callers must authorise first (see schools.assertCanViewLearner). */
+export async function getLearnerReport(learnerId: string): Promise<LearnerReport> {
+  const learner = await prisma.user.findFirst({
+    where: { id: learnerId, roles: { some: { role: { name: "LEARNER" } } } },
+    select: { id: true, displayName: true },
+  });
+  if (!learner) throw notFound("Learner");
+  const [game, lessons, mastery, attempts] = await Promise.all([
+    gamificationSummary(learnerId),
+    prisma.lessonProgress.findMany({
+      where: { learnerId },
+      orderBy: { updatedAt: "desc" },
+      select: { completionStatus: true, lesson: { select: { id: true, title: true } } },
+    }),
+    prisma.learnerMastery.findMany({
+      where: { learnerId },
+      select: { masteryLevel: true, evidenceCount: true, outcome: { select: { code: true, description: true } } },
+    }),
+    prisma.assessmentAttempt.findMany({
+      where: { learnerId, status: "GRADED" },
+      orderBy: { submittedAt: "desc" },
+      take: 50,
+      select: {
+        id: true,
+        attemptNumber: true,
+        submittedAt: true,
+        activity: { select: { title: true } },
+        result: { select: { score: true, passed: true } },
+      },
+    }),
+  ]);
+  return {
+    learner,
+    ...game,
+    badges: game.badges.map((b) => ({ ...b, awardedAt: b.awardedAt.toISOString() })),
+    lessons: lessons.map((l) => ({ id: l.lesson.id, title: l.lesson.title, status: l.completionStatus })),
+    mastery: mastery.map((m) => ({
+      code: m.outcome.code,
+      description: m.outcome.description,
+      level: m.masteryLevel,
+      evidenceCount: m.evidenceCount,
+    })),
+    results: attempts.map((a) => ({
+      attemptId: a.id,
+      activity: a.activity.title,
+      attemptNumber: a.attemptNumber,
+      score: a.result!.score,
+      passed: a.result!.passed,
+      submittedAt: a.submittedAt!.toISOString(),
+    })),
+  };
+}
