@@ -25,7 +25,7 @@ export function SignIn() {
     }
   }
   return (
-    <main className="mx-auto max-w-sm p-4 pt-16">
+    <div className="mx-auto max-w-sm p-4 py-12">
       <form onSubmit={submit} className="card space-y-4">
         <div className="card-head">
           <h1 className="text-2xl font-bold">Sign in</h1>
@@ -48,6 +48,12 @@ export function SignIn() {
           </Link>
         </p>
       </form>
-    </main>
+      <p className="mt-4 text-center text-sm">
+        No account?{" "}
+        <Link className="underline" to="/about#faq">
+          See how accounts work
+        </Link>
+      </p>
+    </div>
   );
 }

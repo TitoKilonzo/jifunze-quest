@@ -92,6 +92,24 @@ describe("security", () => {
   });
 });
 
+describe("public visitors", () => {
+  it("see grade, subject and topic names only", async () => {
+    const res = await request(app).get("/api/v1/public/curriculum");
+    expect(res.status).toBe(200);
+    // Compare field names exactly, so any newly exposed field fails this test.
+    expect(Object.keys(res.body).sort()).toEqual(["grades", "sourceNote"]);
+    for (const grade of res.body.grades) {
+      expect(Object.keys(grade).sort()).toEqual(["learningAreas", "level"]);
+      for (const area of grade.learningAreas) {
+        expect(Object.keys(area).sort()).toEqual(["name", "topics"]);
+        expect(area.topics.every((t: unknown) => typeof t === "string")).toBe(true);
+      }
+    }
+    expect(res.body.grades[0].learningAreas[0].name).toBe("Environmental Activities");
+    expect(JSON.stringify(res.body)).not.toContain("We keep our bodies"); // lesson text
+  });
+});
+
 describe("Release 1 learner journey", () => {
   it("shows only the learner's grade", async () => {
     const res = await learner.get("/learner/curriculum");

@@ -5,6 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 // The API is always same-origin (/api), so the session cookie is first-party.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  envDir: "../..", // read the root .env (only VITE_ variables reach the browser)
   server: { port: 5173, strictPort: true, proxy: { "/api": "http://localhost:4000" } },
   preview: { port: 5173, strictPort: true, proxy: { "/api": "http://localhost:4000" } },
 });

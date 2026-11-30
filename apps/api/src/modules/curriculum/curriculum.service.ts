@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { CurriculumImport } from "@jq/validation";
+import type { PublicOutline } from "@jq/shared-types";
 import { prisma } from "../../infrastructure/database/prisma";
 import { AppError, notFound } from "../../shared/errors";
 
@@ -165,3 +166,38 @@ export const publishedTree = (levels: number[]) =>
       },
     },
   });
+
+/**
+ * For visitors who are NOT signed in: names of published grades, subjects and topics only.
+ * Never add lesson content, activities or questions to this query.
+ */
+export async function publicOutline(): Promise<PublicOutline> {
+  const grades = await prisma.grade.findMany({
+    where: { curriculumVersion: { status: "PUBLISHED" } },
+    orderBy: { level: "asc" },
+    select: {
+      level: true,
+      curriculumVersion: { select: { sourceNote: true } },
+      learningAreas: {
+        orderBy: { name: "asc" },
+        select: {
+          name: true,
+          strands: {
+            orderBy: { code: "asc" },
+            select: { title: true, subStrands: { orderBy: { code: "asc" }, select: { title: true } } },
+          },
+        },
+      },
+    },
+  });
+  return {
+    sourceNote: grades[0]?.curriculumVersion.sourceNote ?? null,
+    grades: grades.map((g) => ({
+      level: g.level,
+      learningAreas: g.learningAreas.map((a) => ({
+        name: a.name,
+        topics: a.strands.flatMap((s) => s.subStrands.map((ss) => `${s.title} › ${ss.title}`)),
+      })),
+    })),
+  };
+}

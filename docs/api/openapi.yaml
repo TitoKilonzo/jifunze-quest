@@ -19,6 +19,8 @@ security: [{ session: [] }]
 paths:
   /health:
     get: { summary: Health check, security: [], responses: { "200": { description: "OK" } } }
+  /public/curriculum:
+    get: { summary: "Published grade, subject and topic names (no lesson content)", security: [], responses: { "200": { description: "sourceNote and grades" } } }
   /auth/sign-in:
     post:
       summary: Sign in (sets the session cookie)

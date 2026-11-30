@@ -4,6 +4,8 @@
 
 This is the **working skeleton**: one complete learner journey (Release 1) on a real PostgreSQL database, with marked starting points for the rest.
 
+> The lesson content is **demo content, not verified against official KICD curriculum designs**. Do not use the system with real children yet. See "Before real use".
+
 ## Quick start
 
 You need Node 22+, pnpm 10 (`corepack enable`), and PostgreSQL 16 (Docker, or installed locally). The first install and Prisma commands need internet access.
@@ -28,6 +30,16 @@ Password for all: `ChangeMe!123` (set `SEED_PASSWORD` before seeding to change i
 | teacher@jifunze.test | Teacher of Grade 1 Blue |
 | learner@jifunze.test | Grade 1 learner |
 | parent@jifunze.test | Parent of that learner |
+
+### Public pages (no sign-in)
+
+| Page | Visitors can |
+|---|---|
+| `/home` | Choose a grade and subject, try a sample practice question, pick a role to see what works now and what comes later |
+| `/about` | Read how learning works, safety status and expandable common questions |
+| `/contact` | Choose role and topic, then copy a message |
+
+The pages are linked through the header dropdowns (**Explore**, **About**), page links and the footer. To let Contact open the visitor's email app, set `VITE_CONTACT_EMAIL` in `.env` to an address your team agrees to publish, then restart `pnpm dev` (on Vercel, add the same variable and redeploy). The site itself does not send messages (JQ-710).
 
 ### Demonstration script
 
@@ -79,11 +91,11 @@ docs/           architecture, API, database, security, ADRs, backlog, team alloc
 
 The blueprint's `ui`, `eslint-config` and `tsconfig` packages are not created yet: lint and TypeScript settings are single root files, and shared UI is ticket JQ-112.
 
-## How this skeleton was checked (29 Nov 2026)
+## How this skeleton was checked (updated 30 Nov 2026)
 
 - Typecheck, lint and web build passed.
-- 24 unit and integration tests passed against PostgreSQL 16, including five simultaneous submissions (one result, one XP award).
-- 1 Playwright test passed. A separate scripted browser run covered learner, teacher, parent, and admin import and publish.
+- 25 unit and integration tests passed against PostgreSQL 16, including five simultaneous submissions (one result, one XP award).
+- 3 Playwright tests passed (learner journey, public pages and phone menu). A separate scripted browser run covered learner, teacher, parent, and admin import and publish.
 - `pnpm audit` found no critical advisories. 2 high ones remain in packages used by the Prisma CLI (`deepmerge-ts`, `effect`); recheck regularly.
 - **Not run:** `pnpm db:migrate` and the standard `pnpm db:generate` download. The build environment blocked Prisma's engine downloads, so the client was generated with Prisma's WebAssembly tooling and the migration SQL was applied with `psql`. **Run the quick start once on a team laptop first.**
 - **Not run:** the GitHub Actions workflow, Docker Compose, Render and Vercel config, and any live AI provider.

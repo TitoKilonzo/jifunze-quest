@@ -73,3 +73,9 @@ export interface CurriculumGrade {
     }[];
   }[];
 }
+
+/** Safe to show without signing in: names only. */
+export interface PublicOutline {
+  sourceNote: string | null;
+  grades: { level: number; learningAreas: { name: string; topics: string[] }[] }[];
+}

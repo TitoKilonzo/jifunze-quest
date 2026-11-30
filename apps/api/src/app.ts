@@ -7,6 +7,7 @@ import { env } from "./config/env";
 import { prisma } from "./infrastructure/database/prisma";
 import { checkOrigin, requireAuth, requireRole } from "./middleware/auth";
 import { errorHandler } from "./middleware/error";
+import { publicOutline } from "./modules/curriculum/curriculum.service";
 import { authRoutes } from "./modules/auth/auth.routes";
 import { learnerRoutes } from "./modules/learning/learner.routes";
 import { teacherRoutes, parentRoutes } from "./modules/schools/schools.routes";
@@ -34,6 +35,10 @@ export function createApp() {
   app.get("/api/v1/health", async (_req, res) => {
     await prisma.$queryRaw`SELECT 1`;
     res.json({ status: "ok" });
+  });
+
+  app.get("/api/v1/public/curriculum", async (_req, res) => {
+    res.json(await publicOutline());
   });
 
   const admin = Router();

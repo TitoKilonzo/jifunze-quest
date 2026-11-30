@@ -18,7 +18,7 @@ Replace M1 to M6 with names. Every module has one directly responsible person, a
 | Member | Name | Roles | P0 pts | Total pts | Tickets | Default reviewer |
 |---|---|---|---|---|---|---|
 | M1 | | Lead + Backend | 26 | 50 | JQ-106, JQ-108, JQ-211, JQ-409, JQ-612, JQ-701, JQ-708, JQ-805, JQ-806, JQ-808, JQ-809 | M2 |
-| M2 | | Frontend | 28 | 62 | JQ-105, JQ-109, JQ-111, JQ-112, JQ-305, JQ-408, JQ-702, JQ-703, JQ-704, JQ-709, JQ-802, JQ-803 | M3 |
+| M2 | | Frontend | 28 | 64 | JQ-105, JQ-109, JQ-111, JQ-112, JQ-305, JQ-408, JQ-702, JQ-703, JQ-704, JQ-710, JQ-802, JQ-803 | M3 |
 | M3 | | Curriculum + QA & DevOps | 32 | 64 | JQ-107, JQ-110, JQ-206, JQ-208, JQ-209, JQ-210, JQ-304, JQ-309, JQ-310, JQ-705, JQ-707, JQ-801, JQ-804, JQ-807 | M4 |
 | M4 | | AI & Gamification | 8 | 58 | JQ-505, JQ-506, JQ-507, JQ-508, JQ-509, JQ-605, JQ-607, JQ-608, JQ-609, JQ-610, JQ-611 | M1 |
 
@@ -27,8 +27,8 @@ Replace M1 to M6 with names. Every module has one directly responsible person, a
 | Member | Name | Roles | P0 pts | Total pts | Tickets | Default reviewer |
 |---|---|---|---|---|---|---|
 | M1 | | Lead | 24 | 32 | JQ-107, JQ-110, JQ-211, JQ-507, JQ-509, JQ-612, JQ-805, JQ-808, JQ-809 | M2 |
-| M2 | | Frontend | 22 | 52 | JQ-109, JQ-111, JQ-112, JQ-409, JQ-702, JQ-703, JQ-704, JQ-705, JQ-709, JQ-802, JQ-803, JQ-807 | M3 |
-| M3 | | Backend | 12 | 48 | JQ-105, JQ-108, JQ-304, JQ-305, JQ-408, JQ-701, JQ-708, JQ-806 | M4 |
+| M2 | | Frontend | 22 | 50 | JQ-109, JQ-111, JQ-112, JQ-409, JQ-702, JQ-703, JQ-704, JQ-705, JQ-802, JQ-803, JQ-807 | M3 |
+| M3 | | Backend | 12 | 52 | JQ-105, JQ-108, JQ-304, JQ-305, JQ-408, JQ-701, JQ-708, JQ-710, JQ-806 | M4 |
 | M4 | | Curriculum + QA & DevOps | 28 | 50 | JQ-106, JQ-206, JQ-208, JQ-209, JQ-210, JQ-309, JQ-310, JQ-707, JQ-801, JQ-804 | M5 |
 | M5 | | AI & Gamification | 8 | 52 | JQ-505, JQ-506, JQ-508, JQ-605, JQ-607, JQ-608, JQ-609, JQ-610, JQ-611 | M1 |
 
@@ -37,8 +37,8 @@ Replace M1 to M6 with names. Every module has one directly responsible person, a
 | Member | Name | Roles | P0 pts | Total pts | Tickets | Default reviewer |
 |---|---|---|---|---|---|---|
 | M1 | | Lead | 18 | 28 | JQ-107, JQ-211, JQ-509, JQ-607, JQ-612, JQ-805, JQ-809 | M2 |
-| M2 | | Frontend | 18 | 40 | JQ-109, JQ-702, JQ-703, JQ-704, JQ-705, JQ-709, JQ-802, JQ-803, JQ-807 | M3 |
-| M3 | | Backend | 12 | 44 | JQ-105, JQ-106, JQ-108, JQ-408, JQ-409, JQ-701, JQ-708, JQ-806 | M4 |
+| M2 | | Frontend | 18 | 38 | JQ-109, JQ-702, JQ-703, JQ-704, JQ-705, JQ-802, JQ-803, JQ-807 | M3 |
+| M3 | | Backend | 12 | 48 | JQ-105, JQ-106, JQ-108, JQ-408, JQ-409, JQ-701, JQ-708, JQ-710, JQ-806 | M4 |
 | M4 | | Curriculum | 16 | 38 | JQ-206, JQ-208, JQ-209, JQ-210, JQ-304, JQ-309, JQ-310 | M5 |
 | M5 | | AI & Gamification | 8 | 42 | JQ-505, JQ-506, JQ-507, JQ-508, JQ-605, JQ-609, JQ-610 | M6 |
 | M6 | | QA & DevOps | 22 | 42 | JQ-110, JQ-111, JQ-112, JQ-305, JQ-608, JQ-611, JQ-707, JQ-801, JQ-804, JQ-808 | M1 |

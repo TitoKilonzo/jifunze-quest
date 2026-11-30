@@ -80,7 +80,7 @@ P0 = required for a functioning, safe core release. P1 = full initial experience
 
 ## Epic 7: User portals
 
-**Already in the skeleton:** Basic learner, teacher, parent and admin screens.
+**Already in the skeleton:** Basic learner, teacher, parent and admin screens; linked public Home, About and Contact pages with dropdown menus.
 
 | ID | Work | Owner | Pri | Size | Depends on | Done when |
 |---|---|---|---|---|---|---|
@@ -91,7 +91,7 @@ P0 = required for a functioning, safe core release. P1 = full initial experience
 | JQ-705 | Teacher, parent and admin dashboard polish | Frontend | P1 | M | - | Loading, empty and error states are covered. |
 | JQ-707 | Aggregated platform analytics | QA & DevOps | P2 | M | - | No individual child can be identified. |
 | JQ-708 | Notifications and preferences | Backend | P2 | M | - | Users control what they receive. |
-| JQ-709 | Home, About and Contact pages | Frontend | P2 | S | - | Responsive and accessible. |
+| JQ-710 | Send Contact messages from the site | Backend | P2 | M | JQ-805 | Messages are rate-limited, spam-protected and stored or delivered under an agreed retention rule. |
 
 ## Epic 8: Production readiness
 

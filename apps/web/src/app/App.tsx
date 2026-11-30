@@ -7,19 +7,18 @@ import { LearnerReportPage, TeacherDashboard } from "../features/teacher/Dashboa
 import { ParentDashboard } from "../features/parent/Dashboard";
 import { AdminCurriculum } from "../features/admin/Curriculum";
 import { ComingSoon } from "../components/ui";
+import { PublicLayout } from "../layouts/PublicLayout";
+import { Home } from "../features/public/Home";
+import { About } from "../features/public/About";
+import { Contact } from "../features/public/Contact";
 
-const Home = () => (
-  <main className="text-center">
-    <div className="border-b-4 border-racing bg-glacier px-6 pt-20 pb-14">
-      <h1 className="text-5xl font-bold">
-        Jifunze <span className="rounded-xl bg-racing px-3 text-white">Quest</span>
-      </h1>
-      <p className="mt-4 text-xl font-semibold">Learn. Play. Discover. Grow.</p>
-    </div>
-    <Link className="btn mt-10" to="/auth/sign-in">
-      Sign in
+const NotFound = () => (
+  <p className="p-8">
+    Page not found.{" "}
+    <Link className="underline" to="/home">
+      Go home
     </Link>
-  </main>
+  </p>
 );
 
 /** [path, title, ticket, owner]: starting points for the team. */
@@ -33,14 +32,18 @@ export function App() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/home" replace />} />
-      <Route path="/home" element={<Home />} />
-      {stubs([
-        ["/about", "About", "JQ-709", "Frontend"],
-        ["/contact", "Contact", "JQ-709", "Frontend"],
-        ["/auth/register", "Register", "JQ-105", "Backend"],
-        ["/auth/forgot-password", "Forgot password", "JQ-106", "Backend"],
-      ])}
-      <Route path="/auth/sign-in" element={<SignIn />} />
+      {/* Public pages: usable without signing in. */}
+      <Route element={<PublicLayout />}>
+        <Route path="/home" element={<Home />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/contact" element={<Contact />} />
+        <Route path="/auth/sign-in" element={<SignIn />} />
+        {stubs([
+          ["/auth/register", "Register", "JQ-105", "Backend"],
+          ["/auth/forgot-password", "Forgot password", "JQ-106", "Backend"],
+        ])}
+        <Route path="*" element={<NotFound />} />
+      </Route>
 
       <Route
         path="/learner"
@@ -119,17 +122,6 @@ export function App() {
           ["analytics", "Analytics", "JQ-707", "QA & DevOps"],
         ])}
       </Route>
-      <Route
-        path="*"
-        element={
-          <p className="p-8">
-            Page not found.{" "}
-            <Link className="underline" to="/home">
-              Go home
-            </Link>
-          </p>
-        }
-      />
     </Routes>
   );
 }
