@@ -1,3 +1,6 @@
+import path from "node:path";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import express, { Router } from "express";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
@@ -56,6 +59,18 @@ export function createApp() {
   v1.use("/admin", admin);
   v1.use("/notifications", notificationRoutes);
   app.use("/api/v1", v1);
+
+  // Single-service hosting: serve the built web app (apps/web/dist) from this process, so the
+  // browser sees one origin and the session cookie stays first-party. Skipped in development,
+  // where Vite serves the web app and proxies /api here.
+  const webDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web/dist");
+  if (existsSync(path.join(webDist, "index.html"))) {
+    app.use("/assets", express.static(path.join(webDist, "assets"), { immutable: true, maxAge: "1y" }));
+    app.use(express.static(webDist, { index: false, maxAge: "1h" }));
+    app.get(/^\/(?!api(\/|$)).*/, (_req, res) => {
+      res.sendFile(path.join(webDist, "index.html"));
+    });
+  }
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "No such route" } });

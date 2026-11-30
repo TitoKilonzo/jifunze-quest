@@ -1,14 +1,32 @@
-# Starting point for the API on Render. Not yet deployed or tested (JQ-801).
+# Jifunze Quest on Render: one web service (API + built web app) and one PostgreSQL database.
+# Apply with: Render dashboard > New > Blueprint > pick this repository.
+databases:
+  - name: jifunze-quest-db
+    databaseName: jifunze_quest
+    user: jq
+    plan: free # free databases expire; use a paid plan for anything you keep
+
 services:
   - type: web
-    name: jifunze-quest-api
+    name: jifunze-quest
     runtime: node
-    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm db:generate
-    preDeployCommand: pnpm db:migrate
-    startCommand: pnpm --filter @jq/api start
+    plan: free # free services sleep when idle; use a paid plan to keep it awake
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm db:generate && pnpm --filter @jq/web build
+    # Migrations run on every start (safe: prisma migrate deploy only applies pending ones).
+    startCommand: pnpm db:migrate && pnpm --filter @jq/api start
     healthCheckPath: /api/v1/health
     envVars:
-      - { key: NODE_ENV, value: production }
-      - { key: DATABASE_URL, sync: false }
-      - { key: WEB_ORIGIN, sync: false }
-      - { key: TRUST_PROXY, value: "1" }
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: jifunze-quest-db
+          property: connectionString
+      - key: WEB_ORIGIN
+        sync: false # set to this service's own https URL, no trailing slash
+      - key: TRUST_PROXY
+        value: "1"
+      - key: VITE_CONTACT_EMAIL
+        sync: false # optional, public address shown on the Contact page
