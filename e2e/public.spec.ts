@@ -28,7 +28,7 @@ test("a visitor can move between public pages and use the dropdowns", async ({ p
   await page.getByText("Can a child create an account?").click();
   await expect(page.getByText(/Children cannot register themselves/)).toBeVisible();
 
-  await page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Home" }).click();
+  await page.getByRole("navigation", { name: "Explore Jifunze Quest" }).getByRole("link", { name: "Home" }).click();
   await expect(page).toHaveURL(/\/home$/);
 });
 
