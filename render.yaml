@@ -25,7 +25,7 @@ services:
           name: jifunze-quest-db
           property: connectionString
       - key: WEB_ORIGIN
-        sync: false # set to this service's own https URL, no trailing slash
+        sync: false # set to this service's https origin; comma-separated origins are supported
       - key: TRUST_PROXY
         value: "1"
       - key: VITE_CONTACT_EMAIL

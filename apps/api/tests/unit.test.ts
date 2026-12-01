@@ -6,6 +6,16 @@ import { redact, asksForPersonalInfo } from "../src/modules/ai/safety";
 import { MockProvider } from "../src/infrastructure/ai-providers/mock";
 import type { AIProvider } from "../src/infrastructure/ai-providers/types";
 import { registerSchema } from "@jq/validation";
+import { parseWebOrigins } from "../src/config/web-origins";
+
+describe("web origin configuration", () => {
+  it("trims whitespace and trailing slashes from configured origins", () => {
+    expect(parseWebOrigins(" https://jifunze-quest.onrender.com/ , http://localhost:5173/ ")).toEqual([
+      "https://jifunze-quest.onrender.com",
+      "http://localhost:5173",
+    ]);
+  });
+});
 
 describe("account registration validation", () => {
   const valid = {

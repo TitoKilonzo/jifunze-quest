@@ -3,7 +3,7 @@ import type { RequestHandler } from "express";
 import type { Role } from "@jq/shared-types";
 import { findSession } from "../modules/auth/auth.service";
 import { AppError, forbidden } from "../shared/errors";
-import { env } from "../config/env";
+import { webOrigins } from "../config/env";
 
 export const SESSION_COOKIE = "jq_session";
 export const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
@@ -20,7 +20,7 @@ declare global {
 export const checkOrigin: RequestHandler = (req, _res, next) => {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
   const origin = req.get("origin");
-  if (origin && !env.WEB_ORIGIN.split(",").includes(origin)) {
+  if (origin && !webOrigins.includes(origin)) {
     throw new AppError(403, "BAD_ORIGIN", "Request origin is not allowed");
   }
   next();
