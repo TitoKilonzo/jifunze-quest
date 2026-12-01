@@ -8,7 +8,7 @@ import cors from "cors";
 import { rateLimit } from "express-rate-limit";
 import { env, webOrigins } from "./config/env";
 import { prisma } from "./infrastructure/database/prisma";
-import { checkOrigin, requireAuth, requireRole } from "./middleware/auth";
+import { checkOrigin, requireAuth, requirePasswordChanged, requireRole } from "./middleware/auth";
 import { errorHandler } from "./middleware/error";
 import { publicOutline } from "./modules/curriculum/curriculum.service";
 import { authRoutes } from "./modules/auth/auth.routes";
@@ -19,11 +19,33 @@ import { aiAdminRoutes } from "./modules/ai/ai.routes";
 import { userAdminRoutes } from "./modules/users/users.routes";
 import { analyticsAdminRoutes } from "./modules/analytics/analytics.routes";
 import { notificationRoutes } from "./modules/notifications/notifications.routes";
+import { contentReportAdminRoutes, contentReportRoutes } from "./modules/reports/reports.routes";
+import { mediaAdminRoutes } from "./modules/media/media.routes";
 
 export function createApp() {
   const app = express();
   app.set("trust proxy", env.TRUST_PROXY);
-  app.use(helmet());
+  const mediaOrigin = env.S3_BUCKET
+    ? env.S3_ENDPOINT
+      ? new URL(env.S3_ENDPOINT).origin
+      : env.S3_FORCE_PATH_STYLE
+        ? `https://s3.${env.S3_REGION}.amazonaws.com`
+        : `https://${env.S3_BUCKET}.s3.${env.S3_REGION}.amazonaws.com`
+    : undefined;
+  app.use(
+    helmet(
+      mediaOrigin
+        ? {
+            contentSecurityPolicy: {
+              directives: {
+                "img-src": ["'self'", "data:", mediaOrigin],
+                "media-src": ["'self'", mediaOrigin],
+              },
+            },
+          }
+        : undefined,
+    ),
+  );
   app.use(cors({ origin: webOrigins, credentials: true }));
   // High ceiling: many children in one school share an IP address.
   app.use(rateLimit({ windowMs: 60_000, limit: 600 }));
@@ -45,9 +67,11 @@ export function createApp() {
   });
 
   const admin = Router();
-  admin.use(requireAuth, requireRole("ADMIN"));
+  admin.use(requireAuth, requirePasswordChanged, requireRole("ADMIN"));
   admin.use("/curriculum", curriculumAdminRoutes);
   admin.use("/ai", aiAdminRoutes);
+  admin.use("/content-reports", contentReportAdminRoutes);
+  admin.use("/media", mediaAdminRoutes);
   admin.use(userAdminRoutes);
   admin.use(analyticsAdminRoutes);
 
@@ -58,6 +82,7 @@ export function createApp() {
   v1.use("/parent", parentRoutes);
   v1.use("/admin", admin);
   v1.use("/notifications", notificationRoutes);
+  v1.use("/reports", contentReportRoutes);
   app.use("/api/v1", v1);
 
   // Single-service hosting: serve the built web app (apps/web/dist) from this process, so the

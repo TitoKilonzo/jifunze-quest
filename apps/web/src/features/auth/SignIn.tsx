@@ -1,6 +1,7 @@
-import { useState, type FormEvent, type ReactNode } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { ErrorNote } from "../../components/ui";
+import { api } from "../../services/api";
 import { homeFor, useAuth } from "./AuthContext";
 
 function AuthPanel({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
@@ -65,9 +66,12 @@ function AuthPanel({ title, intro, children }: { title: string; intro: string; c
 export function SignIn() {
   const { user, signIn } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  if (user) return <Navigate to={homeFor(user.roles)} replace />;
+  const accountCreated = searchParams.get("registered") === "1";
+  const passwordReset = searchParams.get("passwordReset") === "1";
+  if (user) return <Navigate to={user.mustChangePassword ? "/auth/change-password" : homeFor(user.roles)} replace />;
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -76,7 +80,7 @@ export function SignIn() {
     setError("");
     try {
       const u = await signIn(String(form.get("email")), String(form.get("password")));
-      navigate(homeFor(u.roles));
+      navigate(u.mustChangePassword ? "/auth/change-password" : homeFor(u.roles));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -87,6 +91,16 @@ export function SignIn() {
   return (
     <AuthPanel title="Welcome back" intro="Sign in to pick up where your learning journey left off.">
       <form onSubmit={submit} className="space-y-4">
+        {accountCreated && (
+          <p className="rounded-xl bg-glacier-soft p-3 text-sm" role="status">
+            Account created. Sign in to continue.
+          </p>
+        )}
+        {passwordReset && (
+          <p className="rounded-xl bg-glacier-soft p-3 text-sm" role="status">
+            Password reset. Sign in with your new password.
+          </p>
+        )}
         {error && <ErrorNote message={error} />}
         <label className="block space-y-1.5 font-semibold">
           <span>Email</span>
@@ -117,7 +131,7 @@ export function SignUp() {
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  if (user) return <Navigate to={homeFor(user.roles)} replace />;
+  if (user) return <Navigate to={user.mustChangePassword ? "/auth/change-password" : homeFor(user.roles)} replace />;
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -125,8 +139,8 @@ export function SignUp() {
     setBusy(true);
     setError("");
     try {
-      const u = await signUp(String(form.get("displayName")), String(form.get("email")), String(form.get("password")));
-      navigate(homeFor(u.roles));
+      await signUp(String(form.get("displayName")), String(form.get("email")), String(form.get("password")));
+      navigate("/auth/sign-in?registered=1", { replace: true });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -185,6 +199,206 @@ export function SignUp() {
           </Link>
         </p>
       </form>
+    </AuthPanel>
+  );
+}
+
+export function ChangePassword() {
+  const { user, changePassword } = useAuth();
+  const navigate = useNavigate();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!user) return <Navigate to="/auth/sign-in" replace />;
+  if (!user.mustChangePassword) return <Navigate to={homeFor(user.roles)} replace />;
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const currentPassword = String(form.get("currentPassword"));
+    const newPassword = String(form.get("newPassword"));
+    if (newPassword !== String(form.get("confirmPassword"))) {
+      setError("The new passwords do not match.");
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    try {
+      const updatedUser = await changePassword(currentPassword, newPassword);
+      navigate(homeFor(updatedUser.roles), { replace: true });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AuthPanel title="Change your password" intro="Choose a new password before continuing to your account.">
+      <form onSubmit={submit} className="space-y-4">
+        {error && <ErrorNote message={error} />}
+        <label className="block space-y-1.5 font-semibold">
+          <span>Temporary password</span>
+          <input className="field" name="currentPassword" type="password" autoComplete="current-password" required />
+        </label>
+        <label className="block space-y-1.5 font-semibold">
+          <span>New password</span>
+          <input
+            className="field"
+            name="newPassword"
+            type="password"
+            autoComplete="new-password"
+            minLength={12}
+            maxLength={200}
+            required
+          />
+        </label>
+        <label className="block space-y-1.5 font-semibold">
+          <span>Confirm new password</span>
+          <input
+            className="field"
+            name="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            minLength={12}
+            maxLength={200}
+            required
+          />
+        </label>
+        <button className="btn w-full" disabled={busy}>
+          {busy ? "Updating password..." : "Change password"}
+        </button>
+      </form>
+    </AuthPanel>
+  );
+}
+
+export function ForgotPassword() {
+  const [error, setError] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    setError("");
+    try {
+      await api("/auth/forgot-password", { method: "POST", body: { email: String(form.get("email")) } });
+      setSubmitted(true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AuthPanel title="Reset your password" intro="We’ll send a reset link if an account matches that email address.">
+      {submitted ? (
+        <div className="space-y-4">
+          <p role="status" className="rounded-xl bg-glacier-soft p-3 text-sm">
+            If an account exists for that email, reset instructions will be sent.
+          </p>
+          <Link className="font-semibold underline" to="/auth/sign-in">
+            Return to sign in
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          {error && <ErrorNote message={error} />}
+          <label className="block space-y-1.5 font-semibold">
+            <span>Email</span>
+            <input className="field" name="email" type="email" autoComplete="email" maxLength={200} required />
+          </label>
+          <button className="btn w-full" disabled={busy}>
+            {busy ? "Sending..." : "Send reset link"}
+          </button>
+          <Link className="block text-center text-sm font-semibold underline" to="/auth/sign-in">
+            Return to sign in
+          </Link>
+        </form>
+      )}
+    </AuthPanel>
+  );
+}
+
+export function ResetPassword() {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [token] = useState(() => searchParams.get("token") ?? "");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.has("token")) navigate("/auth/reset-password", { replace: true });
+  }, [navigate, searchParams]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const newPassword = String(form.get("newPassword"));
+    if (newPassword !== String(form.get("confirmPassword"))) {
+      setError("The new passwords do not match.");
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    try {
+      await api("/auth/reset-password", { method: "POST", body: { token, newPassword } });
+      navigate("/auth/sign-in?passwordReset=1", { replace: true });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AuthPanel
+      title="Choose a new password"
+      intro="Your reset link can only be used once and expires after 30 minutes."
+    >
+      {!token ? (
+        <div className="space-y-4">
+          <p role="alert">This reset link is invalid or has expired. Request a new one to continue.</p>
+          <Link className="font-semibold underline" to="/auth/forgot-password">
+            Request another reset link
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          {error && <ErrorNote message={error} />}
+          <label className="block space-y-1.5 font-semibold">
+            <span>New password</span>
+            <input
+              className="field"
+              name="newPassword"
+              type="password"
+              autoComplete="new-password"
+              minLength={12}
+              maxLength={200}
+              required
+            />
+          </label>
+          <label className="block space-y-1.5 font-semibold">
+            <span>Confirm new password</span>
+            <input
+              className="field"
+              name="confirmPassword"
+              type="password"
+              autoComplete="new-password"
+              minLength={12}
+              maxLength={200}
+              required
+            />
+          </label>
+          <button className="btn w-full" disabled={busy}>
+            {busy ? "Updating..." : "Reset password"}
+          </button>
+        </form>
+      )}
     </AuthPanel>
   );
 }

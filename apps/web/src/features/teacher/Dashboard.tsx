@@ -3,6 +3,7 @@ import type { LearnerReport } from "@jq/shared-types";
 import { useApi } from "../../hooks/useApi";
 import { ErrorNote, Loading, Title } from "../../components/ui";
 import { ReportView } from "../../components/ReportView";
+import { PracticalEvidence } from "./PracticalEvidence";
 
 interface Classroom {
   id: string;
@@ -41,13 +42,14 @@ export function TeacherDashboard() {
 
 export function LearnerReportPage({ base }: { base: "/teacher/learners" | "/parent/children" }) {
   const { learnerId } = useParams();
-  const { data, error } = useApi<LearnerReport>(`${base}/${learnerId}/report`);
+  const { data, error, reload } = useApi<LearnerReport>(`${base}/${learnerId}/report`);
   if (error) return <ErrorNote message={error} />;
   if (!data) return <Loading />;
   return (
     <>
       <Title>{data.learner.displayName}</Title>
       <ReportView report={data} />
+      {base === "/teacher/learners" && <PracticalEvidence learnerId={learnerId!} onSaved={reload} />}
     </>
   );
 }

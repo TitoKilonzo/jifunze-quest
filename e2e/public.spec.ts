@@ -47,3 +47,210 @@ test("the phone menu opens, navigates and closes", async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });
+
+test("registration redirects to sign-in without signing the user in", async ({ page }) => {
+  await page.route("**/api/v1/auth/register", async (route) => {
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({ message: "Account created. Sign in to continue." }),
+    });
+  });
+  await page.goto("/auth/register", { waitUntil: "domcontentloaded" });
+  await page.getByLabel("Your name").fill("Test Guardian");
+  await page.getByLabel("Email").fill("guardian@example.test");
+  await page.getByLabel("Password").fill("A secure test password");
+  await page.getByLabel("I am an adult creating a parent or guardian account.").check();
+  await page.getByRole("button", { name: "Create account" }).click();
+
+  await expect(page).toHaveURL(/\/auth\/sign-in\?registered=1$/);
+  await expect(page.getByRole("status")).toHaveText("Account created. Sign in to continue.");
+});
+
+test("temporary-password accounts must change their password before continuing", async ({ page }) => {
+  const user = { id: "temporary-user", displayName: "Temporary Teacher", roles: ["TEACHER"], mustChangePassword: true };
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 401, json: { error: "Unauthenticated" } }));
+  await page.route("**/api/v1/auth/sign-in", (route) =>
+    route.fulfill({ status: 200, json: { user, csrfToken: "test-csrf" } }),
+  );
+  await page.route("**/api/v1/auth/change-password", async (route) => {
+    expect(route.request().headers()["x-csrf-token"]).toBe("test-csrf");
+    await route.fulfill({
+      status: 200,
+      json: { user: { ...user, mustChangePassword: false }, csrfToken: "next-csrf" },
+    });
+  });
+
+  await page.goto("/auth/sign-in", { waitUntil: "domcontentloaded" });
+  await page.getByLabel("Email").fill("teacher@example.test");
+  await page.getByLabel("Password").fill("Temporary Password 123!");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/auth\/change-password$/);
+  await page.getByLabel("Temporary password").fill("Temporary Password 123!");
+  await page.getByLabel("New password", { exact: true }).fill("A new secure password 456!");
+  await page.getByLabel("Confirm new password").fill("A new secure password 456!");
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page).toHaveURL(/\/teacher\/dashboard$/);
+});
+
+test("password reset request and reset form use the generic flow", async ({ page }) => {
+  let resetRequest: { email: string } | undefined;
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 401, json: { error: "Unauthenticated" } }));
+  await page.route("**/api/v1/auth/forgot-password", async (route) => {
+    resetRequest = route.request().postDataJSON();
+    await route.fulfill({
+      status: 202,
+      json: { message: "If an account exists for that email, reset instructions will be sent." },
+    });
+  });
+  await page.route("**/api/v1/auth/reset-password", async (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      token: "test-reset-token",
+      newPassword: "A secure new password",
+    });
+    await route.fulfill({ status: 200, json: { message: "Password reset. Sign in with your new password." } });
+  });
+
+  await page.goto("/auth/forgot-password", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+  await page.getByLabel("Email").fill("guardian@example.test");
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByRole("status")).toContainText("If an account exists");
+  expect(resetRequest).toEqual({ email: "guardian@example.test" });
+
+  await page.goto("/auth/reset-password?token=test-reset-token", { waitUntil: "domcontentloaded" });
+  await expect(page).toHaveURL(/\/auth\/reset-password$/);
+  await page.getByLabel("New password", { exact: true }).fill("A secure new password");
+  await page.getByLabel("Confirm new password").fill("A secure new password");
+  await page.getByRole("button", { name: "Reset password" }).click();
+  await expect(page).toHaveURL(/\/auth\/sign-in\?passwordReset=1$/);
+  await expect(page.getByRole("status")).toContainText("Password reset");
+});
+
+test("lesson questions render ordering controls and accessible image/audio media", async ({ page }) => {
+  const csrfToken = "test-csrf";
+  await page.route("**/api/v1/auth/me", (route) =>
+    route.fulfill({
+      status: 200,
+      json: {
+        user: { id: "learner-1", displayName: "Test Learner", roles: ["LEARNER"], mustChangePassword: false },
+        csrfToken,
+      },
+    }),
+  );
+  await page.route("**/api/v1/learner/lessons/media-test", (route) =>
+    route.fulfill({
+      status: 200,
+      json: {
+        lesson: {
+          id: "media-test",
+          title: "Media lesson",
+          content: "Try each question.",
+          outcome: { code: "M1", description: "Use media." },
+          activities: [
+            {
+              id: "activity-1",
+              title: "Media activity",
+              activityType: "MIXED",
+              passMark: 70,
+              maxAttempts: 3,
+              xpReward: 10,
+              attempts: [],
+              questions: [
+                {
+                  id: "ordering-1",
+                  questionType: "ORDERING",
+                  content: "Put the steps in order.",
+                  options: [
+                    { key: "step-a", content: "Wash hands" },
+                    { key: "step-b", content: "Dry hands" },
+                  ],
+                  media: null,
+                },
+                {
+                  id: "image-1",
+                  questionType: "IMAGE",
+                  content: "What do you see?",
+                  options: [
+                    { key: "tree", content: "A tree" },
+                    { key: "bird", content: "A bird" },
+                  ],
+                  media: {
+                    mediaType: "IMAGE",
+                    contentType: "image/png",
+                    altText: "A red ball",
+                    url: "data:image/png;base64,AA==",
+                  },
+                },
+                {
+                  id: "audio-1",
+                  questionType: "AUDIO",
+                  content: "Choose the spoken word.",
+                  options: [
+                    { key: "cat", content: "Cat" },
+                    { key: "dog", content: "Dog" },
+                  ],
+                  media: {
+                    mediaType: "AUDIO",
+                    contentType: "audio/mpeg",
+                    transcript: "Where is the cat?",
+                    url: "data:audio/mpeg;base64,AA==",
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.route("**/api/v1/learner/activities/activity-1/attempts", async (route) => {
+    expect(route.request().headers()["x-csrf-token"]).toBe(csrfToken);
+    await route.fulfill({ status: 201, json: { attempt: { id: "attempt-1" } } });
+  });
+
+  await page.goto("/learner/lessons/media-test", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(page.getByLabel("Position 1")).toBeVisible();
+  await expect(page.getByRole("img", { name: "A red ball" })).toBeVisible();
+  await expect(page.getByLabel("Audio question prompt")).toBeVisible();
+  await expect(page.getByText("Where is the cat?")).toBeVisible();
+});
+
+test("admin media upload sends accessibility metadata and binary content", async ({ page }) => {
+  const csrfToken = "admin-csrf";
+  await page.route("**/api/v1/auth/me", (route) =>
+    route.fulfill({
+      status: 200,
+      json: {
+        user: { id: "admin-1", displayName: "Test Admin", roles: ["ADMIN"], mustChangePassword: false },
+        csrfToken,
+      },
+    }),
+  );
+  await page.route("**/api/v1/admin/media/uploads", async (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      mediaType: "IMAGE",
+      contentType: "image/png",
+      sizeBytes: 8,
+      altText: "A seedling growing in soil",
+    });
+    await route.fulfill({ status: 201, json: { asset: { id: "asset-1", mediaType: "IMAGE" } } });
+  });
+  await page.route("**/api/v1/admin/media/uploads/asset-1/content", async (route) => {
+    expect(route.request().headers()["x-csrf-token"]).toBe(csrfToken);
+    expect(route.request().headers()["content-type"]).toBe("image/png");
+    expect(route.request().postDataBuffer()).toHaveLength(8);
+    await route.fulfill({ status: 200, json: { asset: { id: "asset-1", status: "READY" } } });
+  });
+
+  await page.goto("/admin/media", { waitUntil: "domcontentloaded" });
+  await page.getByLabel("File (maximum 5 MB)").setInputFiles({
+    name: "seedling.png",
+    mimeType: "image/png",
+    buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+  });
+  await page.getByLabel("Alternative text").fill("A seedling growing in soil");
+  await page.getByRole("button", { name: "Upload media" }).click();
+  await expect(page.getByRole("status")).toContainText("asset-1");
+});

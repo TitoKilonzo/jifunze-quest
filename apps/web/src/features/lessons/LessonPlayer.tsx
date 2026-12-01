@@ -4,6 +4,7 @@ import { useApi } from "../../hooks/useApi";
 import { ErrorNote, Loading } from "../../components/ui";
 import { ActivityCard } from "../assessments/ActivityCard";
 import { Tutor } from "../ai/Tutor";
+import { ReportContent } from "./ReportContent";
 
 export function LessonPlayer() {
   const { id } = useParams();
@@ -21,6 +22,7 @@ export function LessonPlayer() {
           <h1 className="text-2xl font-bold">{lesson.title}</h1>
         </div>
         <p className="whitespace-pre-line text-lg leading-relaxed">{lesson.content}</p>
+        <ReportContent contentId={lesson.id} />
       </article>
       {/* Matching first: it is the Release 1 scenario. Explicit activity ordering is JQ-309. */}
       {[...lesson.activities]

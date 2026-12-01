@@ -30,7 +30,7 @@ const link = ({ isActive }: { isActive: boolean }) =>
 export function PublicLayout() {
   const { user } = useAuth();
   const { key, pathname } = useLocation();
-  const isAuthPage = pathname === "/auth/sign-in" || pathname === "/auth/register";
+  const isAuthPage = pathname.startsWith("/auth/");
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [key]);
   useScrollToSection();

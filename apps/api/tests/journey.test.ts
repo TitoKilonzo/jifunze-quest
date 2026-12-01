@@ -8,6 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
 import { prisma } from "../src/infrastructure/database/prisma";
 import { hashPassword } from "../src/modules/auth/auth.service";
+import { hashToken } from "../src/middleware/auth";
+import { calculateMastery } from "../src/modules/progress/mastery";
 
 const app = createApp();
 const password = process.env.SEED_PASSWORD || "ChangeMe!123";
@@ -22,6 +24,7 @@ async function signIn(email: string) {
     id: res.body.user.id as string,
     get: (url: string) => agent.get(`/api/v1${url}`),
     post: (url: string, body: object = {}) => agent.post(`/api/v1${url}`).set("x-csrf-token", csrf).send(body),
+    delete: (url: string) => agent.delete(`/api/v1${url}`).set("x-csrf-token", csrf),
     raw: agent,
   };
 }
@@ -46,7 +49,15 @@ type Client = Awaited<ReturnType<typeof signIn>>;
 let learner: Client, other: Client, teacher: Client, outsider: Client, stranger: Client, admin: Client;
 let lesson: any, matching: any, answers: any[];
 const registrationEmail = `register-${run}@jifunze.test`;
+const adminCreatedEmail = `admin-created-${run}@jifunze.test`;
+const schoolCode = `TEST-${run.toUpperCase()}`;
 let registrationCreated = false;
+let adminCreatedUserId: string | undefined;
+let createdSchoolId: string | undefined;
+let createdClassroomId: string | undefined;
+let createdReportId: string | undefined;
+let createdEvidenceId: string | undefined;
+let createdEvidenceOutcomeId: string | undefined;
 
 /** Test-only: reads the answer key straight from the database. */
 async function correctAnswers(activityId: string) {
@@ -71,6 +82,53 @@ beforeAll(async () => {
   admin = await signIn("admin@jifunze.test");
 });
 afterAll(async () => {
+  if (createdEvidenceId && createdEvidenceOutcomeId) {
+    await prisma.auditLog.deleteMany({ where: { target: createdEvidenceId } });
+    await prisma.masteryEvidence.deleteMany({ where: { sourceType: "PRACTICAL", sourceId: createdEvidenceId } });
+    await prisma.practicalEvidence.deleteMany({ where: { id: createdEvidenceId } });
+    const remainingEvidence = await prisma.masteryEvidence.findMany({
+      where: { learnerId: learner.id, outcomeId: createdEvidenceOutcomeId },
+      select: { score: true },
+    });
+    if (remainingEvidence.length) {
+      await prisma.learnerMastery.update({
+        where: { learnerId_outcomeId: { learnerId: learner.id, outcomeId: createdEvidenceOutcomeId } },
+        data: {
+          evidenceCount: remainingEvidence.length,
+          masteryLevel: calculateMastery(remainingEvidence.map(({ score }) => score)),
+        },
+      });
+    } else {
+      await prisma.learnerMastery.deleteMany({
+        where: { learnerId: learner.id, outcomeId: createdEvidenceOutcomeId },
+      });
+    }
+  }
+  if (createdReportId) {
+    await prisma.auditLog.deleteMany({ where: { target: createdReportId } });
+    await prisma.contentReport.deleteMany({ where: { id: createdReportId } });
+  }
+  if (createdSchoolId) {
+    await prisma.auditLog.deleteMany({
+      where: {
+        target: {
+          in: [
+            createdSchoolId,
+            ...(createdClassroomId ? [createdClassroomId] : []),
+            ...(createdClassroomId ? [`${createdClassroomId}:${learner.id}`] : []),
+          ],
+        },
+      },
+    });
+    await prisma.classroomMember.deleteMany({ where: { classroom: { schoolId: createdSchoolId } } });
+    await prisma.schoolMembership.deleteMany({ where: { schoolId: createdSchoolId } });
+    await prisma.classroom.deleteMany({ where: { schoolId: createdSchoolId } });
+    await prisma.school.deleteMany({ where: { id: createdSchoolId } });
+  }
+  if (adminCreatedUserId) {
+    await prisma.auditLog.deleteMany({ where: { target: adminCreatedUserId } });
+    await prisma.user.deleteMany({ where: { email: adminCreatedEmail } });
+  }
   if (registrationCreated) await prisma.user.deleteMany({ where: { email: registrationEmail } });
   await prisma.$disconnect();
 });
@@ -88,6 +146,128 @@ describe("security", () => {
     expect((await teacher.get("/learner/progress")).status).toBe(403);
     expect((await learner.post("/admin/users")).status).toBe(403);
   });
+  it("lets admins create audited accounts that must change their temporary password", async () => {
+    const created = await admin.post("/admin/users", {
+      displayName: "Temporary Teacher",
+      email: adminCreatedEmail,
+      role: "TEACHER",
+      temporaryPassword: "Temporary Password 123!",
+    });
+    expect(created.status).toBe(201);
+    adminCreatedUserId = created.body.user.id;
+    expect(created.body.user).toMatchObject({
+      email: adminCreatedEmail,
+      roles: ["TEACHER"],
+      mustChangePassword: true,
+    });
+    expect(created.body.user.passwordHash).toBeUndefined();
+    expect(created.body.user.temporaryPassword).toBeUndefined();
+    expect(
+      await prisma.auditLog.findFirst({
+        where: { actorId: admin.id, action: "USER_CREATED", target: adminCreatedUserId },
+      }),
+    ).not.toBeNull();
+
+    const agent = request.agent(app);
+    const signedIn = await agent
+      .post("/api/v1/auth/sign-in")
+      .send({ email: adminCreatedEmail, password: "Temporary Password 123!" });
+    expect(signedIn.status).toBe(200);
+    expect(signedIn.body.user.mustChangePassword).toBe(true);
+    expect((await agent.get("/api/v1/teacher/classrooms")).body.error.code).toBe("PASSWORD_CHANGE_REQUIRED");
+
+    const changed = await agent
+      .post("/api/v1/auth/change-password")
+      .set("x-csrf-token", signedIn.body.csrfToken)
+      .send({ currentPassword: "Temporary Password 123!", newPassword: "A new secure password 456!" });
+    expect(changed.status).toBe(200);
+    expect(changed.body.user.mustChangePassword).toBe(false);
+    expect((await agent.get("/api/v1/teacher/classrooms")).status).toBe(200);
+  });
+  it("lets admins create and audit schools, classrooms, and enrolments", async () => {
+    const school = await admin.post("/schools", { name: "Test School", code: schoolCode });
+    expect(school.status).toBe(201);
+    const schoolId = school.body.school.id as string;
+    createdSchoolId = schoolId;
+
+    const classroom = await admin.post(`/schools/${schoolId}/classrooms`, {
+      name: "Test Blue",
+      gradeLevel: 1,
+    });
+    expect(classroom.status).toBe(201);
+    const classroomId = classroom.body.classroom.id as string;
+    createdClassroomId = classroomId;
+
+    const enrolled = await admin.post(`/classrooms/${classroomId}/enrolments`, {
+      email: `l1-${run}@jifunze.test`,
+      memberType: "LEARNER",
+    });
+    expect(enrolled.status).toBe(201);
+    expect(enrolled.body.member.memberType).toBe("LEARNER");
+    expect(
+      (
+        await admin.post(`/classrooms/${classroomId}/enrolments`, {
+          email: `t-${run}@jifunze.test`,
+          memberType: "LEARNER",
+        })
+      ).status,
+    ).toBe(400);
+
+    const listed = await admin.get("/schools");
+    expect(listed.body.schools.find((item: any) => item.id === schoolId).classrooms[0].members).toEqual([
+      { memberType: "LEARNER", user: { id: learner.id, displayName: `Test LEARNER ${run}` } },
+    ]);
+
+    const inbox = await learner.get("/notifications");
+    const enrollmentNotification = inbox.body.notifications.find((item: any) => item.title === "Classroom enrollment");
+    expect(enrollmentNotification).toBeDefined();
+    expect(enrollmentNotification.readAt).toBeNull();
+    expect((await other.post(`/notifications/${enrollmentNotification.id}/read`)).status).toBe(404);
+    expect((await learner.post("/notifications/preferences", { inAppEnabled: false })).status).toBe(200);
+    expect((await learner.get("/notifications")).body.inAppEnabled).toBe(false);
+
+    expect((await admin.delete(`/classrooms/${classroomId}/enrolments/${learner.id}`)).status).toBe(204);
+    expect(
+      await prisma.auditLog.findMany({
+        where: {
+          actorId: admin.id,
+          action: {
+            in: ["SCHOOL_CREATED", "CLASSROOM_CREATED", "CLASSROOM_MEMBER_ENROLLED", "CLASSROOM_MEMBER_REMOVED"],
+          },
+          target: { in: [schoolId, classroomId, `${classroomId}:${learner.id}`] },
+        },
+      }),
+    ).toHaveLength(4);
+  });
+  it("lets users report published content and only admins moderate reports", async () => {
+    const lesson = await prisma.lesson.findFirstOrThrow({
+      where: { status: "PUBLISHED" },
+      select: { id: true },
+    });
+    const created = await learner.post("/reports", {
+      contentType: "LESSON",
+      contentId: lesson.id,
+      reason: "INCORRECT",
+      details: "A statement needs a review.",
+    });
+    expect(created.status).toBe(201);
+    createdReportId = created.body.report.id;
+
+    expect(
+      (await teacher.post(`/admin/content-reports/${createdReportId}/moderate`, { status: "RESOLVED" })).status,
+    ).toBe(403);
+    const moderated = await admin.post(`/admin/content-reports/${createdReportId}/moderate`, {
+      status: "RESOLVED",
+      moderationNote: "Reviewed and corrected.",
+    });
+    expect(moderated.status).toBe(200);
+    expect(moderated.body.report.status).toBe("RESOLVED");
+    expect(
+      await prisma.auditLog.findFirst({
+        where: { actorId: admin.id, action: "CONTENT_REPORT_RESOLVED", target: createdReportId },
+      }),
+    ).not.toBeNull();
+  });
   it("rejects writes without a CSRF token", async () => {
     expect((await learner.raw.post("/api/v1/auth/sign-out")).status).toBe(403);
   });
@@ -98,7 +278,7 @@ describe("security", () => {
 });
 
 describe("public visitors", () => {
-  it("creates an adult parent account and starts a session", async () => {
+  it("creates an adult parent account without starting a session", async () => {
     const agent = request.agent(app);
     const body = {
       displayName: "Test Guardian",
@@ -109,15 +289,76 @@ describe("public visitors", () => {
     const created = await agent.post("/api/v1/auth/register").send(body);
     registrationCreated = created.status === 201;
     expect(created.status).toBe(201);
-    expect(created.headers["set-cookie"]?.[0]).toMatch(/HttpOnly/);
-    expect(created.body.user.roles).toEqual(["PARENT"]);
-    expect((await agent.get("/api/v1/auth/me")).body.user.id).toBe(created.body.user.id);
+    expect(created.headers["set-cookie"]).toBeUndefined();
+    expect(created.body.message).toBe("Account created. Sign in to continue.");
+    expect((await agent.get("/api/v1/auth/me")).status).toBe(401);
+    const account = await prisma.user.findUniqueOrThrow({
+      where: { email: registrationEmail },
+      include: { roles: { include: { role: true } } },
+    });
+    expect(account.roles.map(({ role }) => role.name)).toEqual(["PARENT"]);
     expect((await request(app).post("/api/v1/auth/register").send(body)).status).toBe(409);
     expect(
-      (await request(app)
-        .post("/api/v1/auth/register")
-        .send({ ...body, email: `minor-${run}@jifunze.test`, adultConfirmation: false })).status,
+      (
+        await request(app)
+          .post("/api/v1/auth/register")
+          .send({ ...body, email: `minor-${run}@jifunze.test`, adultConfirmation: false })
+      ).status,
     ).toBe(400);
+
+    const signedIn = request.agent(app);
+    const session = await signedIn.post("/api/v1/auth/sign-in").send({
+      email: registrationEmail,
+      password: body.password,
+    });
+    expect(session.status).toBe(200);
+    const token = randomBytes(32).toString("base64url");
+    const tokenRecord = await prisma.passwordResetToken.create({
+      data: {
+        userId: account.id,
+        tokenHash: hashToken(token),
+        expiresAt: new Date(Date.now() + 30 * 60_000),
+      },
+    });
+    const reset = await request(app).post("/api/v1/auth/reset-password").send({
+      token,
+      newPassword: "A new guardian password",
+    });
+    expect(reset.status).toBe(200);
+    expect((await prisma.passwordResetToken.findUnique({ where: { id: tokenRecord.id } }))?.usedAt).not.toBeNull();
+    expect((await signedIn.get("/api/v1/auth/me")).status).toBe(401);
+    expect(
+      (await request(app).post("/api/v1/auth/reset-password").send({ token, newPassword: "Another guardian password" }))
+        .status,
+    ).toBe(400);
+
+    const expiredToken = randomBytes(32).toString("base64url");
+    await prisma.passwordResetToken.create({
+      data: {
+        userId: account.id,
+        tokenHash: hashToken(expiredToken),
+        expiresAt: new Date(Date.now() - 1),
+      },
+    });
+    expect(
+      (
+        await request(app)
+          .post("/api/v1/auth/reset-password")
+          .send({ token: expiredToken, newPassword: "A new guardian password" })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await request(app).post("/api/v1/auth/sign-in").send({
+          email: registrationEmail,
+          password: body.password,
+        })
+      ).status,
+    ).toBe(401);
+    const signedInAgain = await request(app)
+      .post("/api/v1/auth/sign-in")
+      .send({ email: registrationEmail, password: "A new guardian password" });
+    expect(signedInAgain.status).toBe(200);
   });
 
   it("see grade, subject and topic names only", async () => {
@@ -199,6 +440,57 @@ describe("Release 1 learner journey", () => {
     expect(res.body.results.length).toBeGreaterThan(0);
     expect((await outsider.get(url)).status).toBe(404);
     expect((await stranger.get(`/parent/children/${learner.id}/report`)).status).toBe(404);
+
+    const outcomesUrl = `/teacher/learners/${learner.id}/outcomes`;
+    expect((await outsider.get(outcomesUrl)).status).toBe(404);
+    const outcomes = await teacher.get(outcomesUrl);
+    expect(outcomes.status).toBe(200);
+    expect(outcomes.body.outcomes.length).toBeGreaterThan(0);
+    const outcomeId = outcomes.body.outcomes[0].id as string;
+    const evidenceCountBefore = await prisma.masteryEvidence.count({
+      where: { learnerId: learner.id, outcomeId },
+    });
+    expect(
+      (
+        await teacher.post(`/teacher/learners/${learner.id}/evidence`, {
+          outcomeId,
+          score: 101,
+          observation: "Observed the practical activity.",
+        })
+      ).status,
+    ).toBe(400);
+
+    const created = await teacher.post(`/teacher/learners/${learner.id}/evidence`, {
+      outcomeId,
+      score: 90,
+      observation: "Completed the practical task independently.",
+    });
+    expect(created.status).toBe(201);
+    createdEvidenceId = created.body.evidence.id;
+    createdEvidenceOutcomeId = outcomeId;
+    expect(created.body.evidence).toMatchObject({ learnerId: learner.id, teacherId: teacher.id, outcomeId, score: 90 });
+    expect(
+      await prisma.learnerMastery.findUnique({
+        where: { learnerId_outcomeId: { learnerId: learner.id, outcomeId } },
+      }),
+    ).toMatchObject({ evidenceCount: evidenceCountBefore + 1 });
+    expect(
+      await prisma.masteryEvidence.findUnique({
+        where: {
+          learnerId_outcomeId_sourceType_sourceId: {
+            learnerId: learner.id,
+            outcomeId,
+            sourceType: "PRACTICAL",
+            sourceId: createdEvidenceId!,
+          },
+        },
+      }),
+    ).not.toBeNull();
+    expect(
+      await prisma.auditLog.findFirst({
+        where: { actorId: teacher.id, action: "PRACTICAL_EVIDENCE_ADDED", target: createdEvidenceId },
+      }),
+    ).not.toBeNull();
   });
   it("calls the tutor through the provider interface", async () => {
     const res = await learner.post(`/learner/lessons/${lesson.id}/tutor`, { question: "Why do we use soap?" });

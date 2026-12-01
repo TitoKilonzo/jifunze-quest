@@ -10,7 +10,7 @@ export interface ScorableQuestion {
   answerKey: unknown;
   options: { key: string; side: string | null }[];
 }
-export type Answer = { choice: string } | { pairs: Record<string, string> };
+export type Answer = { choice: string } | { pairs: Record<string, string> } | { order: string[] };
 
 const invalid = (msg: string) => new AppError(400, "INVALID_RESPONSE", msg);
 
@@ -20,7 +20,9 @@ export function scoreQuestion(q: ScorableQuestion, answer: Answer): number {
 
   switch (q.questionType) {
     case "MULTIPLE_CHOICE":
-    case "TRUE_FALSE": {
+    case "TRUE_FALSE":
+    case "IMAGE":
+    case "AUDIO": {
       if (!("choice" in answer) || !keys(null).has(answer.choice)) throw invalid("Choose one of the options");
       return answer.choice === (q.answerKey as { correct: string }).correct ? 1 : 0;
     }
@@ -38,6 +40,19 @@ export function scoreQuestion(q: ScorableQuestion, answer: Answer): number {
         throw invalid("Match every item to a different answer");
       const correct = (q.answerKey as { pairs: Record<string, string> }).pairs;
       return entries.filter(([p, t]) => correct[p] === t).length / prompts.size;
+    }
+    case "ORDERING": {
+      if (!("order" in answer)) throw invalid("Put every item in order");
+      const options = keys(null);
+      if (
+        answer.order.length !== options.size ||
+        new Set(answer.order).size !== answer.order.length ||
+        !answer.order.every((key) => options.has(key))
+      ) {
+        throw invalid("Put every item in order");
+      }
+      const correct = (q.answerKey as { order: string[] }).order;
+      return answer.order.filter((key, index) => correct[index] === key).length / correct.length;
     }
     default:
       throw new AppError(501, "NOT_IMPLEMENTED", `Scoring for ${q.questionType} is not built yet (JQ-304)`);

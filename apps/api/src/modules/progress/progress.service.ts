@@ -21,14 +21,7 @@ export async function recordAssessmentProgress(
     ],
     skipDuplicates: true,
   });
-  const evidence = await tx.masteryEvidence.findMany({ where: { learnerId: i.learnerId, outcomeId: i.outcomeId } });
-  const value = { masteryLevel: calculateMastery(evidence.map((e) => e.score)), evidenceCount: evidence.length };
-  await tx.learnerMastery.upsert({
-    where: { learnerId_outcomeId: { learnerId: i.learnerId, outcomeId: i.outcomeId } },
-    create: { learnerId: i.learnerId, outcomeId: i.outcomeId, ...value },
-    update: value,
-  });
-
+  await refreshMastery(tx, i.learnerId, i.outcomeId);
   // A lesson is complete once every activity in it has been passed.
   const remaining = await tx.activity.count({
     where: {
@@ -42,6 +35,32 @@ export async function recordAssessmentProgress(
     create: { learnerId: i.learnerId, lessonId: i.lessonId, completionStatus },
     update: completionStatus === "COMPLETED" ? { completionStatus } : {},
   });
+}
+
+async function refreshMastery(tx: Tx, learnerId: string, outcomeId: string) {
+  const evidence = await tx.masteryEvidence.findMany({ where: { learnerId, outcomeId } });
+  const value = { masteryLevel: calculateMastery(evidence.map((e) => e.score)), evidenceCount: evidence.length };
+  await tx.learnerMastery.upsert({
+    where: { learnerId_outcomeId: { learnerId, outcomeId } },
+    create: { learnerId, outcomeId, ...value },
+    update: value,
+  });
+}
+
+export async function recordPracticalEvidenceProgress(
+  tx: Tx,
+  i: { learnerId: string; outcomeId: string; sourceId: string; score: number },
+) {
+  await tx.masteryEvidence.create({
+    data: {
+      learnerId: i.learnerId,
+      outcomeId: i.outcomeId,
+      sourceType: "PRACTICAL",
+      sourceId: i.sourceId,
+      score: i.score,
+    },
+  });
+  await refreshMastery(tx, i.learnerId, i.outcomeId);
 }
 
 /** Callers must authorise first (see schools.assertCanViewLearner). */

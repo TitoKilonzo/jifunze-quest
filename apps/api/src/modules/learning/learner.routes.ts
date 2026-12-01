@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { submitAttemptSchema, tutorSchema } from "@jq/validation";
-import { requireAuth, requireRole } from "../../middleware/auth";
+import { requireAuth, requirePasswordChanged, requireRole } from "../../middleware/auth";
 import { todo } from "../../shared/todo";
 import { publishedTree } from "../curriculum/curriculum.service";
 import { learnerGradeLevels } from "../schools/schools.service";
@@ -10,7 +10,7 @@ import { askTutor } from "../ai/ai.service";
 import * as learning from "./learning.service";
 
 export const learnerRoutes = Router();
-learnerRoutes.use(requireAuth, requireRole("LEARNER"));
+learnerRoutes.use(requireAuth, requirePasswordChanged, requireRole("LEARNER"));
 
 learnerRoutes.get("/curriculum", async (req, res) => {
   res.json({ grades: await publishedTree(await learnerGradeLevels(req.auth!.userId)) });

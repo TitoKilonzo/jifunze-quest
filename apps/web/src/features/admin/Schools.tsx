@@ -1,0 +1,171 @@
+import { useState, type FormEvent } from "react";
+import { ErrorNote, Loading, Title } from "../../components/ui";
+import { useApi } from "../../hooks/useApi";
+import { api } from "../../services/api";
+
+interface Classroom {
+  id: string;
+  name: string;
+  gradeLevel: number;
+  members: { memberType: "LEARNER" | "TEACHER"; user: { id: string; displayName: string } }[];
+}
+
+interface School {
+  id: string;
+  name: string;
+  code: string;
+  classrooms: Classroom[];
+}
+
+export function AdminSchools() {
+  const { data, error, reload } = useApi<{ schools: School[] }>("/admin/schools");
+  const [message, setMessage] = useState("");
+
+  async function run(work: () => Promise<unknown>, done: string) {
+    try {
+      await work();
+      setMessage(done);
+      reload();
+    } catch (e) {
+      setMessage((e as Error).message);
+    }
+  }
+
+  function createSchool(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    void run(
+      () =>
+        api("/admin/schools", {
+          method: "POST",
+          body: { name: form.get("name"), code: form.get("code") },
+        }),
+      "School created.",
+    );
+    e.currentTarget.reset();
+  }
+
+  function createClassroom(e: FormEvent<HTMLFormElement>, schoolId: string) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    void run(
+      () =>
+        api(`/admin/schools/${schoolId}/classrooms`, {
+          method: "POST",
+          body: { name: form.get("name"), gradeLevel: Number(form.get("gradeLevel")) },
+        }),
+      "Classroom created.",
+    );
+    e.currentTarget.reset();
+  }
+
+  function enrol(e: FormEvent<HTMLFormElement>, classroomId: string) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    void run(
+      () =>
+        api(`/admin/classrooms/${classroomId}/enrolments`, {
+          method: "POST",
+          body: { email: form.get("email"), memberType: form.get("memberType") },
+        }),
+      "Member enrolled.",
+    );
+    e.currentTarget.reset();
+  }
+
+  if (error) return <ErrorNote message={error} />;
+  if (!data) return <Loading />;
+
+  return (
+    <div className="space-y-4">
+      <Title>Schools and classrooms</Title>
+      <form className="card grid gap-3 sm:grid-cols-3" onSubmit={createSchool}>
+        <label className="space-y-1 font-semibold">
+          <span>School name</span>
+          <input className="field" name="name" minLength={2} maxLength={120} required />
+        </label>
+        <label className="space-y-1 font-semibold">
+          <span>School code</span>
+          <input className="field" name="code" minLength={2} maxLength={32} required />
+        </label>
+        <button className="btn self-end">Create school</button>
+      </form>
+      {message && (
+        <p role="status" className="card">
+          {message}
+        </p>
+      )}
+      {data.schools.map((school) => (
+        <section key={school.id} className="card space-y-3">
+          <h2 className="card-head font-bold">
+            {school.name} <span className="text-sm font-normal">({school.code})</span>
+          </h2>
+          <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => createClassroom(e, school.id)}>
+            <label className="space-y-1 font-semibold">
+              <span>Classroom name</span>
+              <input className="field" name="name" maxLength={80} required />
+            </label>
+            <label className="space-y-1 font-semibold">
+              <span>Grade level</span>
+              <select className="field" name="gradeLevel" defaultValue="1">
+                {Array.from({ length: 9 }, (_, i) => i + 1).map((grade) => (
+                  <option key={grade} value={grade}>
+                    Grade {grade}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button className="btn self-end">Add classroom</button>
+          </form>
+          {school.classrooms.map((classroom) => (
+            <div key={classroom.id} className="rounded-xl border border-glacier p-3">
+              <h3 className="font-bold">
+                {classroom.name} · Grade {classroom.gradeLevel}
+              </h3>
+              <ul className="my-2 list-inside list-disc text-sm">
+                {classroom.members.map(({ user, memberType }) => (
+                  <li key={user.id} className="flex items-center justify-between gap-3">
+                    <span>
+                      {user.displayName} · {memberType.toLowerCase()}
+                    </span>
+                    <button
+                      type="button"
+                      className="font-semibold underline"
+                      onClick={() => {
+                        if (!window.confirm(`Remove ${user.displayName} from ${classroom.name}?`)) return;
+                        void run(
+                          () =>
+                            api(`/admin/classrooms/${classroom.id}/enrolments/${user.id}`, {
+                              method: "DELETE",
+                            }),
+                          "Member removed.",
+                        );
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+                {classroom.members.length === 0 && <li>No members enrolled yet.</li>}
+              </ul>
+              <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => enrol(e, classroom.id)}>
+                <label className="space-y-1 font-semibold">
+                  <span>User email</span>
+                  <input className="field" name="email" type="email" maxLength={200} required />
+                </label>
+                <label className="space-y-1 font-semibold">
+                  <span>Membership type</span>
+                  <select className="field" name="memberType" defaultValue="LEARNER">
+                    <option value="LEARNER">Learner</option>
+                    <option value="TEACHER">Teacher</option>
+                  </select>
+                </label>
+                <button className="btn self-end">Enrol member</button>
+              </form>
+            </div>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}
