@@ -10,6 +10,7 @@ interface Auth {
   user: SessionUser | null;
   ready: boolean;
   signIn(email: string, password: string): Promise<SessionUser>;
+  signUp(displayName: string, email: string, password: string): Promise<SessionUser>;
   signOut(): Promise<void>;
 }
 const Ctx = createContext<Auth>(null!);
@@ -46,6 +47,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     ready,
     signIn: async (email, password) =>
       apply(await api<Session>("/auth/sign-in", { method: "POST", body: { email, password } })),
+    signUp: async (displayName, email, password) =>
+      apply(
+        await api<Session>("/auth/register", {
+          method: "POST",
+          body: { displayName, email, password, adultConfirmation: true },
+        }),
+      ),
     signOut: async () => {
       await api("/auth/sign-out", { method: "POST" });
       setCsrf("");

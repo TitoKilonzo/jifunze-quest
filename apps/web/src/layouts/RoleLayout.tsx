@@ -1,39 +1,196 @@
-import { Navigate, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import type { Role } from "@jq/shared-types";
 import { homeFor, useAuth } from "../features/auth/AuthContext";
 import { Loading } from "../components/ui";
+
+const icons: Record<string, ReactNode> = {
+  dashboard: (
+    <>
+      <rect x="3" y="3" width="8" height="8" rx="2" />
+      <rect x="13" y="3" width="8" height="5" rx="2" />
+      <rect x="13" y="10" width="8" height="11" rx="2" />
+      <rect x="3" y="13" width="8" height="8" rx="2" />
+    </>
+  ),
+  curriculum: (
+    <>
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z" />
+      <path d="M4 5.5v13A2.5 2.5 0 0 1 6.5 16H20M8 7h8M8 10h8" />
+    </>
+  ),
+  users: (
+    <>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20v-1.5a6.5 6.5 0 0 1 13 0V20zM16 4.8a3.5 3.5 0 0 1 0 6.4M18 14a5.5 5.5 0 0 1 3.5 5.1V20" />
+    </>
+  ),
+  ai: (
+    <>
+      <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" />
+    </>
+  ),
+  analytics: (
+    <>
+      <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+      <path d="m3 7 6-4 6 6 6-5" />
+    </>
+  ),
+  progress: (
+    <>
+      <path d="M20 11a8 8 0 1 1-2.3-5.7L20 7.5" />
+      <path d="M20 3v4.5h-4.5M12 7v5l3 2" />
+    </>
+  ),
+  quests: (
+    <>
+      <path d="M12 3 14.8 8.7 21 9.6l-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z" />
+    </>
+  ),
+  subjects: (
+    <>
+      <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21zM4 4.5v14A2.5 2.5 0 0 1 6.5 16H20" />
+      <path d="M8 6h8M8 9h8" />
+    </>
+  ),
+  practice: (
+    <>
+      <path d="m9 12 2 2 4-4M7 3h10a2 2 0 0 1 2 2v14l-2-1-2 1-2-1-2 1-2-1-2 1V5a2 2 0 0 1 2-2z" />
+    </>
+  ),
+  achievements: (
+    <>
+      <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4" />
+    </>
+  ),
+  classrooms: (
+    <>
+      <path d="M3 21V7l9-4 9 4v14M3 10h18M8 21v-6h8v6" />
+      <path d="M7 7h.01M12 7h.01M17 7h.01" />
+    </>
+  ),
+  assignments: (
+    <>
+      <path d="M8 4H5a2 2 0 0 0-2 2v14h18V6a2 2 0 0 0-2-2h-3M8 3h8v4H8zM7 12h10M7 16h7" />
+    </>
+  ),
+  reports: (
+    <>
+      <path d="M4 20V4M4 20h17M8 16v-4M13 16V7M18 16v-7" />
+    </>
+  ),
+  "reviewed assessments": (
+    <>
+      <path d="m5 12 4 4L19 6M12 3a9 9 0 1 0 9 9" />
+    </>
+  ),
+  "my children": (
+    <>
+      <circle cx="8" cy="8" r="3" />
+      <circle cx="17" cy="9" r="2.5" />
+      <path d="M2.5 20v-1a5.5 5.5 0 0 1 11 0v1zM14 15a4.5 4.5 0 0 1 7.5 3.3V20h-6" />
+    </>
+  ),
+};
+
+function NavigationIcon({ label }: { label: string }) {
+  return (
+    <svg
+      className="role-nav-icon"
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.8"
+    >
+      {icons[label.toLowerCase()] ?? icons.dashboard}
+    </svg>
+  );
+}
 
 /** UX only. The API enforces the real permissions on every request. */
 export function RoleLayout({ role, links }: { role: Role; links: [string, string][] }) {
   const { user, ready, signOut } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => setMenuOpen(false), [pathname]);
+
   if (!ready) return <Loading />;
   if (!user) return <Navigate to="/auth/sign-in" replace />;
   if (!user.roles.includes(role)) return <Navigate to={homeFor(user.roles)} replace />;
+
+  const initials = user.displayName
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0] ?? "")
+    .join("")
+    .toUpperCase();
+
   return (
     <>
-      <header className="border-b-4 border-racing bg-glacier text-ink">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-4 gap-y-1 p-4">
-          <span className="text-lg font-bold">
-            Jifunze <span className="rounded-md bg-racing px-1.5 text-white">Quest</span>
-          </span>
-          <nav className="flex flex-wrap gap-3">
-            {links.map(([to, label]) => (
-              <NavLink
-                key={to}
-                to={to}
-                className={({ isActive }) =>
-                  isActive ? "rounded-lg bg-racing px-3 py-1 font-bold text-white" : "px-3 py-1 hover:underline"
-                }
-              >
-                {label}
-              </NavLink>
-            ))}
-          </nav>
-          <span className="ml-auto">{user.displayName}</span>
-          <button className="underline" onClick={() => void signOut().then(() => navigate("/auth/sign-in"))}>
-            Sign out
+      <header className="role-header">
+        <div className="role-header-inner">
+          <Link className="role-brand" to={homeFor(user.roles)}>
+            Jifunze <span>Quest</span>
+          </Link>
+          <button
+            type="button"
+            className="role-menu-toggle"
+            aria-expanded={menuOpen}
+            aria-controls="role-navigation"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <svg
+              aria-hidden="true"
+              focusable="false"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeWidth="2"
+            >
+              {menuOpen ? <path d="m6 6 12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+            </svg>
+            <span>{menuOpen ? "Close" : "Menu"}</span>
           </button>
+          <div id="role-navigation" className={`role-header-content${menuOpen ? " is-open" : ""}`}>
+            <nav className="role-nav" aria-label="Dashboard">
+              {links.map(([to, label]) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  className={({ isActive }) =>
+                    `role-nav-link${isActive || (to === "/admin/curriculum" && pathname === "/admin/dashboard") ? " is-active" : ""}`
+                  }
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <NavigationIcon label={label} />
+                  <span>{label}</span>
+                </NavLink>
+              ))}
+            </nav>
+            <div className="role-account">
+              <span className="role-user-name">
+                <span className="role-user-avatar" aria-hidden="true">
+                  {initials}
+                </span>
+                <span>{user.displayName}</span>
+              </span>
+              <button
+                type="button"
+                className="role-sign-out"
+                onClick={() => void signOut().then(() => navigate("/auth/sign-in"))}
+              >
+                Sign out
+              </button>
+            </div>
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-4xl p-4">

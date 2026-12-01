@@ -1,6 +1,15 @@
 import { z } from "zod";
 
 export const loginSchema = z.object({ email: z.string().email().max(200), password: z.string().min(1).max(200) });
+export const registerSchema = z
+  .object({
+    displayName: z.string().trim().min(2).max(80),
+    email: z.string().trim().email().max(200).transform((email) => email.toLowerCase()),
+    password: z.string().min(12).max(200),
+    adultConfirmation: z.literal(true),
+  })
+  .strict();
+export type RegistrationInput = z.infer<typeof registerSchema>;
 
 const id = z.string().min(1).max(64);
 export const submitAttemptSchema = z.object({

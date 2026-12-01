@@ -7,7 +7,7 @@ const FAQ: [string, React.ReactNode][] = [
   ],
   [
     "Can a child create an account?",
-    "No. Children cannot register themselves. Account creation and parental consent are still being built.",
+    "No. Children cannot register themselves. Adults can create parent or guardian accounts; learner accounts and parental-consent verification are still being built.",
   ],
   [
     "Is the lesson content official?",

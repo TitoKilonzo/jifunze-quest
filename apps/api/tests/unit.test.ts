@@ -5,6 +5,29 @@ import { withFallback } from "../src/modules/ai/orchestrator";
 import { redact, asksForPersonalInfo } from "../src/modules/ai/safety";
 import { MockProvider } from "../src/infrastructure/ai-providers/mock";
 import type { AIProvider } from "../src/infrastructure/ai-providers/types";
+import { registerSchema } from "@jq/validation";
+
+describe("account registration validation", () => {
+  const valid = {
+    displayName: "  Amani Guardian ",
+    email: "  GUARDIAN@EXAMPLE.COM ",
+    password: "A secure password",
+    adultConfirmation: true,
+  };
+
+  it("normalizes the name and email and requires an adult parent account", () => {
+    expect(registerSchema.parse(valid)).toMatchObject({
+      displayName: "Amani Guardian",
+      email: "guardian@example.com",
+    });
+    expect(registerSchema.safeParse({ ...valid, adultConfirmation: false }).success).toBe(false);
+    expect(registerSchema.safeParse({ ...valid, role: "ADMIN" }).success).toBe(false);
+  });
+
+  it("requires a 12-character password", () => {
+    expect(registerSchema.safeParse({ ...valid, password: "too-short" }).success).toBe(false);
+  });
+});
 
 const matching: ScorableQuestion = {
   id: "m",

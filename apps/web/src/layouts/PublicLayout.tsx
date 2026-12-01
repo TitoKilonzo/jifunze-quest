@@ -29,7 +29,8 @@ const link = ({ isActive }: { isActive: boolean }) =>
 
 export function PublicLayout() {
   const { user } = useAuth();
-  const { key } = useLocation();
+  const { key, pathname } = useLocation();
+  const isAuthPage = pathname === "/auth/sign-in" || pathname === "/auth/register";
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [key]);
   useScrollToSection();
@@ -41,70 +42,92 @@ export function PublicLayout() {
       </a>
       <header className="border-b-4 border-racing bg-glacier">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 p-3">
-          <Link to="/home" className="mr-auto text-lg font-bold">
-            Jifunze <span className="rounded-md bg-racing px-1.5 text-white">Quest</span>
-          </Link>
-          <button
-            type="button"
-            className="min-h-11 rounded-lg border-2 border-ink px-3 font-semibold md:hidden"
-            aria-expanded={menu}
-            aria-controls="site-menu"
-            onClick={() => setMenu((m) => !m)}
-          >
-            {menu ? "Close" : "Menu"}
-          </button>
-          <nav
-            id="site-menu"
-            aria-label="Main"
-            className={`${menu ? "flex" : "hidden"} w-full flex-col gap-1 md:flex md:w-auto md:flex-row md:items-center`}
-          >
-            <NavLink to="/home" className={link}>
-              Home
-            </NavLink>
-            <Dropdown label="Explore" items={EXPLORE} />
-            <Dropdown label="About" items={ABOUT} />
-            <NavLink to="/contact" className={link}>
-              Contact
-            </NavLink>
-            {user ? (
-              <Link className="btn" to={homeFor(user.roles)}>
-                My dashboard
+          {isAuthPage ? (
+            <span className="mr-auto text-lg font-bold">
+              Jifunze <span className="rounded-md bg-racing px-1.5 text-white">Quest</span>
+            </span>
+          ) : (
+            <>
+              <Link to="/home" className="mr-auto text-lg font-bold">
+                Jifunze <span className="rounded-md bg-racing px-1.5 text-white">Quest</span>
               </Link>
-            ) : (
-              <Link className="btn" to="/auth/sign-in">
-                Sign in
-              </Link>
-            )}
-          </nav>
+              <button
+                type="button"
+                className="min-h-11 rounded-lg border-2 border-ink px-3 font-semibold md:hidden"
+                aria-expanded={menu}
+                aria-controls="site-menu"
+                onClick={() => setMenu((m) => !m)}
+              >
+                {menu ? "Close" : "Menu"}
+              </button>
+              <nav
+                id="site-menu"
+                aria-label="Main"
+                className={`${menu ? "flex" : "hidden"} w-full flex-col gap-1 md:flex md:w-auto md:flex-row md:items-center`}
+              >
+                <NavLink to="/home" className={link}>
+                  Home
+                </NavLink>
+                <Dropdown label="Explore" items={EXPLORE} />
+                <Dropdown label="About" items={ABOUT} />
+                <NavLink to="/contact" className={link}>
+                  Contact
+                </NavLink>
+                {user ? (
+                  <Link className="btn" to={homeFor(user.roles)}>
+                    My dashboard
+                  </Link>
+                ) : (
+                  <>
+                    <Link className="btn" to="/auth/sign-in">
+                      Sign in
+                    </Link>
+                    <Link className="btn" to="/auth/register">
+                      Create account
+                    </Link>
+                  </>
+                )}
+              </nav>
+            </>
+          )}
         </div>
       </header>
       <main id="main" className="flex-1">
         <Outlet />
       </main>
-      <footer className="border-t-4 border-glacier bg-surface">
-        <div className="mx-auto flex max-w-5xl flex-wrap justify-between gap-4 p-5 text-sm">
-          <p>
-            <strong>Jifunze Quest</strong>
-            <br />
-            Learn. Play. Discover. Grow.
-            <br />A project in development.
-          </p>
-          <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-2">
-            {(
-              [
-                ["/home", "Home"],
-                ["/about", "About"],
-                ["/about#safety", "Privacy and safety"],
-                ["/about#faq", "FAQ"],
-                ["/contact", "Contact"],
-                ["/auth/sign-in", "Sign in"],
-              ] as const
-            ).map(([to, text]) => (
-              <Link key={to} className="underline" to={to}>
-                {text}
-              </Link>
-            ))}
-          </nav>
+      <footer className={`site-footer${isAuthPage ? " site-footer--minimal" : ""}`}>
+        <div className="site-footer-inner">
+          <div className="site-footer-main">
+            <div className="site-footer-brand">
+              <div>
+                <p className="site-footer-logo">
+                  Jifunze <span>Quest</span>
+                </p>
+                <p className="site-footer-tagline">Learn. Play. Discover. Grow.</p>
+              </div>
+              <p className="site-footer-description">A welcoming space for every learning journey.</p>
+            </div>
+            {!isAuthPage && (
+              <>
+                <nav aria-label="Explore Jifunze Quest" className="site-footer-nav">
+                  <h2>Explore</h2>
+                  <Link to="/home">Home</Link>
+                  <Link to="/about">About the project</Link>
+                  <Link to="/contact">Contact</Link>
+                </nav>
+                <nav aria-label="Your account" className="site-footer-nav">
+                  <h2>Your account</h2>
+                  <Link to="/auth/sign-in">Sign in</Link>
+                  <Link to="/auth/register">Create an account</Link>
+                  <Link to="/about#safety">Privacy and safety</Link>
+                </nav>
+              </>
+            )}
+          </div>
+          <div className="site-footer-bottom">
+            <span>© {new Date().getFullYear()} Jifunze Quest</span>
+            {!isAuthPage && <Link to="/about#faq">Frequently asked questions</Link>}
+          </div>
         </div>
       </footer>
     </div>

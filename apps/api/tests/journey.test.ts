@@ -45,6 +45,8 @@ async function makeUser(email: string, role: "LEARNER" | "TEACHER" | "PARENT", c
 type Client = Awaited<ReturnType<typeof signIn>>;
 let learner: Client, other: Client, teacher: Client, outsider: Client, stranger: Client, admin: Client;
 let lesson: any, matching: any, answers: any[];
+const registrationEmail = `register-${run}@jifunze.test`;
+let registrationCreated = false;
 
 /** Test-only: reads the answer key straight from the database. */
 async function correctAnswers(activityId: string) {
@@ -68,7 +70,10 @@ beforeAll(async () => {
   teacher = await signIn("teacher@jifunze.test");
   admin = await signIn("admin@jifunze.test");
 });
-afterAll(() => prisma.$disconnect());
+afterAll(async () => {
+  if (registrationCreated) await prisma.user.deleteMany({ where: { email: registrationEmail } });
+  await prisma.$disconnect();
+});
 
 describe("security", () => {
   it("requires a session", async () => {
@@ -93,6 +98,28 @@ describe("security", () => {
 });
 
 describe("public visitors", () => {
+  it("creates an adult parent account and starts a session", async () => {
+    const agent = request.agent(app);
+    const body = {
+      displayName: "Test Guardian",
+      email: registrationEmail,
+      password: "Test Guardian Password",
+      adultConfirmation: true,
+    };
+    const created = await agent.post("/api/v1/auth/register").send(body);
+    registrationCreated = created.status === 201;
+    expect(created.status).toBe(201);
+    expect(created.headers["set-cookie"]?.[0]).toMatch(/HttpOnly/);
+    expect(created.body.user.roles).toEqual(["PARENT"]);
+    expect((await agent.get("/api/v1/auth/me")).body.user.id).toBe(created.body.user.id);
+    expect((await request(app).post("/api/v1/auth/register").send(body)).status).toBe(409);
+    expect(
+      (await request(app)
+        .post("/api/v1/auth/register")
+        .send({ ...body, email: `minor-${run}@jifunze.test`, adultConfirmation: false })).status,
+    ).toBe(400);
+  });
+
   it("see grade, subject and topic names only", async () => {
     const res = await request(app).get("/api/v1/public/curriculum");
     expect(res.status).toBe(200);
