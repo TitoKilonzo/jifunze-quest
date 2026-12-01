@@ -7,6 +7,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public requestId?: string,
   ) {
     super(message);
   }
@@ -30,7 +31,12 @@ export async function api<T>(
   });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, data?.error?.message ?? "Something went wrong");
+  if (!res.ok) {
+    // Server faults show a reference the family or teacher can quote to support (JQ-111).
+    const requestId = res.headers.get("x-request-id") ?? undefined;
+    const base = data?.error?.message ?? "Something went wrong";
+    throw new ApiError(res.status, res.status >= 500 && requestId ? `${base} (Reference: ${requestId})` : base, requestId);
+  }
   return data as T;
 }
 

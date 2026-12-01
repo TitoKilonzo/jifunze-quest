@@ -10,6 +10,7 @@ import { env, webOrigins } from "./config/env";
 import { prisma } from "./infrastructure/database/prisma";
 import { checkOrigin, requireAuth, requirePasswordChanged, requireRole } from "./middleware/auth";
 import { errorHandler } from "./middleware/error";
+import { requestContext } from "./middleware/request-context";
 import { publicOutline } from "./modules/curriculum/curriculum.service";
 import { authRoutes } from "./modules/auth/auth.routes";
 import { learnerRoutes } from "./modules/learning/learner.routes";
@@ -25,6 +26,7 @@ import { mediaAdminRoutes } from "./modules/media/media.routes";
 export function createApp() {
   const app = express();
   app.set("trust proxy", env.TRUST_PROXY);
+  app.use(requestContext); // first, so every response (even a rate-limited one) carries X-Request-Id
   const mediaOrigin = env.S3_BUCKET
     ? env.S3_ENDPOINT
       ? new URL(env.S3_ENDPOINT).origin
