@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
-import { loginSchema } from "@jq/validation";
+import { loginSchema, registerSchema } from "@jq/validation";
 import { requireAuth, SESSION_COOKIE } from "../../middleware/auth";
 import { env } from "../../config/env";
 import { todo } from "../../shared/todo";
@@ -24,6 +24,12 @@ const loginLimit = rateLimit({
   message: { error: { code: "RATE_LIMITED", message: "Too many attempts. Try again later." } },
 });
 
+const registrationLimit = rateLimit({
+  windowMs: 60 * 60_000,
+  limit: 5,
+  message: { error: { code: "RATE_LIMITED", message: "Too many registration attempts. Try again later." } },
+});
+
 authRoutes.post("/sign-in", loginLimit, async (req, res) => {
   const body = loginSchema.parse(req.body);
   const { token, expiresAt, csrfToken, user } = await auth.login(body.email, body.password);
@@ -42,8 +48,10 @@ authRoutes.post("/sign-out", requireAuth, async (req, res) => {
   res.status(204).end();
 });
 
-authRoutes.post(
-  "/register",
-  todo("JQ-105", "Backend", "Adult registration with parental-consent flow. Children must not self-register."),
-);
+authRoutes.post("/register", registrationLimit, async (req, res) => {
+  const body = registerSchema.parse(req.body);
+  const { token, expiresAt, csrfToken, user } = await auth.registerAdultAccount(body);
+  res.cookie(SESSION_COOKIE, token, { ...cookieOptions, expires: expiresAt });
+  res.status(201).json({ user, csrfToken });
+});
 authRoutes.post("/forgot-password", todo("JQ-106", "Backend", "Password reset by single-use, expiring token"));

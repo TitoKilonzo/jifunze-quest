@@ -31,6 +31,23 @@ paths:
           application/json:
             schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string } } }
       responses: { "200": { description: "user and csrfToken" }, "401": { description: "Bad credentials" }, "429": { description: "Rate limited" } }
+  /auth/register:
+    post:
+      summary: Create an adult parent or guardian account and sign in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName, email, password, adultConfirmation]
+              properties:
+                displayName: { type: string, minLength: 2, maxLength: 80 }
+                email: { type: string, format: email, maxLength: 200 }
+                password: { type: string, minLength: 12, maxLength: 200 }
+                adultConfirmation: { type: boolean, enum: [true] }
+      responses: { "201": { description: "Created parent account, session cookie, user and csrfToken" }, "400": { description: "Invalid registration details" }, "409": { description: "Duplicate account" }, "429": { description: "Rate limited" } }
   /auth/me:
     get: { summary: Current user, responses: { "200": { description: "user and csrfToken" }, "401": { description: "Not signed in" } } }
   /auth/sign-out:

@@ -1,6 +1,6 @@
 import { Link, Navigate, Route, Routes } from "react-router-dom";
 import { RoleLayout } from "../layouts/RoleLayout";
-import { SignIn } from "../features/auth/SignIn";
+import { SignIn, SignUp } from "../features/auth/SignIn";
 import { LearnerDashboard, LearnerProgress } from "../features/learner/Dashboard";
 import { LessonPlayer } from "../features/lessons/LessonPlayer";
 import { LearnerReportPage, TeacherDashboard } from "../features/teacher/Dashboard";
@@ -38,8 +38,8 @@ export function App() {
         <Route path="/about" element={<About />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/auth/sign-in" element={<SignIn />} />
+        <Route path="/auth/register" element={<SignUp />} />
         {stubs([
-          ["/auth/register", "Register", "JQ-105", "Backend"],
           ["/auth/forgot-password", "Forgot password", "JQ-106", "Backend"],
         ])}
         <Route path="*" element={<NotFound />} />
