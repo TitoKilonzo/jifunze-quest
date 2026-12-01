@@ -1,15 +1,17 @@
 import { useState, type FormEvent } from "react";
-import { Title } from "../../components/ui";
+import { ErrorNote, Title } from "../../components/ui";
 import { api } from "../../services/api";
 
 export function AdminUsers() {
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formElement = e.currentTarget;
     const form = new FormData(formElement);
     setMessage("");
+    setError("");
     try {
       await api("/admin/users", {
         method: "POST",
@@ -22,14 +24,15 @@ export function AdminUsers() {
       });
       formElement.reset();
       setMessage("Account created. Give the temporary password to the user through a secure channel.");
-    } catch (error) {
-      setMessage((error as Error).message);
+    } catch (err) {
+      setError((err as Error).message);
     }
   }
 
   return (
     <div className="space-y-4">
       <Title>Create an account</Title>
+      {error && <ErrorNote message={error} />}
       {message && (
         <p role="status" className="card">
           {message}

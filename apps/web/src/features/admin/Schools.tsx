@@ -73,7 +73,7 @@ export function AdminSchools() {
     e.currentTarget.reset();
   }
 
-  if (error) return <ErrorNote message={error} />;
+  if (error) return <ErrorNote message={error} onRetry={reload} />;
   if (!data) return <Loading />;
 
   return (
