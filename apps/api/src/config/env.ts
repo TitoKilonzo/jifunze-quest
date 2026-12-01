@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseWebOrigins } from "./web-origins";
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -15,3 +16,4 @@ const schema = z.object({
 });
 
 export const env = schema.parse(process.env);
+export const webOrigins = parseWebOrigins(env.WEB_ORIGIN);

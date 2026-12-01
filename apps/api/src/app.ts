@@ -6,7 +6,7 @@ import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import cors from "cors";
 import { rateLimit } from "express-rate-limit";
-import { env } from "./config/env";
+import { env, webOrigins } from "./config/env";
 import { prisma } from "./infrastructure/database/prisma";
 import { checkOrigin, requireAuth, requireRole } from "./middleware/auth";
 import { errorHandler } from "./middleware/error";
@@ -24,7 +24,7 @@ export function createApp() {
   const app = express();
   app.set("trust proxy", env.TRUST_PROXY);
   app.use(helmet());
-  app.use(cors({ origin: env.WEB_ORIGIN.split(","), credentials: true }));
+  app.use(cors({ origin: webOrigins, credentials: true }));
   // High ceiling: many children in one school share an IP address.
   app.use(rateLimit({ windowMs: 60_000, limit: 600 }));
   app.use(express.json({ limit: "1mb" }));
