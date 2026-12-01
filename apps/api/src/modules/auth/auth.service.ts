@@ -4,6 +4,7 @@ import type { Role } from "@jq/shared-types";
 import { prisma } from "../../infrastructure/database/prisma";
 import { hashToken } from "../../middleware/auth";
 import { AppError } from "../../shared/errors";
+import { logger, serializeError } from "../../infrastructure/logging/logger";
 import { env } from "../../config/env";
 import type { RegistrationInput } from "@jq/validation";
 import { isSmtpConfigured, sendPasswordResetEmail } from "../../infrastructure/email/smtp";
@@ -89,9 +90,7 @@ export async function requestPasswordReset(email: string) {
 
   // Keep SMTP latency out of the response so it cannot signal whether the account exists.
   void sendPasswordResetEmail(user.email, token).catch((error: unknown) => {
-    console.error("Password-reset email delivery failed", {
-      errorType: error instanceof Error ? error.name : "Unknown",
-    });
+    logger.error("Password-reset email delivery failed", { error: serializeError(error) });
   });
 }
 
