@@ -12,7 +12,10 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, options: { method?: "GET" | "POST"; body?: unknown } = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  options: { method?: "GET" | "POST" | "DELETE"; body?: unknown } = {},
+): Promise<T> {
   const method = options.method ?? "GET";
   const res = await fetch(`/api/v1${path}`, {
     method,
@@ -29,4 +32,19 @@ export async function api<T>(path: string, options: { method?: "GET" | "POST"; b
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, data?.error?.message ?? "Something went wrong");
   return data as T;
+}
+
+export async function uploadFile(path: string, file: File): Promise<void> {
+  const res = await fetch(`/api/v1${path}`, {
+    method: "PUT",
+    credentials: "same-origin",
+    headers: { "content-type": file.type, "x-csrf-token": csrfToken },
+    body: file,
+  }).catch(() => {
+    throw new ApiError(0, "Cannot reach the server. Check your connection.");
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new ApiError(res.status, data?.error?.message ?? "Media upload failed");
+  }
 }

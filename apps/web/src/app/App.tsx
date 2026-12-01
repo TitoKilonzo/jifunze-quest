@@ -1,11 +1,16 @@
 import { Link, Navigate, Route, Routes } from "react-router-dom";
 import { RoleLayout } from "../layouts/RoleLayout";
-import { SignIn, SignUp } from "../features/auth/SignIn";
+import { ChangePassword, ForgotPassword, ResetPassword, SignIn, SignUp } from "../features/auth/SignIn";
 import { LearnerDashboard, LearnerProgress } from "../features/learner/Dashboard";
 import { LessonPlayer } from "../features/lessons/LessonPlayer";
 import { LearnerReportPage, TeacherDashboard } from "../features/teacher/Dashboard";
 import { ParentDashboard } from "../features/parent/Dashboard";
 import { AdminCurriculum } from "../features/admin/Curriculum";
+import { AdminSchools } from "../features/admin/Schools";
+import { AdminUsers } from "../features/admin/Users";
+import { ContentReports } from "../features/admin/ContentReports";
+import { AdminMediaLibrary } from "../features/admin/MediaLibrary";
+import { Notifications } from "../features/notifications/Notifications";
 import { ComingSoon } from "../components/ui";
 import { PublicLayout } from "../layouts/PublicLayout";
 import { Home } from "../features/public/Home";
@@ -39,9 +44,9 @@ export function App() {
         <Route path="/contact" element={<Contact />} />
         <Route path="/auth/sign-in" element={<SignIn />} />
         <Route path="/auth/register" element={<SignUp />} />
-        {stubs([
-          ["/auth/forgot-password", "Forgot password", "JQ-106", "Backend"],
-        ])}
+        <Route path="/auth/change-password" element={<ChangePassword />} />
+        <Route path="/auth/forgot-password" element={<ForgotPassword />} />
+        <Route path="/auth/reset-password" element={<ResetPassword />} />
         <Route path="*" element={<NotFound />} />
       </Route>
 
@@ -54,6 +59,7 @@ export function App() {
               ["/learner/dashboard", "Dashboard"],
               ["/learner/progress", "Progress"],
               ["/learner/quests", "Quests"],
+              ["/learner/notifications", "Notifications"],
             ]}
           />
         }
@@ -61,6 +67,7 @@ export function App() {
         <Route path="dashboard" element={<LearnerDashboard />} />
         <Route path="lessons/:id" element={<LessonPlayer />} />
         <Route path="progress" element={<LearnerProgress />} />
+        <Route path="notifications" element={<Notifications />} />
         {stubs([
           ["subjects", "Subjects", "JQ-702", "Frontend"],
           ["quests", "Quests", "JQ-505", "AI & Gamification"],
@@ -78,12 +85,14 @@ export function App() {
               ["/teacher/dashboard", "Classrooms"],
               ["/teacher/assignments", "Assignments"],
               ["/teacher/reports", "Reports"],
+              ["/teacher/notifications", "Notifications"],
             ]}
           />
         }
       >
         <Route path="dashboard" element={<TeacherDashboard />} />
         <Route path="learners/:learnerId" element={<LearnerReportPage base="/teacher/learners" />} />
+        <Route path="notifications" element={<Notifications />} />
         {stubs([
           ["classrooms", "Classroom management", "JQ-701", "Backend"],
           ["assignments", "Assignments", "JQ-703", "Backend"],
@@ -92,8 +101,20 @@ export function App() {
         ])}
       </Route>
 
-      <Route path="/parent" element={<RoleLayout role="PARENT" links={[["/parent/dashboard", "My children"]]} />}>
+      <Route
+        path="/parent"
+        element={
+          <RoleLayout
+            role="PARENT"
+            links={[
+              ["/parent/dashboard", "My children"],
+              ["/parent/notifications", "Notifications"],
+            ]}
+          />
+        }
+      >
         <Route path="dashboard" element={<ParentDashboard />} />
+        <Route path="notifications" element={<Notifications />} />
         <Route path="children" element={<ParentDashboard />} />
         <Route path="children/:learnerId" element={<LearnerReportPage base="/parent/children" />} />
       </Route>
@@ -105,7 +126,10 @@ export function App() {
             role="ADMIN"
             links={[
               ["/admin/curriculum", "Curriculum"],
+              ["/admin/media", "Media library"],
               ["/admin/users", "Users"],
+              ["/admin/notifications", "Notifications"],
+              ["/admin/reports", "Reports"],
               ["/admin/ai-management", "AI"],
               ["/admin/analytics", "Analytics"],
             ]}
@@ -114,10 +138,13 @@ export function App() {
       >
         <Route path="dashboard" element={<AdminCurriculum />} />
         <Route path="curriculum" element={<AdminCurriculum />} />
+        <Route path="media" element={<AdminMediaLibrary />} />
+        <Route path="schools" element={<AdminSchools />} />
+        <Route path="users" element={<AdminUsers />} />
+        <Route path="notifications" element={<Notifications />} />
+        <Route path="reports" element={<ContentReports />} />
         {stubs([
           ["content", "Content approval", "JQ-208", "Curriculum"],
-          ["users", "Users", "JQ-108", "Backend"],
-          ["schools", "Schools", "JQ-701", "Backend"],
           ["ai-management", "AI management", "JQ-609", "AI & Gamification"],
           ["analytics", "Analytics", "JQ-707", "QA & DevOps"],
         ])}

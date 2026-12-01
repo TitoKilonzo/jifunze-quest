@@ -1,6 +1,7 @@
 import { prisma } from "../../infrastructure/database/prisma";
-import { notFound } from "../../shared/errors";
+import { AppError, notFound } from "../../shared/errors";
 import { learnerGradeLevels } from "../schools/schools.service";
+import { signedMediaUrl } from "../media/media.service";
 
 /** Prisma filter: published lessons in the learner's own grade. */
 export async function visibleLessonFilter(learnerId: string) {
@@ -29,6 +30,23 @@ function shuffle<T>(items: T[]): T[] {
     [a[i], a[j]] = [a[j]!, a[i]!];
   }
   return a;
+}
+
+async function mediaView(asset: {
+  mediaType: "IMAGE" | "AUDIO";
+  contentType: string;
+  altText: string | null;
+  transcript: string | null;
+  objectKey: string;
+  status: string;
+}) {
+  const url = await signedMediaUrl(asset);
+  if (asset.mediaType === "IMAGE") {
+    if (!asset.altText) throw new AppError(500, "INVALID_MEDIA_METADATA", "Image media is missing alt text");
+    return { mediaType: asset.mediaType, contentType: asset.contentType, altText: asset.altText, url };
+  }
+  if (!asset.transcript) throw new AppError(500, "INVALID_MEDIA_METADATA", "Audio media is missing a transcript");
+  return { mediaType: asset.mediaType, contentType: asset.contentType, transcript: asset.transcript, url };
 }
 
 export async function getLessonForLearner(lessonId: string, learnerId: string) {
@@ -62,6 +80,16 @@ export async function getLessonForLearner(lessonId: string, learnerId: string) {
               questionType: true,
               content: true,
               options: { orderBy: { position: "asc" }, select: { key: true, side: true, content: true } },
+              mediaAsset: {
+                select: {
+                  mediaType: true,
+                  contentType: true,
+                  altText: true,
+                  transcript: true,
+                  objectKey: true,
+                  status: true,
+                },
+              },
             },
           },
         },
@@ -71,10 +99,21 @@ export async function getLessonForLearner(lessonId: string, learnerId: string) {
   if (!lesson) throw notFound("Lesson");
   return {
     ...lesson,
-    activities: lesson.activities.map((a) => ({
-      ...a,
-      questions: a.questions.map((q) => ({ ...q, options: shuffle(q.options) })),
-    })),
+    activities: await Promise.all(
+      lesson.activities.map(async (activity) => ({
+        ...activity,
+        questions: await Promise.all(
+          activity.questions.map(async (question) => {
+            const { mediaAsset, ...safeQuestion } = question;
+            return {
+              ...safeQuestion,
+              options: shuffle(question.options),
+              media: mediaAsset ? await mediaView(mediaAsset) : null,
+            };
+          }),
+        ),
+      })),
+    ),
   };
 }
 

@@ -51,6 +51,16 @@ enum QuestionType {
   AUDIO
 }
 
+enum MediaType {
+  IMAGE
+  AUDIO
+}
+
+enum MediaStatus {
+  PENDING
+  READY
+}
+
 enum AttemptStatus {
   CREATED
   IN_PROGRESS
@@ -88,31 +98,59 @@ enum QuestStatus {
   COMPLETED
 }
 
+enum ReportContentType {
+  LESSON
+  ACTIVITY
+  QUESTION
+}
+
+enum ContentReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum ContentReportReason {
+  INCORRECT
+  INAPPROPRIATE
+  UNSAFE
+  OTHER
+}
+
 // ---------- Identity and organisation ----------
 model User {
-  id           String     @id @default(cuid())
-  email        String     @unique @map("email")
-  passwordHash String     @map("password_hash")
-  displayName  String     @map("display_name")
-  status       UserStatus @default(ACTIVE)
-  createdAt    DateTime   @default(now()) @map("created_at")
+  id                 String     @id @default(cuid())
+  email              String     @unique @map("email")
+  passwordHash       String     @map("password_hash")
+  displayName        String     @map("display_name")
+  status             UserStatus @default(ACTIVE)
+  mustChangePassword Boolean    @default(false) @map("must_change_password")
+  createdAt          DateTime   @default(now()) @map("created_at")
 
-  roles          UserRole[]
-  sessions       Session[]
-  memberships    SchoolMembership[]
-  classrooms     ClassroomMember[]
-  wards          GuardianRelationship[] @relation("guardian")
-  guardians      GuardianRelationship[] @relation("learner")
-  attempts       AssessmentAttempt[]
-  lessonProgress LessonProgress[]
-  xp             XpTransaction[]
-  badges         LearnerBadge[]
-  mastery        LearnerMastery[]
-  evidence       MasteryEvidence[]
-  quests         QuestAssignment[]
-  aiInteractions AiInteraction[]
-  aiReviews      AiReview[]
-  auditLogs      AuditLog[]
+  roles                     UserRole[]
+  sessions                  Session[]
+  passwordResetTokens       PasswordResetToken[]
+  memberships               SchoolMembership[]
+  classrooms                ClassroomMember[]
+  wards                     GuardianRelationship[]  @relation("guardian")
+  guardians                 GuardianRelationship[]  @relation("learner")
+  attempts                  AssessmentAttempt[]
+  lessonProgress            LessonProgress[]
+  xp                        XpTransaction[]
+  badges                    LearnerBadge[]
+  mastery                   LearnerMastery[]
+  evidence                  MasteryEvidence[]
+  quests                    QuestAssignment[]
+  aiInteractions            AiInteraction[]
+  aiReviews                 AiReview[]
+  auditLogs                 AuditLog[]
+  notifications             Notification[]
+  notificationPreference    NotificationPreference?
+  contentReports            ContentReport[]         @relation("reporter")
+  moderatedReports          ContentReport[]         @relation("moderator")
+  practicalEvidenceGiven    PracticalEvidence[]     @relation("evidence_teacher")
+  practicalEvidenceReceived PracticalEvidence[]     @relation("evidence_learner")
+  uploadedMedia             MediaAsset[]
 
   @@map("users")
 }
@@ -145,6 +183,19 @@ model Session {
 
   @@index([userId])
   @@map("sessions")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique @map("token_hash")
+  userId    String    @map("user_id")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
 }
 
 model School {
@@ -270,16 +321,17 @@ model SubStrand {
 }
 
 model LearningOutcome {
-  id           String              @id @default(cuid())
-  subStrandId  String              @map("sub_strand_id")
-  code         String
-  description  String
-  subStrand    SubStrand           @relation(fields: [subStrandId], references: [id], onDelete: Cascade)
-  lessons      Lesson[]
-  competencies OutcomeCompetency[]
-  values       OutcomeValue[]
-  mastery      LearnerMastery[]
-  evidence     MasteryEvidence[]
+  id                String              @id @default(cuid())
+  subStrandId       String              @map("sub_strand_id")
+  code              String
+  description       String
+  subStrand         SubStrand           @relation(fields: [subStrandId], references: [id], onDelete: Cascade)
+  lessons           Lesson[]
+  competencies      OutcomeCompetency[]
+  values            OutcomeValue[]
+  mastery           LearnerMastery[]
+  evidence          MasteryEvidence[]
+  practicalEvidence PracticalEvidence[]
 
   @@unique([subStrandId, code])
   @@index([subStrandId])
@@ -361,14 +413,35 @@ model Question {
   questionType QuestionType      @map("question_type")
   content      String
   position     Int
+  mediaAssetId String?           @map("media_asset_id")
   // SERVER ONLY. Never select this in a learner-facing query.
   answerKey    Json              @map("answer_key")
   activity     Activity          @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  mediaAsset   MediaAsset?       @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
   options      QuestionOption[]
   responses    LearnerResponse[]
 
   @@unique([activityId, position])
+  @@index([mediaAssetId])
   @@map("questions")
+}
+
+model MediaAsset {
+  id           String      @id @default(cuid())
+  objectKey    String      @unique @map("object_key")
+  mediaType    MediaType   @map("media_type")
+  contentType  String      @map("content_type")
+  sizeBytes    Int         @map("size_bytes")
+  altText      String?     @map("alt_text")
+  transcript   String?
+  status       MediaStatus @default(PENDING)
+  uploadedById String      @map("uploaded_by_id")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  uploadedBy   User        @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  questions    Question[]
+
+  @@index([status, createdAt])
+  @@map("media_assets")
 }
 
 model QuestionOption {
@@ -523,6 +596,22 @@ model MasteryEvidence {
   @@map("mastery_evidence")
 }
 
+model PracticalEvidence {
+  id          String          @id @default(cuid())
+  learnerId   String          @map("learner_id")
+  teacherId   String          @map("teacher_id")
+  outcomeId   String          @map("outcome_id")
+  score       Int
+  observation String
+  createdAt   DateTime        @default(now()) @map("created_at")
+  learner     User            @relation("evidence_learner", fields: [learnerId], references: [id], onDelete: Cascade)
+  teacher     User            @relation("evidence_teacher", fields: [teacherId], references: [id], onDelete: Cascade)
+  outcome     LearningOutcome @relation(fields: [outcomeId], references: [id])
+
+  @@index([learnerId, outcomeId, createdAt])
+  @@map("practical_evidence")
+}
+
 model LearnerMastery {
   learnerId     String          @map("learner_id")
   outcomeId     String          @map("outcome_id")
@@ -630,4 +719,46 @@ model AuditLog {
   actor     User     @relation(fields: [actorId], references: [id])
 
   @@map("audit_logs")
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  title     String
+  body      String
+  createdAt DateTime  @default(now()) @map("created_at")
+  readAt    DateTime? @map("read_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  userId       String   @id @map("user_id")
+  inAppEnabled Boolean  @default(true) @map("in_app_enabled")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+model ContentReport {
+  id             String              @id @default(cuid())
+  reporterId     String              @map("reporter_id")
+  contentType    ReportContentType   @map("content_type")
+  contentId      String              @map("content_id")
+  reason         ContentReportReason
+  details        String?
+  status         ContentReportStatus @default(OPEN)
+  moderationNote String?             @map("moderation_note")
+  moderatedById  String?             @map("moderated_by_id")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  moderatedAt    DateTime?           @map("moderated_at")
+  reporter       User                @relation("reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  moderator      User?               @relation("moderator", fields: [moderatedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([contentType, contentId])
+  @@map("content_reports")
 }

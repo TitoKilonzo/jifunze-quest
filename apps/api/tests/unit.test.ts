@@ -5,8 +5,23 @@ import { withFallback } from "../src/modules/ai/orchestrator";
 import { redact, asksForPersonalInfo } from "../src/modules/ai/safety";
 import { MockProvider } from "../src/infrastructure/ai-providers/mock";
 import type { AIProvider } from "../src/infrastructure/ai-providers/types";
-import { registerSchema } from "@jq/validation";
+import {
+  adminUserCreateSchema,
+  changePasswordSchema,
+  classroomCreateSchema,
+  classroomEnrollmentSchema,
+  contentReportModerationSchema,
+  contentReportSchema,
+  curriculumImportSchema,
+  forgotPasswordSchema,
+  mediaUploadSchema,
+  notificationPreferenceSchema,
+  registerSchema,
+  resetPasswordSchema,
+  schoolCreateSchema,
+} from "@jq/validation";
 import { parseWebOrigins } from "../src/config/web-origins";
+import { isValidMediaSignature } from "../src/modules/media/media.service";
 
 describe("web origin configuration", () => {
   it("trims whitespace and trailing slashes from configured origins", () => {
@@ -14,6 +29,73 @@ describe("web origin configuration", () => {
       "https://jifunze-quest.onrender.com",
       "http://localhost:5173",
     ]);
+  });
+});
+
+describe("admin account validation", () => {
+  const valid = {
+    displayName: "  Teacher Demo ",
+    email: "  TEACHER@EXAMPLE.COM ",
+    role: "TEACHER",
+    temporaryPassword: "A secure temporary password",
+  };
+
+  it("normalizes the email and accepts a temporary password", () => {
+    expect(adminUserCreateSchema.parse(valid)).toMatchObject({ email: "teacher@example.com", role: "TEACHER" });
+    expect(adminUserCreateSchema.safeParse({ ...valid, role: "UNKNOWN" }).success).toBe(false);
+    expect(adminUserCreateSchema.safeParse({ ...valid, temporaryPassword: "short" }).success).toBe(false);
+  });
+
+  it("requires a strong new password", () => {
+    expect(changePasswordSchema.safeParse({ currentPassword: "temporary", newPassword: "short" }).success).toBe(false);
+    expect(
+      changePasswordSchema.safeParse({
+        currentPassword: "temporary",
+        newPassword: "A sufficiently long password",
+        extra: "not allowed",
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("school management validation", () => {
+  it("normalizes school codes and enrollment emails and bounds grade levels", () => {
+    expect(schoolCreateSchema.parse({ name: " Demo School ", code: " demo-1 " })).toEqual({
+      name: "Demo School",
+      code: "DEMO-1",
+    });
+    expect(classroomCreateSchema.safeParse({ name: "Blue", gradeLevel: 10 }).success).toBe(false);
+    expect(classroomEnrollmentSchema.parse({ email: " LEARNER@example.com ", memberType: "LEARNER" }).email).toBe(
+      "learner@example.com",
+    );
+  });
+});
+
+describe("notification preference validation", () => {
+  it("only accepts an in-app notification toggle", () => {
+    expect(notificationPreferenceSchema.parse({ inAppEnabled: false })).toEqual({ inAppEnabled: false });
+    expect(notificationPreferenceSchema.safeParse({ inAppEnabled: true, emailEnabled: true }).success).toBe(false);
+  });
+});
+
+describe("content report validation", () => {
+  it("only accepts supported content and moderation actions", () => {
+    expect(
+      contentReportSchema.safeParse({
+        contentType: "LESSON",
+        contentId: "lesson-1",
+        reason: "UNSAFE",
+        details: "This needs review.",
+      }).success,
+    ).toBe(true);
+    expect(
+      contentReportSchema.safeParse({
+        contentType: "USER",
+        contentId: "user-1",
+        reason: "UNSAFE",
+      }).success,
+    ).toBe(false);
+    expect(contentReportModerationSchema.safeParse({ status: "OPEN" }).success).toBe(false);
   });
 });
 
@@ -36,6 +118,127 @@ describe("account registration validation", () => {
 
   it("requires a 12-character password", () => {
     expect(registerSchema.safeParse({ ...valid, password: "too-short" }).success).toBe(false);
+  });
+});
+
+describe("password reset validation", () => {
+  it("normalizes reset-request emails and requires a strong password and token", () => {
+    expect(forgotPasswordSchema.parse({ email: "  USER@EXAMPLE.COM " })).toEqual({ email: "user@example.com" });
+    expect(forgotPasswordSchema.safeParse({ email: "not-an-email" }).success).toBe(false);
+    expect(resetPasswordSchema.safeParse({ token: "x".repeat(43), newPassword: "A secure new password" }).success).toBe(
+      true,
+    );
+    expect(resetPasswordSchema.safeParse({ token: "short", newPassword: "A secure new password" }).success).toBe(false);
+    expect(resetPasswordSchema.safeParse({ token: "x".repeat(43), newPassword: "too short" }).success).toBe(false);
+  });
+});
+
+describe("media validation", () => {
+  const withQuestion = (activityType: string, question: object) => ({
+    name: "Test",
+    version: "1",
+    sourceNote: "Unit test",
+    grades: [
+      {
+        level: 1,
+        learningAreas: [
+          {
+            name: "Area",
+            strands: [
+              {
+                code: "S",
+                title: "Strand",
+                subStrands: [
+                  {
+                    code: "SS",
+                    title: "Sub strand",
+                    outcomes: [
+                      {
+                        code: "O",
+                        description: "Outcome",
+                        lessons: [
+                          {
+                            title: "Lesson",
+                            content: "Content",
+                            activities: [{ title: "Activity", type: activityType, questions: [question] }],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+
+  it("requires size limits and accessible metadata for each media type", () => {
+    expect(
+      mediaUploadSchema.safeParse({
+        mediaType: "IMAGE",
+        contentType: "image/png",
+        sizeBytes: 100,
+        altText: "A child planting a seed",
+      }).success,
+    ).toBe(true);
+    expect(
+      mediaUploadSchema.safeParse({
+        mediaType: "IMAGE",
+        contentType: "image/svg+xml",
+        sizeBytes: 100,
+        altText: "A diagram",
+      }).success,
+    ).toBe(false);
+    expect(
+      mediaUploadSchema.safeParse({
+        mediaType: "AUDIO",
+        contentType: "audio/ogg",
+        sizeBytes: 100,
+        transcript: "A spoken question.",
+      }).success,
+    ).toBe(true);
+    expect(
+      mediaUploadSchema.safeParse({
+        mediaType: "AUDIO",
+        contentType: "audio/mpeg",
+        sizeBytes: 15_000_001,
+        transcript: "A spoken question.",
+      }).success,
+    ).toBe(false);
+    expect(isValidMediaSignature("image/png", Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).toBe(true);
+    expect(isValidMediaSignature("image/png", Buffer.from("<svg></svg>"))).toBe(false);
+  });
+
+  it("accepts ordering questions and requires each answer key once", () => {
+    const ordering = {
+      type: "ORDERING",
+      content: "Put them in order",
+      options: [
+        { key: "first", content: "First" },
+        { key: "second", content: "Second" },
+      ],
+      answer: { order: ["first", "second"] },
+    };
+    expect(curriculumImportSchema.safeParse(withQuestion("ORDERING", ordering)).success).toBe(true);
+    expect(
+      curriculumImportSchema.safeParse(withQuestion("ORDERING", { ...ordering, answer: { order: ["first", "first"] } }))
+        .success,
+    ).toBe(false);
+    const image = {
+      type: "IMAGE",
+      content: "What is shown?",
+      mediaAssetId: "asset-1",
+      options: [
+        { key: "a", content: "A tree" },
+        { key: "b", content: "A bird" },
+      ],
+      answer: { correct: "a" },
+    };
+    expect(curriculumImportSchema.safeParse(withQuestion("IMAGE", image)).success).toBe(true);
+    expect(curriculumImportSchema.safeParse(withQuestion("AUDIO", { ...image, type: "AUDIO" })).success).toBe(true);
   });
 });
 
@@ -62,6 +265,33 @@ describe("scoring", () => {
   });
   it("requires every question to be answered", () => {
     expect(() => scoreActivity([matching], new Map())).toThrow();
+  });
+  it("scores ordering and image/audio choice questions on the server", () => {
+    const ordering: ScorableQuestion = {
+      id: "o",
+      questionType: "ORDERING",
+      answerKey: { order: ["first", "second", "third"] },
+      options: [
+        { key: "first", side: null },
+        { key: "second", side: null },
+        { key: "third", side: null },
+      ],
+    };
+    const image: ScorableQuestion = {
+      id: "i",
+      questionType: "IMAGE",
+      answerKey: { correct: "a" },
+      options: [
+        { key: "a", side: null },
+        { key: "b", side: null },
+      ],
+    };
+    const audio = { ...image, id: "a", questionType: "AUDIO" };
+    expect(scoreQuestion(ordering, { order: ["first", "second", "third"] })).toBe(1);
+    expect(scoreQuestion(ordering, { order: ["third", "second", "first"] })).toBeCloseTo(1 / 3);
+    expect(() => scoreQuestion(ordering, { order: ["first", "first", "third"] })).toThrow();
+    expect(scoreQuestion(image, { choice: "a" })).toBe(1);
+    expect(scoreQuestion(audio, { choice: "b" })).toBe(0);
   });
 });
 

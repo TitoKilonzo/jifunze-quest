@@ -10,7 +10,8 @@ interface Auth {
   user: SessionUser | null;
   ready: boolean;
   signIn(email: string, password: string): Promise<SessionUser>;
-  signUp(displayName: string, email: string, password: string): Promise<SessionUser>;
+  signUp(displayName: string, email: string, password: string): Promise<void>;
+  changePassword(currentPassword: string, newPassword: string): Promise<SessionUser>;
   signOut(): Promise<void>;
 }
 const Ctx = createContext<Auth>(null!);
@@ -47,11 +48,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     ready,
     signIn: async (email, password) =>
       apply(await api<Session>("/auth/sign-in", { method: "POST", body: { email, password } })),
-    signUp: async (displayName, email, password) =>
+    signUp: async (displayName, email, password) => {
+      await api<{ message: string }>("/auth/register", {
+        method: "POST",
+        body: { displayName, email, password, adultConfirmation: true },
+      });
+    },
+    changePassword: async (currentPassword, newPassword) =>
       apply(
-        await api<Session>("/auth/register", {
+        await api<Session>("/auth/change-password", {
           method: "POST",
-          body: { displayName, email, password, adultConfirmation: true },
+          body: { currentPassword, newPassword },
         }),
       ),
     signOut: async () => {

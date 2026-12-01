@@ -15,7 +15,9 @@ function anonymise(q: CurriculumImportQuestion) {
   const answerKey =
     q.type === "MATCHING"
       ? { pairs: Object.fromEntries(Object.entries(q.answer.pairs).map(([p, t]) => [map.get(p)!, map.get(t)!])) }
-      : { correct: map.get(q.answer.correct)! };
+      : q.type === "ORDERING"
+        ? { order: q.answer.order.map((key) => map.get(key)!) }
+        : { correct: map.get(q.answer.correct)! };
   const options = q.options.map((o, position) => ({
     key: map.get(o.key)!,
     content: o.content,
@@ -33,6 +35,34 @@ export async function importCurriculum(data: CurriculumImport, actorId: string) 
     where: { name_version: { name: data.name, version: data.version } },
   });
   if (exists) throw new AppError(409, "VERSION_EXISTS", "That version already exists. Use a new version number.");
+  const mediaQuestions = data.grades.flatMap((grade) =>
+    grade.learningAreas.flatMap((area) =>
+      area.strands.flatMap((strand) =>
+        strand.subStrands.flatMap((subStrand) =>
+          subStrand.outcomes.flatMap((outcome) =>
+            outcome.lessons.flatMap((lesson) =>
+              lesson.activities.flatMap((activity) =>
+                activity.questions.filter((question) => question.type === "IMAGE" || question.type === "AUDIO"),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  if (mediaQuestions.length) {
+    const assets = await prisma.mediaAsset.findMany({
+      where: { id: { in: mediaQuestions.map((question) => question.mediaAssetId) } },
+      select: { id: true, mediaType: true, status: true },
+    });
+    const assetsById = new Map(assets.map((asset) => [asset.id, asset]));
+    for (const question of mediaQuestions) {
+      const asset = assetsById.get(question.mediaAssetId);
+      if (!asset || asset.status !== "READY" || asset.mediaType !== question.type) {
+        throw new AppError(400, "INVALID_MEDIA_ASSET", "Each image/audio question needs a matching ready media upload");
+      }
+    }
+  }
 
   // One nested create = one transaction: all of it is saved, or none of it.
   const version = await prisma.curriculumVersion.create({
@@ -77,6 +107,8 @@ export async function importCurriculum(data: CurriculumImport, actorId: string) 
                                         content: q.content,
                                         position,
                                         answerKey,
+                                        mediaAsset:
+                                          "mediaAssetId" in q ? { connect: { id: q.mediaAssetId } } : undefined,
                                         options: { create: options },
                                       };
                                     }),

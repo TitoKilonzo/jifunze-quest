@@ -4,6 +4,7 @@ export interface SessionUser {
   id: string;
   displayName: string;
   roles: Role[];
+  mustChangePassword: boolean;
 }
 
 export interface LessonView {
@@ -29,6 +30,10 @@ export interface QuestionView {
   questionType: string;
   content: string;
   options: { key: string; side: string | null; content: string }[];
+  media:
+    | { mediaType: "IMAGE"; contentType: string; altText: string; url: string }
+    | { mediaType: "AUDIO"; contentType: string; transcript: string; url: string }
+    | null;
 }
 export interface SubmitResult {
   score: number;

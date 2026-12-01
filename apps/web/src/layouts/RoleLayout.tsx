@@ -122,6 +122,7 @@ export function RoleLayout({ role, links }: { role: Role; links: [string, string
 
   if (!ready) return <Loading />;
   if (!user) return <Navigate to="/auth/sign-in" replace />;
+  if (user.mustChangePassword) return <Navigate to="/auth/change-password" replace />;
   if (!user.roles.includes(role)) return <Navigate to={homeFor(user.roles)} replace />;
 
   const initials = user.displayName

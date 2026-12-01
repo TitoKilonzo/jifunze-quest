@@ -11,7 +11,14 @@ export const hashToken = (t: string) => createHash("sha256").update(t).digest("h
 declare global {
   namespace Express {
     interface Request {
-      auth?: { userId: string; displayName: string; roles: Role[]; csrfToken: string; sessionId: string };
+      auth?: {
+        userId: string;
+        displayName: string;
+        roles: Role[];
+        csrfToken: string;
+        sessionId: string;
+        mustChangePassword: boolean;
+      };
     }
   }
 }
@@ -42,9 +49,19 @@ export const requireAuth: RequestHandler = async (req, _res, next) => {
   next();
 };
 
+export const requirePasswordChanged: RequestHandler = (req, _res, next) => {
+  if (req.auth?.mustChangePassword) {
+    throw new AppError(403, "PASSWORD_CHANGE_REQUIRED", "Change your temporary password before continuing");
+  }
+  next();
+};
+
 export const requireRole =
   (...allowed: Role[]): RequestHandler =>
   (req, _res, next) => {
+    if (req.auth?.mustChangePassword) {
+      throw new AppError(403, "PASSWORD_CHANGE_REQUIRED", "Change your temporary password before continuing");
+    }
     if (!req.auth?.roles.some((r) => allowed.includes(r))) throw forbidden();
     next();
   };

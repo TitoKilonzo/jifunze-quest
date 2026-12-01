@@ -20,7 +20,12 @@ paths:
   /health:
     get: { summary: Health check, security: [], responses: { "200": { description: "OK" } } }
   /public/curriculum:
-    get: { summary: "Published grade, subject and topic names (no lesson content)", security: [], responses: { "200": { description: "sourceNote and grades" } } }
+    get:
+      {
+        summary: "Published grade, subject and topic names (no lesson content)",
+        security: [],
+        responses: { "200": { description: "sourceNote and grades" } },
+      }
   /auth/sign-in:
     post:
       summary: Sign in (sets the session cookie)
@@ -29,11 +34,21 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string } } }
-      responses: { "200": { description: "user and csrfToken" }, "401": { description: "Bad credentials" }, "429": { description: "Rate limited" } }
+            schema:
+              {
+                type: object,
+                required: [email, password],
+                properties: { email: { type: string }, password: { type: string } },
+              }
+      responses:
+        {
+          "200": { description: "user and csrfToken" },
+          "401": { description: "Bad credentials" },
+          "429": { description: "Rate limited" },
+        }
   /auth/register:
     post:
-      summary: Create an adult parent or guardian account and sign in
+      summary: Create an adult parent or guardian account; sign in separately
       security: []
       requestBody:
         required: true
@@ -47,17 +62,299 @@ paths:
                 email: { type: string, format: email, maxLength: 200 }
                 password: { type: string, minLength: 12, maxLength: 200 }
                 adultConfirmation: { type: boolean, enum: [true] }
-      responses: { "201": { description: "Created parent account, session cookie, user and csrfToken" }, "400": { description: "Invalid registration details" }, "409": { description: "Duplicate account" }, "429": { description: "Rate limited" } }
+      responses:
+        {
+          "201": { description: "Created parent account; no session is created" },
+          "400": { description: "Invalid registration details" },
+          "409": { description: "Duplicate account" },
+          "429": { description: "Rate limited" },
+        }
+  /auth/forgot-password:
+    post:
+      summary: Request a password reset; response does not reveal whether the account exists
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 200 }
+      responses:
+        {
+          "202": { description: "Generic response for known and unknown accounts" },
+          "400": { description: "Invalid email" },
+          "429": { description: "Rate limited" },
+          "503": { description: "Email delivery is not configured" },
+        }
+  /auth/reset-password:
+    post:
+      summary: Consume a single-use reset token and set a new password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, newPassword]
+              properties:
+                token: { type: string, minLength: 32, maxLength: 128 }
+                newPassword: { type: string, minLength: 12, maxLength: 200 }
+      responses:
+        {
+          "200": { description: "Password reset; all sessions invalidated" },
+          "400": { description: "Invalid, expired, or used token" },
+          "429": { description: "Rate limited" },
+        }
   /auth/me:
-    get: { summary: Current user, responses: { "200": { description: "user and csrfToken" }, "401": { description: "Not signed in" } } }
+    get:
+      {
+        summary: Current user,
+        responses:
+          { "200": { description: "user, mustChangePassword and csrfToken" }, "401": { description: "Not signed in" } },
+      }
+  /auth/change-password:
+    post:
+      summary: Change the current user's password
+      parameters: [{ $ref: "#/components/parameters/csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string, minLength: 1, maxLength: 200 }
+                newPassword: { type: string, minLength: 12, maxLength: 200 }
+      responses:
+        {
+          "200": { description: "Password changed; other sessions invalidated" },
+          "401": { description: "Current password is incorrect" },
+          "403": { description: "Invalid CSRF token" },
+        }
   /auth/sign-out:
-    post: { summary: Sign out, parameters: [{ $ref: "#/components/parameters/csrf" }], responses: { "204": { description: "Signed out" } } }
+    post:
+      {
+        summary: Sign out,
+        parameters: [{ $ref: "#/components/parameters/csrf" }],
+        responses: { "204": { description: "Signed out" } },
+      }
+  /admin/users:
+    post:
+      summary: Create a role-assigned user as an administrator
+      parameters: [{ $ref: "#/components/parameters/csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName, email, role, temporaryPassword]
+              properties:
+                displayName: { type: string, minLength: 2, maxLength: 80 }
+                email: { type: string, format: email, maxLength: 200 }
+                role: { type: string, enum: [LEARNER, TEACHER, PARENT, ADMIN] }
+                temporaryPassword: { type: string, minLength: 12, maxLength: 200 }
+      responses:
+        {
+          "201": { description: "Account created; password hash and temporary password are not returned" },
+          "403": { description: "Administrator role required" },
+        }
+  /admin/media/uploads:
+    post:
+      summary: Create private media metadata with checked type, size, and accessibility text
+      parameters: [{ $ref: "#/components/parameters/csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [mediaType, contentType, sizeBytes, altText]
+                  properties:
+                    mediaType: { type: string, enum: [IMAGE] }
+                    contentType: { type: string, enum: [image/jpeg, image/png, image/webp] }
+                    sizeBytes: { type: integer, minimum: 1, maximum: 5000000 }
+                    altText: { type: string, minLength: 1, maxLength: 500 }
+                - type: object
+                  additionalProperties: false
+                  required: [mediaType, contentType, sizeBytes, transcript]
+                  properties:
+                    mediaType: { type: string, enum: [AUDIO] }
+                    contentType: { type: string, enum: [audio/mpeg, audio/ogg, audio/wav] }
+                    sizeBytes: { type: integer, minimum: 1, maximum: 15000000 }
+                    transcript: { type: string, minLength: 1, maxLength: 10000 }
+      responses:
+        {
+          "201": { description: "Pending media asset" },
+          "400": { description: "Invalid metadata" },
+          "503": { description: "Object storage is not configured" },
+        }
+  /admin/media/uploads/{id}/content:
+    put:
+      summary: Upload binary content; MIME signature and exact declared size are verified
+      parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }]
+      requestBody:
+        required: true
+        content:
+          image/jpeg: { schema: { type: string, format: binary } }
+          image/png: { schema: { type: string, format: binary } }
+          image/webp: { schema: { type: string, format: binary } }
+          audio/mpeg: { schema: { type: string, format: binary } }
+          audio/ogg: { schema: { type: string, format: binary } }
+          audio/wav: { schema: { type: string, format: binary } }
+      responses:
+        {
+          "200": { description: "Ready media asset" },
+          "400": { description: "Size or type mismatch" },
+          "404": { description: "Upload not found" },
+          "415": { description: "File signature rejected" },
+        }
+  /admin/schools:
+    get:
+      summary: List schools, classrooms, and enrolled members
+      responses: { "200": { description: "School and classroom roster" } }
+    post:
+      summary: Create and audit a school
+      parameters: [{ $ref: "#/components/parameters/csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, code]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 120 }
+                code: { type: string, minLength: 2, maxLength: 32 }
+      responses: { "201": { description: "School created" } }
+  /admin/schools/{schoolId}/classrooms:
+    post:
+      summary: Create and audit a classroom
+      parameters:
+        - { name: schoolId, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/csrf" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, gradeLevel]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                gradeLevel: { type: integer, minimum: 1, maximum: 9 }
+      responses: { "201": { description: "Classroom created" } }
+  /admin/classrooms/{classroomId}/enrolments:
+    post:
+      summary: Enrol a role-verified user in a classroom
+      parameters:
+        - { name: classroomId, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/csrf" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, memberType]
+              properties:
+                email: { type: string, format: email, maxLength: 200 }
+                memberType: { type: string, enum: [LEARNER, TEACHER] }
+      responses: { "201": { description: "Member enrolled" }, "400": { description: "User role does not match" } }
+  /admin/classrooms/{classroomId}/enrolments/{userId}:
+    delete:
+      summary: Remove a classroom member
+      parameters:
+        - { name: classroomId, in: path, required: true, schema: { type: string } }
+        - { name: userId, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/csrf" }
+      responses: { "204": { description: "Member removed" }, "404": { description: "Membership not found" } }
+  /notifications:
+    get:
+      summary: List the current user's in-app notifications and preference
+      responses: { "200": { description: "Notifications and unread count" } }
+  /notifications/preferences:
+    post:
+      summary: Update in-app notification preference
+      parameters: [{ $ref: "#/components/parameters/csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [inAppEnabled]
+              properties:
+                inAppEnabled: { type: boolean }
+      responses: { "200": { description: "Preference updated" } }
+  /notifications/{id}/read:
+    post:
+      summary: Mark one of the current user's notifications as read
+      parameters:
+        - { $ref: "#/components/parameters/id" }
+        - { $ref: "#/components/parameters/csrf" }
+      responses: { "204": { description: "Marked as read" }, "404": { description: "Notification not found" } }
+  /reports:
+    post:
+      summary: Report published lesson, activity, or question content
+      parameters: [{ $ref: "#/components/parameters/csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contentType, contentId, reason]
+              properties:
+                contentType: { type: string, enum: [LESSON, ACTIVITY, QUESTION] }
+                contentId: { type: string, maxLength: 64 }
+                reason: { type: string, enum: [INCORRECT, INAPPROPRIATE, UNSAFE, OTHER] }
+                details: { type: string, maxLength: 1000 }
+      responses: { "201": { description: "Report submitted" }, "404": { description: "Published content not found" } }
+  /admin/content-reports:
+    get:
+      summary: List reports for administrator moderation
+      responses: { "200": { description: "Content reports" }, "403": { description: "Administrator role required" } }
+  /admin/content-reports/{id}/moderate:
+    post:
+      summary: Resolve or dismiss a content report
+      parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [RESOLVED, DISMISSED] }
+                moderationNote: { type: string, maxLength: 1000 }
+      responses: { "200": { description: "Moderation action recorded" }, "404": { description: "Report not found" } }
   /learner/curriculum:
     get: { summary: "LEARNER: published tree for own grade", responses: { "200": { description: "grades" } } }
   /learner/lessons/{id}:
-    get: { summary: "LEARNER: lesson without answer keys; marks it started", parameters: [{ $ref: "#/components/parameters/id" }], responses: { "200": { description: "lesson" }, "404": { description: "Not visible" } } }
+    get:
+      {
+        summary: "LEARNER: lesson without answer keys; marks it started",
+        parameters: [{ $ref: "#/components/parameters/id" }],
+        responses: { "200": { description: "lesson" }, "404": { description: "Not visible" } },
+      }
   /learner/activities/{id}/attempts:
-    post: { summary: "LEARNER: start or resume an attempt", parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }], responses: { "201": { description: "attempt" }, "409": { description: "No tries left" } } }
+    post:
+      {
+        summary: "LEARNER: start or resume an attempt",
+        parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }],
+        responses: { "201": { description: "attempt" }, "409": { description: "No tries left" } },
+      }
   /learner/attempts/{id}/submit:
     post:
       summary: "LEARNER: submit and grade (safe to repeat)"
@@ -66,29 +363,118 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [responses], properties: { responses: { type: array, items: { type: object } } } }
-            example: { responses: [{ questionId: q1, answer: { choice: abc } }, { questionId: q2, answer: { pairs: { k1: k9 } } }] }
-      responses: { "200": { description: "score, passed, feedback, per-question result, rewards" }, "400": { description: "Invalid answers" }, "404": { description: "Not your attempt" } }
+            schema:
+              {
+                type: object,
+                required: [responses],
+                properties: { responses: { type: array, items: { type: object } } },
+              }
+            example:
+              {
+                responses:
+                  [{ questionId: q1, answer: { choice: abc } }, { questionId: q2, answer: { pairs: { k1: k9 } } }],
+              }
+      responses:
+        {
+          "200": { description: "score, passed, feedback, per-question result, rewards" },
+          "400": { description: "Invalid answers" },
+          "404": { description: "Not your attempt" },
+        }
   /learner/progress:
     get: { summary: "LEARNER: own report", responses: { "200": { description: "report" } } }
   /learner/lessons/{id}/tutor:
-    post: { summary: "LEARNER: ask the tutor (mock by default). Body { question }", parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }], responses: { "200": { description: "reply" }, "429": { description: "Daily limit" }, "503": { description: "No provider available" } } }
+    post:
+      {
+        summary: "LEARNER: ask the tutor (mock by default). Body { question }",
+        parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }],
+        responses:
+          {
+            "200": { description: "reply" },
+            "429": { description: "Daily limit" },
+            "503": { description: "No provider available" },
+          },
+      }
   /teacher/classrooms:
     get: { summary: "TEACHER: own classrooms", responses: { "200": { description: "classrooms" } } }
   /teacher/learners/{learnerId}/report:
-    get: { summary: "TEACHER: report for a learner in own classroom", parameters: [{ $ref: "#/components/parameters/learnerId" }], responses: { "200": { description: "report" }, "404": { description: "Not your learner" } } }
+    get:
+      {
+        summary: "TEACHER: report for a learner in own classroom",
+        parameters: [{ $ref: "#/components/parameters/learnerId" }],
+        responses: { "200": { description: "report" }, "404": { description: "Not your learner" } },
+      }
+  /teacher/learners/{learnerId}/outcomes:
+    get:
+      {
+        summary: "TEACHER: published outcomes available to a learner in own classroom",
+        parameters: [{ $ref: "#/components/parameters/learnerId" }],
+        responses:
+          { "200": { description: "Available learning outcomes" }, "404": { description: "Not your learner" } },
+      }
+  /teacher/learners/{learnerId}/evidence:
+    post:
+      summary: "TEACHER: record practical evidence and update learner mastery"
+      parameters: [{ $ref: "#/components/parameters/learnerId" }, { $ref: "#/components/parameters/csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [outcomeId, score, observation]
+              properties:
+                outcomeId: { type: string, minLength: 1, maxLength: 64 }
+                score: { type: integer, minimum: 0, maximum: 100 }
+                observation: { type: string, minLength: 8, maxLength: 1000 }
+      responses:
+        {
+          "201": { description: "Evidence saved" },
+          "400": { description: "Invalid evidence" },
+          "404": { description: "Not your learner or unavailable outcome" },
+        }
   /parent/children:
     get: { summary: "PARENT: linked children", responses: { "200": { description: "children" } } }
   /parent/children/{learnerId}/report:
-    get: { summary: "PARENT: report for a linked child", parameters: [{ $ref: "#/components/parameters/learnerId" }], responses: { "200": { description: "report" }, "404": { description: "Not linked" } } }
+    get:
+      {
+        summary: "PARENT: report for a linked child",
+        parameters: [{ $ref: "#/components/parameters/learnerId" }],
+        responses: { "200": { description: "report" }, "404": { description: "Not linked" } },
+      }
   /admin/curriculum/versions:
     get: { summary: "ADMIN: list versions", responses: { "200": { description: "versions" } } }
   /admin/curriculum/import:
-    post: { summary: "ADMIN: import a new draft (format - prisma/seed/content/grade1-demo.json)", parameters: [{ $ref: "#/components/parameters/csrf" }], responses: { "201": { description: "version" }, "400": { description: "Invalid" }, "409": { description: "Version exists" } } }
+    post:
+      {
+        summary: "ADMIN: import a new draft; IMAGE/AUDIO questions reference ready mediaAssetId values from /admin/media/uploads",
+        parameters: [{ $ref: "#/components/parameters/csrf" }],
+        responses:
+          {
+            "201": { description: "version" },
+            "400": { description: "Invalid" },
+            "409": { description: "Version exists" },
+          },
+      }
   /admin/curriculum/versions/{id}/publish:
-    post: { summary: "ADMIN: publish a draft", parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }], responses: { "200": { description: "version" }, "409": { description: "Not a draft" } } }
+    post:
+      {
+        summary: "ADMIN: publish a draft",
+        parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }],
+        responses: { "200": { description: "version" }, "409": { description: "Not a draft" } },
+      }
   /admin/ai/generations:
     get: { summary: "ADMIN: list drafts", responses: { "200": { description: "generations" } } }
-    post: { summary: "ADMIN: create a question draft. Body { outcomeId }", parameters: [{ $ref: "#/components/parameters/csrf" }], responses: { "201": { description: "generation" } } }
+    post:
+      {
+        summary: "ADMIN: create a question draft. Body { outcomeId }",
+        parameters: [{ $ref: "#/components/parameters/csrf" }],
+        responses: { "201": { description: "generation" } },
+      }
   /admin/ai/generations/{id}/review:
-    post: { summary: "ADMIN: approve or reject. Body { decision }", parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }], responses: { "200": { description: "review" }, "409": { description: "Already reviewed" } } }
+    post:
+      {
+        summary: "ADMIN: approve or reject. Body { decision }",
+        parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }],
+        responses: { "200": { description: "review" }, "409": { description: "Already reviewed" } },
+      }

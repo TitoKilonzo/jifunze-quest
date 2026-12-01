@@ -45,7 +45,10 @@ export function AdminCurriculum() {
             e.target.value = "";
           }}
         />
-        <span className="mt-2 block text-sm">Format: prisma/seed/content/grade1-demo.json</span>
+        <span className="mt-2 block text-sm">
+          Format: prisma/seed/content/grade1-demo.json. Upload image/audio files in Media library and include the
+          returned mediaAssetId in the question.
+        </span>
       </label>
       {message && (
         <p role="status" className="card">

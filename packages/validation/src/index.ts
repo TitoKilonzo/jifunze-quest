@@ -4,12 +4,110 @@ export const loginSchema = z.object({ email: z.string().email().max(200), passwo
 export const registerSchema = z
   .object({
     displayName: z.string().trim().min(2).max(80),
-    email: z.string().trim().email().max(200).transform((email) => email.toLowerCase()),
+    email: z
+      .string()
+      .trim()
+      .email()
+      .max(200)
+      .transform((email) => email.toLowerCase()),
     password: z.string().min(12).max(200),
     adultConfirmation: z.literal(true),
   })
   .strict();
 export type RegistrationInput = z.infer<typeof registerSchema>;
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(200),
+    newPassword: z.string().min(12).max(200),
+  })
+  .strict();
+export const adminUserCreateSchema = z
+  .object({
+    displayName: z.string().trim().min(2).max(80),
+    email: z
+      .string()
+      .trim()
+      .email()
+      .max(200)
+      .transform((email) => email.toLowerCase()),
+    role: z.enum(["LEARNER", "TEACHER", "PARENT", "ADMIN"]),
+    temporaryPassword: z.string().min(12).max(200),
+  })
+  .strict();
+export type AdminUserCreateInput = z.infer<typeof adminUserCreateSchema>;
+export const schoolCreateSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120),
+    code: z
+      .string()
+      .trim()
+      .min(2)
+      .max(32)
+      .regex(/^[A-Za-z0-9-]+$/)
+      .transform((code) => code.toUpperCase()),
+  })
+  .strict();
+export type SchoolCreateInput = z.infer<typeof schoolCreateSchema>;
+export const classroomCreateSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    gradeLevel: z.number().int().min(1).max(9),
+  })
+  .strict();
+export type ClassroomCreateInput = z.infer<typeof classroomCreateSchema>;
+export const classroomEnrollmentSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .email()
+      .max(200)
+      .transform((email) => email.toLowerCase()),
+    memberType: z.enum(["LEARNER", "TEACHER"]),
+  })
+  .strict();
+export type ClassroomEnrollmentInput = z.infer<typeof classroomEnrollmentSchema>;
+export const notificationPreferenceSchema = z.object({ inAppEnabled: z.boolean() }).strict();
+export const contentReportSchema = z
+  .object({
+    contentType: z.enum(["LESSON", "ACTIVITY", "QUESTION"]),
+    contentId: z.string().trim().min(1).max(64),
+    reason: z.enum(["INCORRECT", "INAPPROPRIATE", "UNSAFE", "OTHER"]),
+    details: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+export const contentReportModerationSchema = z
+  .object({
+    status: z.enum(["RESOLVED", "DISMISSED"]),
+    moderationNote: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+export const practicalEvidenceSchema = z
+  .object({
+    outcomeId: z.string().trim().min(1).max(64),
+    score: z.number().int().min(0).max(100),
+    observation: z.string().trim().min(8).max(1000),
+  })
+  .strict();
+export type PracticalEvidenceInput = z.infer<typeof practicalEvidenceSchema>;
+export const forgotPasswordSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .email()
+      .max(200)
+      .transform((email) => email.toLowerCase()),
+  })
+  .strict();
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().min(32).max(128),
+    newPassword: z.string().min(12).max(200),
+  })
+  .strict();
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
 const id = z.string().min(1).max(64);
 export const submitAttemptSchema = z.object({
@@ -17,7 +115,11 @@ export const submitAttemptSchema = z.object({
     .array(
       z.object({
         questionId: id,
-        answer: z.union([z.object({ choice: id }).strict(), z.object({ pairs: z.record(id, id) }).strict()]),
+        answer: z.union([
+          z.object({ choice: id }).strict(),
+          z.object({ pairs: z.record(id, id) }).strict(),
+          z.object({ order: z.array(id).min(2).max(20) }).strict(),
+        ]),
       }),
     )
     .min(1)
@@ -46,12 +148,35 @@ const matchingQuestion = z.object({
   options: z.array(option.extend({ side: z.enum(["PROMPT", "TARGET"]) })).min(4),
   answer: z.object({ pairs: z.record(z.string(), z.string()) }),
 });
+const orderingQuestion = z.object({
+  type: z.literal("ORDERING"),
+  content: text,
+  options: z.array(option).min(2).max(20),
+  answer: z.object({ order: z.array(text).min(2).max(20) }),
+});
+const imageQuestion = z.object({
+  type: z.literal("IMAGE"),
+  content: text,
+  mediaAssetId: id,
+  options: z.array(option).min(2),
+  answer: z.object({ correct: text }),
+});
+const audioQuestion = z.object({
+  type: z.literal("AUDIO"),
+  content: text,
+  mediaAssetId: id,
+  options: z.array(option).min(2),
+  answer: z.object({ correct: text }),
+});
 
 const question = z
   .discriminatedUnion("type", [
     choiceQuestion.extend({ type: z.literal("MULTIPLE_CHOICE") }),
     choiceQuestion.extend({ type: z.literal("TRUE_FALSE") }),
     matchingQuestion,
+    orderingQuestion,
+    imageQuestion,
+    audioQuestion,
   ])
   .superRefine((q, ctx) => {
     const fail = (message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, message });
@@ -68,20 +193,55 @@ const question = z
       ) {
         fail("answer.pairs must map every PROMPT to a different TARGET");
       }
+    } else if (q.type === "ORDERING") {
+      const keys = q.options.map((o) => o.key);
+      if (
+        q.answer.order.length !== keys.length ||
+        !unique(q.answer.order) ||
+        !keys.every((key) => q.answer.order.includes(key))
+      ) {
+        fail("answer.order must contain every option key exactly once");
+      }
     } else {
       if (!q.options.some((o) => o.key === q.answer.correct)) fail("answer.correct must be one of the option keys");
       if (q.type === "TRUE_FALSE" && q.options.length !== 2) fail("TRUE_FALSE needs exactly two options");
     }
   });
 
-const activity = z.object({
-  title: text,
-  type: z.enum(["MATCHING", "MULTIPLE_CHOICE", "TRUE_FALSE", "MIXED"]),
-  passMark: z.number().int().min(1).max(100).default(70),
-  maxAttempts: z.number().int().min(1).max(20).default(3),
-  xpReward: z.number().int().min(0).max(1000).default(10),
-  questions: z.array(question).min(1),
-});
+const activity = z
+  .object({
+    title: text,
+    type: z.enum(["MATCHING", "MULTIPLE_CHOICE", "TRUE_FALSE", "ORDERING", "IMAGE", "AUDIO", "MIXED"]),
+    passMark: z.number().int().min(1).max(100).default(70),
+    maxAttempts: z.number().int().min(1).max(20).default(3),
+    xpReward: z.number().int().min(0).max(1000).default(10),
+    questions: z.array(question).min(1),
+  })
+  .superRefine((activity, ctx) => {
+    if (activity.type !== "MIXED" && !activity.questions.every((q) => q.type === activity.type)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Every question must match the activity type" });
+    }
+  });
+
+export const mediaUploadSchema = z.discriminatedUnion("mediaType", [
+  z
+    .object({
+      mediaType: z.literal("IMAGE"),
+      contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+      sizeBytes: z.number().int().min(1).max(5_000_000),
+      altText: z.string().trim().min(1).max(500),
+    })
+    .strict(),
+  z
+    .object({
+      mediaType: z.literal("AUDIO"),
+      contentType: z.enum(["audio/mpeg", "audio/ogg", "audio/wav"]),
+      sizeBytes: z.number().int().min(1).max(15_000_000),
+      transcript: z.string().trim().min(1).max(10_000),
+    })
+    .strict(),
+]);
+export type MediaUploadInput = z.infer<typeof mediaUploadSchema>;
 const lesson = z.object({ title: text, content: text, activities: z.array(activity).min(1) });
 const outcome = z.object({ code: text, description: text, lessons: z.array(lesson).default([]) });
 const subStrand = z.object({ code: text, title: text, outcomes: z.array(outcome).min(1) });
