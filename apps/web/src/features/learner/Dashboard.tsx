@@ -21,6 +21,9 @@ export function LearnerDashboard() {
           {g.learningAreas.map((a) => (
             <article key={a.id} className="card">
               <h3 className="card-head text-lg font-bold">{a.name}</h3>
+              <Link className="inline-flex min-h-11 items-center underline" to={`/learner/subjects/${a.id}`}>
+                See all {a.name} lessons
+              </Link>
               {a.strands.map((s) =>
                 s.subStrands.map((ss) => (
                   <div key={ss.id} className="mt-3">

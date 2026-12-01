@@ -6,7 +6,7 @@ import { env } from "../../config/env";
 import { AppError } from "../../shared/errors";
 import { getLessonForLearner } from "../learning/learning.service";
 import { withFallback } from "./orchestrator";
-import { asksForPersonalInfo, redact } from "./safety";
+import { moderateInput, moderateOutput, redact } from "./safety";
 
 const registry = buildRegistry();
 
@@ -45,6 +45,12 @@ async function logUsage(modelId: string, r: AIResponse) {
 
 export async function askTutor(user: { userId: string; displayName: string }, lessonId: string, question: string) {
   const lesson = await getLessonForLearner(lessonId, user.userId);
+  // JQ-610: check the question before it can reach any provider. Log the category only, never the text.
+  const inputCheck = moderateInput(question);
+  if (!inputCheck.allowed) {
+    console.warn(`[ai-safety] tutor input blocked: ${inputCheck.category}`);
+    return { reply: inputCheck.message, provider: "safety" };
+  }
   const since = new Date(Date.now() - 86_400_000);
   // Soft limits: parallel requests can overshoot slightly (JQ-611).
   const [mine, all] = await Promise.all([
@@ -73,7 +79,9 @@ export async function askTutor(user: { userId: string; displayName: string }, le
       promptVersion: `tutor@${PROMPTS.tutor.version}`,
     },
   });
-  const reply = asksForPersonalInfo(result.content) ? "Please ask your teacher or parent about this." : result.content;
+  const outputCheck = moderateOutput(result.content);
+  if (!outputCheck.allowed) console.warn(`[ai-safety] tutor output blocked: ${outputCheck.category}`);
+  const reply = outputCheck.allowed ? result.content : outputCheck.message;
   return { reply, provider: result.provider };
 }
 
