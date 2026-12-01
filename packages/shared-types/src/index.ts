@@ -84,3 +84,13 @@ export interface PublicOutline {
   sourceNote: string | null;
   grades: { level: number; learningAreas: { name: string; topics: string[] }[] }[];
 }
+
+/** JQ-505: a quest as the learner sees it. Progress is computed on the server. */
+export interface QuestSummary {
+  id: string;
+  title: string;
+  description: string;
+  status: "ASSIGNED" | "COMPLETED";
+  progress: { current: number; target: number; percent: number };
+  rewardXp: number;
+}

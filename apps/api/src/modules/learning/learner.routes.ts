@@ -7,6 +7,7 @@ import { learnerGradeLevels } from "../schools/schools.service";
 import { startAttempt, submitAttempt } from "../assessments/assessment.service";
 import { getLearnerReport } from "../progress/progress.service";
 import { askTutor } from "../ai/ai.service";
+import { listQuests } from "../gamification/gamification.service";
 import * as learning from "./learning.service";
 
 export const learnerRoutes = Router();
@@ -35,7 +36,9 @@ learnerRoutes.post("/lessons/:id/tutor", async (req, res) => {
   const { question } = tutorSchema.parse(req.body);
   res.json(await askTutor(req.auth!, String(req.params.id), question));
 });
-learnerRoutes.get("/quests", todo("JQ-505", "AI & Gamification", "Quest list and quest progress"));
+learnerRoutes.get("/quests", async (req, res) => {
+  res.json(await listQuests(req.auth!.userId));
+});
 learnerRoutes.get(
   "/leaderboard",
   todo("JQ-509", "AI & Gamification", "Optional, opt-in leaderboard. No full names or performance detail."),

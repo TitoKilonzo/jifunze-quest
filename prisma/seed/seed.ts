@@ -44,6 +44,18 @@ async function main() {
     skipDuplicates: true,
   });
 
+  // Quest rules are data (see apps/api/src/modules/gamification/quests.ts). Create once, never overwrite.
+  if ((await prisma.quest.count()) === 0) {
+    await prisma.quest.createMany({
+      data: [
+        { title: "First steps", description: "Pass your first activity.", criteria: { type: "passed_activities", count: 1, rewardXp: 5 } },
+        { title: "Keen learner", description: "Pass 3 different activities.", criteria: { type: "passed_activities", count: 3, rewardXp: 15 } },
+        { title: "Lesson explorer", description: "Finish 2 lessons.", criteria: { type: "completed_lessons", count: 2, rewardXp: 10 } },
+        { title: "Rising star", description: "Earn 50 XP.", criteria: { type: "xp_earned", points: 50, rewardXp: 20 } },
+      ],
+    });
+  }
+
   // Import + publish only on an empty database, so re-seeding never replaces live content.
   if ((await prisma.curriculumVersion.count()) === 0) {
     const data = curriculumImportSchema.parse(JSON.parse(readFileSync(new URL("./content/grade1-demo.json", import.meta.url), "utf8")));

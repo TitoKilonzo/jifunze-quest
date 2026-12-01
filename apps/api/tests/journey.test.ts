@@ -580,8 +580,8 @@ describe("curriculum and AI controls", () => {
     expect((await admin.post(`/admin/ai/generations/${gen.id}/review`, { decision: "REJECTED" })).status).toBe(409);
   });
   it("labels unfinished endpoints with their ticket", async () => {
-    const res = await learner.get("/learner/quests");
+    const res = await learner.get("/learner/leaderboard");
     expect(res.status).toBe(501);
-    expect(res.body.error.ticket).toBe("JQ-505");
+    expect(res.body.error.ticket).toBe("JQ-509");
   });
 });

@@ -382,6 +382,12 @@ paths:
         }
   /learner/progress:
     get: { summary: "LEARNER: own report", responses: { "200": { description: "report" } } }
+  /learner/quests:
+    get:
+      {
+        summary: "LEARNER: quest list with server-calculated progress. Assigns new quests, completes met ones once, pays the optional XP reward once",
+        responses: { "200": { description: "{ quests: [{ id, title, description, status, progress: { current, target, percent }, rewardXp }], newlyCompleted }" } },
+      }
   /learner/lessons/{id}/tutor:
     post:
       {

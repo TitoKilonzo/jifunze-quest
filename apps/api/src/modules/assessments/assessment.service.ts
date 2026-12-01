@@ -5,7 +5,7 @@ import { prisma, type Tx } from "../../infrastructure/database/prisma";
 import { AppError, notFound } from "../../shared/errors";
 import { visibleLessonFilter } from "../learning/learning.service";
 import { recordAssessmentProgress } from "../progress/progress.service";
-import { rewardPassedActivity } from "../gamification/gamification.service";
+import { rewardPassedActivity, syncQuests } from "../gamification/gamification.service";
 import { scoreActivity, type Answer } from "./scoring";
 
 /** Returns the open attempt if there is one; otherwise creates the next one. */
@@ -61,6 +61,7 @@ export async function submitAttempt(
         questions: attempt.responses.map((r) => ({ questionId: r.questionId, correct: r.isCorrect })),
         xpAwarded: 0,
         newBadges: [], // nothing new is awarded on a replay
+        newQuests: [],
         duplicate: true,
       };
     }
@@ -105,6 +106,8 @@ export async function submitAttempt(
           score,
         })
       : { xpAwarded: 0, newBadges: [] as string[] };
+    // JQ-505: quests are re-checked on the server after every graded attempt.
+    const newQuests = passed ? (await syncQuests(tx, learnerId)).newlyCompleted : [];
 
     return {
       score,
@@ -112,6 +115,7 @@ export async function submitAttempt(
       feedback,
       questions: perQuestion.map((p) => ({ questionId: p.questionId, correct: p.fraction === 1 })),
       ...rewards,
+      newQuests,
       duplicate: false,
     };
   });
