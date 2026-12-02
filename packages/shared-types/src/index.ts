@@ -143,33 +143,64 @@ export interface ChallengeResults {
   }[];
 }
 
-/** JQ-208: latest review record on a curriculum lesson. */
-export interface LessonReviewRecord {
-  id: string;
-  decision: "APPROVED" | "REJECTED";
-  notes: string | null;
-  createdAt: string;
-  reviewer: { id: string; displayName: string };
-}
-
-export interface CurriculumApprovalSummary {
-  totalLessons: number;
-  approvedLessons: number;
-  rejectedLessons: number;
-  pendingLessons: number;
-}
-
-export interface AdminLessonReviewItem {
+/** JQ-703: classroom assignment types. */
+export interface AssignableActivity {
   id: string;
   title: string;
-  content: string;
-  status: string;
-  activityCount: number;
-  version: { id: string; name: string; version: string; status: string };
+  lessonId: string;
+  lessonTitle: string;
   gradeLevel: number;
-  learningArea: string;
-  strand: string;
-  subStrand: string;
-  outcome: { code: string; description: string };
-  latestReview: LessonReviewRecord | null;
+  subjectName: string;
+}
+
+export interface TeacherAssignment {
+  id: string;
+  classroomId: string;
+  classroomName: string;
+  gradeLevel: number;
+  activityId: string;
+  activityTitle: string;
+  lessonId: string;
+  lessonTitle: string;
+  title: string;
+  instructions: string | null;
+  dueAt: string;
+  createdAt: string;
+  completedCount: number;
+  learnerCount: number;
+}
+
+export interface LearnerAssignment {
+  id: string;
+  classroomName: string;
+  title: string;
+  instructions: string | null;
+  dueAt: string;
+  activityId: string;
+  activityTitle: string;
+  lessonId: string;
+  lessonTitle: string;
+  status: "COMPLETED" | "DUE" | "OVERDUE";
+  bestScore: number | null;
+}
+
+/** JQ-409: teacher retake allowance and history. */
+export interface RetakeGrantRecord {
+  id: string;
+  extraTries: number;
+  reason: string;
+  createdAt: string;
+  grantedByName: string;
+}
+
+export interface LearnerRetakeSummary {
+  activityId: string;
+  activityTitle: string;
+  lessonTitle: string;
+  attemptsUsed: number;
+  baseMaxAttempts: number;
+  extraTries: number;
+  effectiveMaxAttempts: number;
+  passed: boolean;
+  grants: RetakeGrantRecord[];
 }

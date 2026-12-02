@@ -32,10 +32,14 @@ export function readBootstrapInput(env: Env): Parsed {
   if (!parsed.success) {
     return { ok: false, errors: parsed.error.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`) };
   }
-  if (parsed.data.email.endsWith(DEMO_EMAIL_DOMAIN)) errors.push(`Use a real address, not a ${DEMO_EMAIL_DOMAIN} demo address`);
+  const normalizedEmail = parsed.data.email;
+  if (!normalizedEmail) {
+    return { ok: false, errors: ["BOOTSTRAP_ADMIN_EMAIL is required"] };
+  }
+  if (normalizedEmail.endsWith(DEMO_EMAIL_DOMAIN)) errors.push(`Use a real address, not a ${DEMO_EMAIL_DOMAIN} demo address`);
   if (parsed.data.temporaryPassword === DEMO_PASSWORD) errors.push("Do not use the demo password");
   if (errors.length) return { ok: false, errors };
-  return { ok: true, value: { email: parsed.data.email, displayName: parsed.data.displayName, temporaryPassword: parsed.data.temporaryPassword } };
+  return { ok: true, value: { email: normalizedEmail, displayName: parsed.data.displayName, temporaryPassword: parsed.data.temporaryPassword } };
 }
 
 export type BootstrapResult = { status: "created"; userId: string; email: string } | { status: "already-initialised" };
@@ -69,5 +73,5 @@ export async function runBootstrap(tx: Tx, account: BootstrapAccount | null): Pr
   });
   // The new administrator is its own actor: there is no one else to record.
   await tx.auditLog.create({ data: { actorId: user.id, action: "BOOTSTRAP_ADMIN_CREATED", target: user.id } });
-  return { status: "created", userId: user.id, email: user.email };
+  return { status: "created", userId: user.id, email: user.email ?? account.email };
 }

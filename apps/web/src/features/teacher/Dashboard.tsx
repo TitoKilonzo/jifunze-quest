@@ -1,9 +1,10 @@
 import { Link, useParams } from "react-router-dom";
 import type { LearnerReport } from "@jq/shared-types";
+import { EmptyNote, ErrorNote, Loading, Title } from "@jq/ui";
 import { useApi } from "../../hooks/useApi";
-import { EmptyNote, ErrorNote, Loading, Title } from "../../components/ui";
 import { ReportView } from "../../components/ReportView";
 import { PracticalEvidence } from "./PracticalEvidence";
+import { RetakeControl } from "./RetakeControl";
 
 interface Classroom {
   id: string;
@@ -56,10 +57,11 @@ export function LearnerReportPage({ base }: { base: "/teacher/learners" | "/pare
   if (error) return <ErrorNote message={error} onRetry={reload} />;
   if (!data) return <Loading />;
   return (
-    <>
+    <div className="space-y-4">
       <Title>{data.learner.displayName}</Title>
       <ReportView report={data} />
       {base === "/teacher/learners" && <PracticalEvidence learnerId={learnerId!} onSaved={reload} />}
-    </>
+      {base === "/teacher/learners" && <RetakeControl learnerId={learnerId!} onSaved={reload} />}
+    </div>
   );
 }

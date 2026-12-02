@@ -7,7 +7,8 @@ export async function createAdminUser(input: AdminUserCreateInput, actorId: stri
   return prisma.$transaction(async (tx) => {
     const user = await tx.user.create({
       data: {
-        email: input.email,
+        email: input.email ?? null,
+        schoolIssuedId: input.schoolIssuedId ?? null,
         displayName: input.displayName,
         passwordHash,
         mustChangePassword: true,
@@ -21,6 +22,7 @@ export async function createAdminUser(input: AdminUserCreateInput, actorId: stri
     return {
       id: user.id,
       email: user.email,
+      schoolIssuedId: user.schoolIssuedId,
       displayName: user.displayName,
       roles: user.roles.map(({ role }) => role.name),
       mustChangePassword: user.mustChangePassword,

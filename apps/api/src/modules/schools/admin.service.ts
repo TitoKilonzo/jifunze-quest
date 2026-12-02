@@ -48,7 +48,7 @@ export async function enrollClassroomMember(classroomId: string, input: Classroo
     if (!classroom) throw notFound("Classroom");
 
     const user = await tx.user.findUnique({
-      where: { email: input.email },
+      where: input.email ? { email: input.email } : { schoolIssuedId: input.schoolIssuedId },
       select: {
         id: true,
         displayName: true,

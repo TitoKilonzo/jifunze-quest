@@ -36,18 +36,18 @@ export function createApp() {
         : `https://${env.S3_BUCKET}.s3.${env.S3_REGION}.amazonaws.com`
     : undefined;
   app.use(
-    helmet(
-      mediaOrigin
+    helmet({
+      frameguard: false,
+      contentSecurityPolicy: mediaOrigin
         ? {
-            contentSecurityPolicy: {
-              directives: {
-                "img-src": ["'self'", "data:", mediaOrigin],
-                "media-src": ["'self'", mediaOrigin],
-              },
+            directives: {
+              "img-src": ["'self'", "data:", mediaOrigin],
+              "media-src": ["'self'", mediaOrigin],
+              "frame-ancestors": ["*"],
             },
           }
-        : undefined,
-    ),
+        : false,
+    }),
   );
   app.use(cors({ origin: webOrigins, credentials: true }));
   // High ceiling: many children in one school share an IP address.

@@ -6,6 +6,6 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   envDir: "../..", // read the root .env (only VITE_ variables reach the browser)
-  server: { port: 5173, strictPort: true, proxy: { "/api": "http://localhost:4000" } },
-  preview: { port: 5173, strictPort: true, proxy: { "/api": "http://localhost:4000" } },
+  server: { host: "0.0.0.0", port: 3000, allowedHosts: true, proxy: { "/api": "http://localhost:4000" } },
+  preview: { host: "0.0.0.0", port: 3000, allowedHosts: true, proxy: { "/api": "http://localhost:4000" } },
 });

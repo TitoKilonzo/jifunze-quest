@@ -1,6 +1,24 @@
 import { z } from "zod";
 
-export const loginSchema = z.object({ email: z.string().email().max(200), password: z.string().min(1).max(200) });
+export const schoolIssuedIdSchema = z
+  .string()
+  .trim()
+  .min(3)
+  .max(40)
+  .regex(/^[A-Za-z0-9_-]+$/, "School ID may only use letters, numbers, hyphens, and underscores")
+  .transform((value) => value.toUpperCase());
+
+export const loginSchema = z
+  .object({
+    identifier: z.string().trim().min(1).max(200).optional(),
+    email: z.string().trim().min(1).max(200).optional(),
+    password: z.string().min(1).max(200),
+  })
+  .refine((data) => Boolean(data.identifier || data.email), {
+    message: "Email or school ID is required",
+    path: ["identifier"],
+  });
+
 export const registerSchema = z
   .object({
     displayName: z.string().trim().min(2).max(80),
@@ -29,11 +47,25 @@ export const adminUserCreateSchema = z
       .trim()
       .email()
       .max(200)
-      .transform((email) => email.toLowerCase()),
+      .transform((email) => email.toLowerCase())
+      .optional(),
+    schoolIssuedId: schoolIssuedIdSchema.optional(),
     role: z.enum(["LEARNER", "TEACHER", "PARENT", "ADMIN"]),
     temporaryPassword: z.string().min(12).max(200),
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.role !== "LEARNER" && !data.email) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Email is required for adult accounts", path: ["email"] });
+    }
+    if (data.role === "LEARNER" && !data.email && !data.schoolIssuedId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Provide a school-issued ID or an email for a learner account",
+        path: ["schoolIssuedId"],
+      });
+    }
+  });
 export type AdminUserCreateInput = z.infer<typeof adminUserCreateSchema>;
 export const schoolCreateSchema = z
   .object({
@@ -62,10 +94,16 @@ export const classroomEnrollmentSchema = z
       .trim()
       .email()
       .max(200)
-      .transform((email) => email.toLowerCase()),
+      .transform((email) => email.toLowerCase())
+      .optional(),
+    schoolIssuedId: schoolIssuedIdSchema.optional(),
     memberType: z.enum(["LEARNER", "TEACHER"]),
   })
-  .strict();
+  .strict()
+  .refine((data) => Boolean(data.email || data.schoolIssuedId), {
+    message: "Email or school ID is required",
+    path: ["email"],
+  });
 export type ClassroomEnrollmentInput = z.infer<typeof classroomEnrollmentSchema>;
 export const notificationPreferenceSchema = z.object({ inAppEnabled: z.boolean() }).strict();
 export const contentReportSchema = z
@@ -131,13 +169,6 @@ export const tutorSchema = z.object({ question: z.string().trim().min(2).max(300
 export const generateSchema = z.object({ outcomeId: id });
 export const summarizeSchema = z.object({ lessonId: id });
 export const reviewSchema = z.object({ decision: z.enum(["APPROVED", "REJECTED"]) });
-export const lessonReviewSchema = z
-  .object({
-    decision: z.enum(["APPROVED", "REJECTED"]),
-    notes: z.string().trim().max(1000).optional(),
-  })
-  .strict();
-export type LessonReviewInput = z.infer<typeof lessonReviewSchema>;
 
 // ---------- Curriculum import ----------
 const text = z.string().trim().min(1);
@@ -289,3 +320,25 @@ export const challengeCreateSchema = z
     path: ["endsAt"],
   });
 export type ChallengeCreateInput = z.infer<typeof challengeCreateSchema>;
+
+/** JQ-703: teacher classroom assignment input. */
+export const assignmentCreateSchema = z
+  .object({
+    classroomId: z.string().trim().min(1).max(100),
+    activityId: z.string().trim().min(1).max(100),
+    title: z.string().trim().min(2).max(120),
+    instructions: z.string().trim().max(500).optional(),
+    dueAt: z.coerce.date(),
+  })
+  .strict();
+export type AssignmentCreateInput = z.infer<typeof assignmentCreateSchema>;
+
+/** JQ-409: teacher extra-try grant input. */
+export const retakeGrantSchema = z
+  .object({
+    activityId: z.string().trim().min(1).max(100),
+    extraTries: z.number().int().min(1).max(5).default(1),
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict();
+export type RetakeGrantInput = z.infer<typeof retakeGrantSchema>;

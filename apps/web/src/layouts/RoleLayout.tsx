@@ -89,11 +89,6 @@ const icons: Record<string, ReactNode> = {
       <path d="m5 12 4 4L19 6M12 3a9 9 0 1 0 9 9" />
     </>
   ),
-  "content approval": (
-    <>
-      <path d="m5 12 4 4L19 6M12 3a9 9 0 1 0 9 9" />
-    </>
-  ),
   "my children": (
     <>
       <circle cx="8" cy="8" r="3" />

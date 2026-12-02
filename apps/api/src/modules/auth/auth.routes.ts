@@ -25,7 +25,7 @@ const loginLimit = rateLimit({
   windowMs: 15 * 60_000,
   limit: env.LOGIN_RATE_LIMIT,
   skipSuccessfulRequests: true,
-  keyGenerator: (req) => `${req.ip}|${String(req.body?.email ?? "").toLowerCase()}`,
+  keyGenerator: (req) => `${req.ip}|${String(req.body?.identifier ?? req.body?.email ?? "").trim().toLowerCase()}`,
   message: { error: { code: "RATE_LIMITED", message: "Too many attempts. Try again later." } },
 });
 
@@ -48,7 +48,7 @@ const passwordResetAttemptLimit = rateLimit({
 
 authRoutes.post("/sign-in", loginLimit, async (req, res) => {
   const body = loginSchema.parse(req.body);
-  const { token, expiresAt, csrfToken, user } = await auth.login(body.email, body.password);
+  const { token, expiresAt, csrfToken, user } = await auth.login(body.identifier ?? body.email!, body.password);
   res.cookie(SESSION_COOKIE, token, { ...cookieOptions, expires: expiresAt });
   res.json({ user, csrfToken });
 });
