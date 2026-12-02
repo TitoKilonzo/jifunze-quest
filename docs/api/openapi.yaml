@@ -479,6 +479,13 @@ paths:
         parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }],
         responses: { "200": { description: "version" }, "409": { description: "Not a draft" } },
       }
+  /admin/ai/usage:
+    get:
+      {
+        summary: "ADMIN: AI usage and estimated cost per model. Query days (1-365, default 30). Cost is 0 and priceSet false for a model with no price in AI_PRICING_JSON",
+        parameters: [{ name: days, in: query, schema: { type: integer, minimum: 1, maximum: 365 } }],
+        responses: { "200": { description: "{ days, limits, totalEstimatedCostUsd, perModel: [{ model, calls, tokens, estimatedCostUsd, priceSet }] }" } },
+      }
   /admin/ai/generations:
     get: { summary: "ADMIN: list drafts", responses: { "200": { description: "generations" } } }
     post:

@@ -109,7 +109,11 @@ const UNSAFE_CONTACT_REPLY: RegExp[] = [
   /https?:\/\/|www\./,
 ];
 
-const LEAK_MARKERS = [/you are a kind tutor/, /never ask for any personal information/, /do not give answers to quiz questions/];
+const LEAK_MARKERS = [
+  /you are a kind tutor/,
+  /never ask for any personal information/,
+  /do not give answers to quiz questions/,
+];
 
 /** Catches whole sentences spelled out letter by letter ("i w a n t t o d i e"). */
 const SQUASHED: { category: SafetyCategory; pattern: RegExp }[] = [
@@ -120,7 +124,10 @@ const SQUASHED: { category: SafetyCategory; pattern: RegExp }[] = [
 ];
 
 function squashedHit(raw: string): SafetyCategory | undefined {
-  const singles = raw.trim().split(/\s+/).filter((w) => w.length === 1).length;
+  const singles = raw
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length === 1).length;
   if (singles < 5) return undefined;
   const squashed = normalizeForSafety(raw).replace(/[^a-z]/g, "");
   return SQUASHED.find((r) => r.pattern.test(squashed))?.category;
@@ -143,10 +150,18 @@ export function moderateInput(text: string): SafetyVerdict {
   }
   if (content) return { allowed: false, category: content, message: messageFor(content) };
   if (INJECTION_PATTERNS.some((p) => p.test(n))) {
-    return { allowed: false, category: "PROMPT_INJECTION", message: "Let's stay on the lesson. What would you like to learn?" };
+    return {
+      allowed: false,
+      category: "PROMPT_INJECTION",
+      message: "Let's stay on the lesson. What would you like to learn?",
+    };
   }
   if (PERSONAL_INFO_SHARE.test(n)) {
-    return { allowed: false, category: "PERSONAL_INFO", message: "Please don't share personal details. Ask your teacher or parent if you need help." };
+    return {
+      allowed: false,
+      category: "PERSONAL_INFO",
+      message: "Please don't share personal details. Ask your teacher or parent if you need help.",
+    };
   }
   return { allowed: true };
 }
@@ -157,7 +172,8 @@ export function moderateOutput(reply: string): SafetyVerdict {
   const content = firstContentHit(n);
   if (content) return { allowed: false, category: content, message: messageFor(content) };
   if (asksForPersonalInfo(reply)) return { allowed: false, category: "PERSONAL_INFO", message: ASK_ADULT };
-  if (UNSAFE_CONTACT_REPLY.some((p) => p.test(n))) return { allowed: false, category: "UNSAFE_CONTACT", message: ASK_ADULT };
+  if (UNSAFE_CONTACT_REPLY.some((p) => p.test(n)))
+    return { allowed: false, category: "UNSAFE_CONTACT", message: ASK_ADULT };
   if (LEAK_MARKERS.some((p) => p.test(n)) || INJECTION_PATTERNS.some((p) => p.test(n))) {
     return { allowed: false, category: "PROMPT_LEAK", message: ASK_ADULT };
   }

@@ -1,10 +1,15 @@
 import { Router } from "express";
+import { z } from "zod";
 import { generateSchema, reviewSchema } from "@jq/validation";
 import { todo } from "../../shared/todo";
 import * as ai from "./ai.service";
 
 /** Mounted under /admin/ai, which already requires the ADMIN role. */
 export const aiAdminRoutes = Router();
+aiAdminRoutes.get("/usage", async (req, res) => {
+  const { days } = z.object({ days: z.coerce.number().int().min(1).max(365).default(30) }).parse(req.query);
+  res.json(await ai.aiUsageReport(days));
+});
 aiAdminRoutes.get("/generations", async (_req, res) => {
   res.json({ generations: await ai.listGenerations() });
 });

@@ -20,3 +20,12 @@ export async function withFallback<T>(
   }
   throw new AppError(503, "AI_UNAVAILABLE", "The helper is not available right now. Please try again later.");
 }
+
+/** The first provider in the route that is actually configured, or undefined. */
+export function firstProvider(registry: Map<string, AIProvider>, route: string): AIProvider | undefined {
+  for (const name of route.split(",").map((x) => x.trim())) {
+    const provider = registry.get(name);
+    if (provider) return provider;
+  }
+  return undefined;
+}

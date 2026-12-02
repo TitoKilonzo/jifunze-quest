@@ -4,8 +4,11 @@ import { buildRegistry } from "../../infrastructure/ai-providers/registry";
 import type { AIProvider, AIResponse } from "../../infrastructure/ai-providers/types";
 import { env } from "../../config/env";
 import { AppError } from "../../shared/errors";
+import { logger } from "../../infrastructure/logging/logger";
 import { getLessonForLearner } from "../learning/learning.service";
-import { withFallback } from "./orchestrator";
+import { firstProvider, withFallback } from "./orchestrator";
+import { reserveTutorSlot } from "./limits";
+import { estimateCost, modelKey, parsePricing } from "./pricing";
 import { moderateInput, moderateOutput, redact } from "./safety";
 
 const registry = buildRegistry();
@@ -38,9 +41,33 @@ async function modelRecord(p: AIProvider) {
   });
 }
 
+const pricing = parsePricing(env.AI_PRICING_JSON);
+
 async function logUsage(modelId: string, r: AIResponse) {
-  const tokens = (r.usage?.inputTokens ?? 0) + (r.usage?.outputTokens ?? 0);
-  await prisma.aiUsageLog.create({ data: { modelId, tokens } }); // cost estimate: JQ-611
+  const usage = { inputTokens: r.usage?.inputTokens ?? 0, outputTokens: r.usage?.outputTokens ?? 0 };
+  const costEstimate = estimateCost(pricing, modelKey(r.provider, r.model), usage);
+  await prisma.aiUsageLog.create({ data: { modelId, tokens: usage.inputTokens + usage.outputTokens, costEstimate } });
+}
+
+/**
+ * JQ-611: every prompt used is stored by name and version, so an answer can be traced to the exact
+ * wording. A stored version is never changed: if the wording in code differs, bump the version.
+ */
+const storedPrompts = new Set<string>();
+async function ensurePromptVersion(p: { name: string; version: number; template: string }) {
+  const key = `${p.name}@${p.version}`;
+  if (storedPrompts.has(key)) return;
+  await prisma.aiPromptVersion.createMany({
+    data: [{ promptName: p.name, version: p.version, template: p.template }],
+    skipDuplicates: true,
+  });
+  const stored = await prisma.aiPromptVersion.findUnique({
+    where: { promptName_version: { promptName: p.name, version: p.version } },
+  });
+  if (stored && stored.template !== p.template) {
+    logger.warn(`AI prompt ${key} was changed without a new version number. Bump the version.`);
+  }
+  storedPrompts.add(key);
 }
 
 export async function askTutor(user: { userId: string; displayName: string }, lessonId: string, question: string) {
@@ -48,18 +75,23 @@ export async function askTutor(user: { userId: string; displayName: string }, le
   // JQ-610: check the question before it can reach any provider. Log the category only, never the text.
   const inputCheck = moderateInput(question);
   if (!inputCheck.allowed) {
-    console.warn(`[ai-safety] tutor input blocked: ${inputCheck.category}`);
+    logger.warn("AI safety: tutor question blocked", { category: inputCheck.category });
     return { reply: inputCheck.message, provider: "safety" };
   }
-  const since = new Date(Date.now() - 86_400_000);
-  // Soft limits: parallel requests can overshoot slightly (JQ-611).
-  const [mine, all] = await Promise.all([
-    prisma.aiInteraction.count({ where: { learnerId: user.userId, createdAt: { gte: since } } }),
-    prisma.aiUsageLog.count({ where: { createdAt: { gte: since } } }),
-  ]);
-  if (mine >= env.AI_DAILY_LIMIT_PER_USER || all >= env.AI_DAILY_LIMIT_PLATFORM) {
-    throw new AppError(429, "AI_LIMIT", "The helper has reached today's limit. Please ask your teacher.");
+  await ensurePromptVersion(PROMPTS.tutor);
+  const primary = firstProvider(registry, env.AI_ROUTE_TUTOR);
+  if (!primary) {
+    throw new AppError(503, "AI_UNAVAILABLE", "The helper is not available right now. Please try again later.");
   }
+  // JQ-611: reserve the turn BEFORE calling the provider, so parallel requests cannot pass the limit.
+  const slotId = await reserveTutorSlot(
+    {
+      learnerId: user.userId,
+      modelId: (await modelRecord(primary)).id,
+      promptVersion: `tutor@${PROMPTS.tutor.version}`,
+    },
+    { perUser: env.AI_DAILY_LIMIT_PER_USER, platform: env.AI_DAILY_LIMIT_PLATFORM },
+  );
 
   // Only lesson text and the redacted question leave the platform: no ids, no names.
   const { result, provider } = await withFallback(registry, env.AI_ROUTE_TUTOR, (p) =>
@@ -67,20 +99,18 @@ export async function askTutor(user: { userId: string; displayName: string }, le
       systemPrompt: `${PROMPTS.tutor.template}\nLesson: ${lesson.title}\n${lesson.content}`,
       userPrompt: redact(question, [user.displayName]),
     }),
-  );
+  ).catch(async (err: unknown) => {
+    // A failed request must not use up the child's turns.
+    await prisma.aiInteraction.delete({ where: { id: slotId } }).catch(() => undefined);
+    throw err;
+  });
 
   const model = await modelRecord(provider);
   await logUsage(model.id, result);
-  await prisma.aiInteraction.create({
-    data: {
-      learnerId: user.userId,
-      modelId: model.id,
-      requestType: "TUTOR",
-      promptVersion: `tutor@${PROMPTS.tutor.version}`,
-    },
-  });
+  // The reservation named the first provider; record the one that really answered (fallback).
+  await prisma.aiInteraction.update({ where: { id: slotId }, data: { modelId: model.id } });
   const outputCheck = moderateOutput(result.content);
-  if (!outputCheck.allowed) console.warn(`[ai-safety] tutor output blocked: ${outputCheck.category}`);
+  if (!outputCheck.allowed) logger.warn("AI safety: tutor reply blocked", { category: outputCheck.category });
   const reply = outputCheck.allowed ? result.content : outputCheck.message;
   return { reply, provider: result.provider };
 }
@@ -102,6 +132,7 @@ const draftSchema = z.object({
 
 /** Output is always saved as DRAFT. Nothing here can publish to learners. */
 export async function generateQuestionDraft(outcomeId: string) {
+  await ensurePromptVersion(PROMPTS.questions);
   const outcome = await prisma.learningOutcome.findUnique({ where: { id: outcomeId } });
   if (!outcome) throw new AppError(404, "NOT_FOUND", "Learning outcome not found");
   const { result, provider } = await withFallback(registry, env.AI_ROUTE_GENERATION, (p) =>
@@ -129,4 +160,39 @@ export async function reviewGeneration(id: string, reviewerId: string, decision:
     if (!changed.count) throw new AppError(409, "NOT_REVIEWABLE", "This draft cannot be reviewed");
     return tx.aiReview.create({ data: { generationId: id, reviewerId, decision } });
   });
+}
+
+/** JQ-611: tokens, estimated cost and calls per model, so the cost of each model is visible. */
+export async function aiUsageReport(days: number) {
+  const since = new Date(Date.now() - days * 86_400_000);
+  const rows = await prisma.aiUsageLog.groupBy({
+    by: ["modelId"],
+    where: { createdAt: { gte: since } },
+    _sum: { tokens: true, costEstimate: true },
+    _count: { _all: true },
+  });
+  const models = await prisma.aiModel.findMany({
+    where: { id: { in: rows.map((r) => r.modelId) } },
+    include: { provider: true },
+  });
+  const byId = new Map(models.map((m) => [m.id, m]));
+  const perModel = rows
+    .map((r) => {
+      const m = byId.get(r.modelId);
+      const key = m ? modelKey(m.provider.providerName, m.modelName) : "unknown";
+      return {
+        model: key,
+        calls: r._count._all,
+        tokens: r._sum.tokens ?? 0,
+        estimatedCostUsd: Number(r._sum.costEstimate ?? 0),
+        priceSet: key in pricing,
+      };
+    })
+    .sort((a, b) => b.estimatedCostUsd - a.estimatedCostUsd);
+  return {
+    days,
+    limits: { perUserPerDay: env.AI_DAILY_LIMIT_PER_USER, platformPerDay: env.AI_DAILY_LIMIT_PLATFORM },
+    totalEstimatedCostUsd: perModel.reduce((sum, m) => sum + m.estimatedCostUsd, 0),
+    perModel,
+  };
 }
