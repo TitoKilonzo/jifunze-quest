@@ -4,7 +4,7 @@ JQ-106,Project foundation,Password reset,Backend,P1,M,M1,M3,M3,,"Token is single
 JQ-107,Project foundation,List and search users,Backend,P1,S,M3,M1,M1,,Admin only; paginated; never returns password hashes.,To do
 JQ-108,Project foundation,Create accounts and assign roles,Backend,P0,M,M1,M3,M3,,Admin only; audit-logged; temporary password must be changed.,To do
 JQ-109,Project foundation,Learner sign-in without an email address,Backend,P0,M,M2,M2,M2,ADR-007,A young learner can sign in safely using a school-issued ID.,To do
-JQ-110,Project foundation,"Production bootstrap: roles, levels, badges and first admin",Lead,P0,S,M3,M1,M6,,A fresh production database gets reference data and one admin without the demo seed.,To do
+JQ-110,Project foundation,"Production bootstrap: roles, levels, badges and first admin",Lead,P0,S,M3,M1,M6,,A fresh production database gets reference data and one admin without the demo seed.,In progress
 JQ-111,Project foundation,"Structured logging, request IDs and error monitoring",QA & DevOps,P0,M,M2,M2,M6,,Errors are visible in one place; logs contain no passwords or children's text.,To do
 JQ-112,Project foundation,Shared UI package and component conventions,Frontend,P2,M,M2,M2,M6,,"Buttons, fields and cards come from packages/ui.",To do
 JQ-206,Curriculum engine,Competencies and values management,Curriculum,P1,M,M3,M4,M4,,Admin maps them to outcomes in a draft version only.,To do

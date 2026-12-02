@@ -15,6 +15,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "pnpm --filter @jq/api seed",
+    "db:bootstrap": "pnpm --filter @jq/api bootstrap",
     "lint": "eslint .",
     "format": "prettier --write \"apps/**/*.{ts,tsx,css}\" \"packages/**/*.ts\" \"e2e/**/*.ts\"",
     "test:e2e": "playwright test",
