@@ -392,6 +392,18 @@ paths:
         }
   /learner/progress:
     get: { summary: "LEARNER: own report", responses: { "200": { description: "report" } } }
+  /learner/achievements:
+    get:
+      {
+        summary: "LEARNER: every badge with earned state and progress. Rules come from badges.criteria. Awards any newly met badge once",
+        responses: { "200": { description: "{ achievements: [{ code, name, description, earned, awardedAt, progress: { current, target } }], newlyEarned }" } },
+      }
+  /learner/challenges:
+    get:
+      {
+        summary: "LEARNER: challenges set for the learner's classrooms, with server-calculated progress. Completes a met challenge once while it is running and pays its XP once",
+        responses: { "200": { description: "{ challenges: [{ id, title, description, startsAt, endsAt, state, completed, completedAt, progress, rewardXp }], newlyCompleted }" } },
+      }
   /learner/quests:
     get:
       {
@@ -412,6 +424,27 @@ paths:
       }
   /teacher/classrooms:
     get: { summary: "TEACHER: own classrooms", responses: { "200": { description: "classrooms" } } }
+  /teacher/challenges:
+    post:
+      {
+        summary: "TEACHER: set a challenge for a classroom they teach. Body { classroomId, title, description, criteria, rewardXp, startsAt, endsAt }",
+        parameters: [{ $ref: "#/components/parameters/csrf" }],
+        responses: { "201": { description: "challenge" }, "400": { description: "Bad input or dates" }, "404": { description: "Not your classroom" } },
+      }
+  /teacher/classrooms/{classroomId}/challenges:
+    get:
+      {
+        summary: "TEACHER: challenges for a classroom they teach, with how many learners finished",
+        parameters: [{ name: classroomId, in: path, required: true, schema: { type: string } }],
+        responses: { "200": { description: "challenges" }, "404": { description: "Not your classroom" } },
+      }
+  /teacher/challenges/{id}/results:
+    get:
+      {
+        summary: "TEACHER: each learner's progress on one challenge in their own classroom",
+        parameters: [{ $ref: "#/components/parameters/id" }],
+        responses: { "200": { description: "results" }, "404": { description: "Not your challenge" } },
+      }
   /teacher/learners/{learnerId}/report:
     get:
       {
@@ -479,6 +512,13 @@ paths:
         parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }],
         responses: { "200": { description: "version" }, "409": { description: "Not a draft" } },
       }
+  /admin/ai/usage:
+    get:
+      {
+        summary: "ADMIN: AI usage and estimated cost per model. Query days (1-365, default 30). Cost is 0 and priceSet false for a model with no price in AI_PRICING_JSON",
+        parameters: [{ name: days, in: query, schema: { type: integer, minimum: 1, maximum: 365 } }],
+        responses: { "200": { description: "{ days, limits, totalEstimatedCostUsd, perModel: [{ model, calls, tokens, estimatedCostUsd, priceSet }] }" } },
+      }
   /admin/ai/generations:
     get: { summary: "ADMIN: list drafts", responses: { "200": { description: "generations" } } }
     post:
@@ -486,6 +526,13 @@ paths:
         summary: "ADMIN: create a question draft. Body { outcomeId }",
         parameters: [{ $ref: "#/components/parameters/csrf" }],
         responses: { "201": { description: "generation" } },
+      }
+  /admin/ai/lesson-summaries:
+    post:
+      {
+        summary: "ADMIN: summarise a lesson into a DRAFT for review (approve or reject with the generations review route). Body { lessonId }",
+        parameters: [{ $ref: "#/components/parameters/csrf" }],
+        responses: { "201": { description: "generation" }, "404": { description: "Lesson not found" }, "422": { description: "Summary failed the safety check" }, "503": { description: "No AI provider available" } },
       }
   /admin/ai/generations/{id}/review:
     post:

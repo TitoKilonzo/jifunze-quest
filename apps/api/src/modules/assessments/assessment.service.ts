@@ -5,7 +5,8 @@ import { prisma, type Tx } from "../../infrastructure/database/prisma";
 import { AppError, notFound } from "../../shared/errors";
 import { visibleLessonFilter } from "../learning/learning.service";
 import { recordAssessmentProgress } from "../progress/progress.service";
-import { rewardPassedActivity, syncQuests } from "../gamification/gamification.service";
+import { awardEarnedBadges, rewardPassedActivity, syncQuests } from "../gamification/gamification.service";
+import { syncChallenges } from "../gamification/challenges.service";
 import { scoreActivity, type Answer } from "./scoring";
 
 /** Returns the open attempt if there is one; otherwise creates the next one. */
@@ -62,6 +63,7 @@ export async function submitAttempt(
         xpAwarded: 0,
         newBadges: [], // nothing new is awarded on a replay
         newQuests: [],
+        newChallenges: [],
         duplicate: true,
       };
     }
@@ -103,11 +105,14 @@ export async function submitAttempt(
           learnerId,
           activityId: attempt.activityId,
           points: attempt.activity.xpReward,
-          score,
         })
       : { xpAwarded: 0, newBadges: [] as string[] };
     // JQ-505: quests are re-checked on the server after every graded attempt.
     const newQuests = passed ? (await syncQuests(tx, learnerId)).newlyCompleted : [];
+    // JQ-506: finishing a quest can earn a "quests completed" badge, so check badges again.
+    const questBadges = passed ? await awardEarnedBadges(tx, learnerId) : [];
+    // JQ-508: a passed activity may finish a classroom challenge.
+    const newChallenges = passed ? (await syncChallenges(tx, learnerId)).newlyCompleted : [];
 
     return {
       score,
@@ -115,7 +120,9 @@ export async function submitAttempt(
       feedback,
       questions: perQuestion.map((p) => ({ questionId: p.questionId, correct: p.fraction === 1 })),
       ...rewards,
+      newBadges: [...rewards.newBadges, ...questBadges],
       newQuests,
+      newChallenges,
       duplicate: false,
     };
   });

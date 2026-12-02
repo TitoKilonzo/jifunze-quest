@@ -94,3 +94,51 @@ export interface QuestSummary {
   progress: { current: number; target: number; percent: number };
   rewardXp: number;
 }
+
+/** JQ-506: a badge as the learner sees it. Rules live in Badge.criteria; the server decides what is earned. */
+export interface AchievementSummary {
+  code: string;
+  name: string;
+  description: string;
+  earned: boolean;
+  awardedAt: string | null;
+  progress: { current: number; target: number };
+}
+
+/** JQ-508: a classroom challenge as a learner sees it. Progress counts only work done inside the challenge dates. */
+export interface LearnerChallenge {
+  id: string;
+  title: string;
+  description: string;
+  startsAt: string;
+  endsAt: string;
+  state: "UPCOMING" | "ACTIVE" | "ENDED";
+  completed: boolean;
+  completedAt: string | null;
+  progress: { current: number; target: number; percent: number };
+  rewardXp: number;
+}
+
+/** JQ-508: a challenge in a teacher's list, with how many learners finished it. */
+export interface TeacherChallenge {
+  id: string;
+  title: string;
+  description: string;
+  rewardXp: number;
+  startsAt: string;
+  endsAt: string;
+  state: "UPCOMING" | "ACTIVE" | "ENDED";
+  completedCount: number;
+  learnerCount: number;
+}
+
+export interface ChallengeResults {
+  challenge: Pick<TeacherChallenge, "id" | "title" | "description" | "startsAt" | "endsAt" | "state">;
+  learners: {
+    learnerId: string;
+    displayName: string;
+    completed: boolean;
+    completedAt: string | null;
+    progress: { current: number; target: number; percent: number } | null;
+  }[];
+}

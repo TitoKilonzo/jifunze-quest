@@ -14,6 +14,8 @@ const schema = z
     AI_ROUTE_GENERATION: z.string().default("mock"),
     AI_DAILY_LIMIT_PER_USER: z.coerce.number().default(20),
     AI_DAILY_LIMIT_PLATFORM: z.coerce.number().default(500),
+    /** JQ-611: US$ per 1M tokens, keyed "provider/model". See modules/ai/pricing.ts. */
+    AI_PRICING_JSON: z.string().default("{}"),
     SMTP_HOST: z.string().default(""),
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
     SMTP_SECURE: z
