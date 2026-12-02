@@ -1,6 +1,24 @@
 import { z } from "zod";
 
-export const loginSchema = z.object({ email: z.string().email().max(200), password: z.string().min(1).max(200) });
+export const schoolIssuedIdSchema = z
+  .string()
+  .trim()
+  .min(3)
+  .max(40)
+  .regex(/^[A-Za-z0-9_-]+$/, "School ID may only use letters, numbers, hyphens, and underscores")
+  .transform((value) => value.toUpperCase());
+
+export const loginSchema = z
+  .object({
+    identifier: z.string().trim().min(1).max(200).optional(),
+    email: z.string().trim().min(1).max(200).optional(),
+    password: z.string().min(1).max(200),
+  })
+  .refine((data) => Boolean(data.identifier || data.email), {
+    message: "Email or school ID is required",
+    path: ["identifier"],
+  });
+
 export const registerSchema = z
   .object({
     displayName: z.string().trim().min(2).max(80),
@@ -29,11 +47,25 @@ export const adminUserCreateSchema = z
       .trim()
       .email()
       .max(200)
-      .transform((email) => email.toLowerCase()),
+      .transform((email) => email.toLowerCase())
+      .optional(),
+    schoolIssuedId: schoolIssuedIdSchema.optional(),
     role: z.enum(["LEARNER", "TEACHER", "PARENT", "ADMIN"]),
     temporaryPassword: z.string().min(12).max(200),
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.role !== "LEARNER" && !data.email) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Email is required for adult accounts", path: ["email"] });
+    }
+    if (data.role === "LEARNER" && !data.email && !data.schoolIssuedId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Provide a school-issued ID or an email for a learner account",
+        path: ["schoolIssuedId"],
+      });
+    }
+  });
 export type AdminUserCreateInput = z.infer<typeof adminUserCreateSchema>;
 export const schoolCreateSchema = z
   .object({
@@ -62,10 +94,16 @@ export const classroomEnrollmentSchema = z
       .trim()
       .email()
       .max(200)
-      .transform((email) => email.toLowerCase()),
+      .transform((email) => email.toLowerCase())
+      .optional(),
+    schoolIssuedId: schoolIssuedIdSchema.optional(),
     memberType: z.enum(["LEARNER", "TEACHER"]),
   })
-  .strict();
+  .strict()
+  .refine((data) => Boolean(data.email || data.schoolIssuedId), {
+    message: "Email or school ID is required",
+    path: ["email"],
+  });
 export type ClassroomEnrollmentInput = z.infer<typeof classroomEnrollmentSchema>;
 export const notificationPreferenceSchema = z.object({ inAppEnabled: z.boolean() }).strict();
 export const contentReportSchema = z
@@ -211,6 +249,7 @@ const question = z
 
 const activity = z
   .object({
+    stableKey: z.string().trim().min(2).max(160).optional(),
     title: text,
     type: z.enum(["MATCHING", "MULTIPLE_CHOICE", "TRUE_FALSE", "ORDERING", "IMAGE", "AUDIO", "MIXED"]),
     passMark: z.number().int().min(1).max(100).default(70),
@@ -282,3 +321,91 @@ export const challengeCreateSchema = z
     path: ["endsAt"],
   });
 export type ChallengeCreateInput = z.infer<typeof challengeCreateSchema>;
+
+/** JQ-703: teacher classroom assignment input. */
+export const assignmentCreateSchema = z
+  .object({
+    classroomId: z.string().trim().min(1).max(100),
+    activityId: z.string().trim().min(1).max(100),
+    title: z.string().trim().min(2).max(120),
+    instructions: z.string().trim().max(500).optional(),
+    dueAt: z.coerce.date(),
+  })
+  .strict();
+export type AssignmentCreateInput = z.infer<typeof assignmentCreateSchema>;
+
+/** JQ-409: teacher extra-try grant input. */
+export const retakeGrantSchema = z
+  .object({
+    activityId: z.string().trim().min(1).max(100),
+    extraTries: z.number().int().min(1).max(5).default(1),
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict();
+export type RetakeGrantInput = z.infer<typeof retakeGrantSchema>;
+
+/** JQ-107: paginated admin user search query. */
+export const adminUserListQuerySchema = z
+  .object({
+    q: z.string().trim().max(100).optional(),
+    role: z.enum(["LEARNER", "TEACHER", "PARENT", "ADMIN"]).optional(),
+    status: z.enum(["ACTIVE", "DISABLED"]).optional(),
+    page: z.coerce.number().int().min(1).max(1000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(50).default(20),
+  })
+  .strict();
+export type AdminUserListQuery = z.infer<typeof adminUserListQuerySchema>;
+
+/** JQ-509: opt-in pseudonymous leaderboard preference. */
+export const leaderboardPreferenceSchema = z
+  .object({
+    optedIn: z.boolean(),
+    alias: z
+      .string()
+      .trim()
+      .min(2)
+      .max(24)
+      .regex(/^[A-Za-z0-9 _-]+$/, "Nickname may use letters, numbers, spaces, hyphens, and underscores only")
+      .optional(),
+  })
+  .strict();
+export type LeaderboardPreferenceInput = z.infer<typeof leaderboardPreferenceSchema>;
+
+/** JQ-710: public contact form submission with honeypot spam guard. */
+export const contactMessageSchema = z
+  .object({
+    senderRole: z.enum([
+      "Learner (with a parent or teacher)",
+      "Teacher",
+      "Parent",
+      "School administrator",
+      "Other",
+    ]),
+    topic: z.enum([
+      "General question",
+      "Signing in",
+      "Lessons and subjects",
+      "Privacy and safety",
+      "Report a problem",
+      "School partnership",
+    ]),
+    message: z.string().trim().min(10).max(1000),
+    website: z.string().max(0, "Invalid submission").optional(),
+  })
+  .strict();
+export type ContactMessageInput = z.infer<typeof contactMessageSchema>;
+
+export const contactMessageStatusSchema = z
+  .object({
+    status: z.enum(["REVIEWED", "ARCHIVED"]),
+  })
+  .strict();
+
+/** JQ-805: guardian consent recording. */
+export const guardianConsentSchema = z
+  .object({
+    consentGranted: z.boolean(),
+    consentNote: z.string().trim().max(300).optional(),
+  })
+  .strict();
+export type GuardianConsentInput = z.infer<typeof guardianConsentSchema>;

@@ -142,3 +142,127 @@ export interface ChallengeResults {
     progress: { current: number; target: number; percent: number } | null;
   }[];
 }
+
+/** JQ-703: classroom assignment types. */
+export interface AssignableActivity {
+  id: string;
+  title: string;
+  lessonId: string;
+  lessonTitle: string;
+  gradeLevel: number;
+  subjectName: string;
+}
+
+export interface TeacherAssignment {
+  id: string;
+  classroomId: string;
+  classroomName: string;
+  gradeLevel: number;
+  activityId: string;
+  activityTitle: string;
+  lessonId: string;
+  lessonTitle: string;
+  title: string;
+  instructions: string | null;
+  dueAt: string;
+  createdAt: string;
+  completedCount: number;
+  learnerCount: number;
+}
+
+export interface LearnerAssignment {
+  id: string;
+  classroomName: string;
+  title: string;
+  instructions: string | null;
+  dueAt: string;
+  activityId: string;
+  activityTitle: string;
+  lessonId: string;
+  lessonTitle: string;
+  status: "COMPLETED" | "DUE" | "OVERDUE";
+  bestScore: number | null;
+}
+
+/** JQ-409: teacher retake allowance and history. */
+export interface RetakeGrantRecord {
+  id: string;
+  extraTries: number;
+  reason: string;
+  createdAt: string;
+  grantedByName: string;
+}
+
+export interface LearnerRetakeSummary {
+  activityId: string;
+  activityTitle: string;
+  lessonTitle: string;
+  attemptsUsed: number;
+  baseMaxAttempts: number;
+  extraTries: number;
+  effectiveMaxAttempts: number;
+  passed: boolean;
+  grants: RetakeGrantRecord[];
+}
+
+/** JQ-107: paginated admin user directory (never includes passwordHash). */
+export interface AdminUserListItem {
+  id: string;
+  displayName: string;
+  email: string | null;
+  schoolIssuedId: string | null;
+  status: "ACTIVE" | "DISABLED";
+  mustChangePassword: boolean;
+  erasedAt: string | null;
+  roles: Role[];
+  createdAt: string;
+}
+
+export interface AdminUserListResponse {
+  users: AdminUserListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+/** JQ-509: opt-in leaderboard with pseudonyms only and no performance details. */
+export interface LeaderboardEntry {
+  rank: number;
+  alias: string;
+  totalXp: number;
+  level: string | null;
+  isYou: boolean;
+}
+
+export interface LeaderboardView {
+  optedIn: boolean;
+  alias: string | null;
+  scopeLabel: string;
+  entries: LeaderboardEntry[];
+}
+
+/** JQ-710: site contact message admin view. */
+export interface ContactMessageRecord {
+  id: string;
+  senderRole: string;
+  topic: string;
+  message: string;
+  status: "OPEN" | "REVIEWED" | "ARCHIVED";
+  retentionExpiresAt: string;
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
+/** JQ-805: guardian child link with consent state. */
+export interface GuardianChildSummary {
+  relationship: string;
+  consentGranted: boolean;
+  consentRecordedAt: string | null;
+  consentNote: string | null;
+  learner: {
+    id: string;
+    displayName: string;
+    schoolIssuedId: string | null;
+  };
+}

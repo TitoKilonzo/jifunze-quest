@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ErrorNote, Loading, Title } from "../../components/ui";
+import { Button, ErrorNote, Field, Loading, SelectField, Title } from "@jq/ui";
 import { useApi } from "../../hooks/useApi";
 import { api } from "../../services/api";
 
@@ -62,11 +62,15 @@ export function AdminSchools() {
   function enrol(e: FormEvent<HTMLFormElement>, classroomId: string) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
+    const identifier = String(form.get("identifier") ?? "").trim();
+    const body = identifier.includes("@")
+      ? { email: identifier, memberType: form.get("memberType") }
+      : { schoolIssuedId: identifier, memberType: form.get("memberType") };
     void run(
       () =>
         api(`/admin/classrooms/${classroomId}/enrolments`, {
           method: "POST",
-          body: { email: form.get("email"), memberType: form.get("memberType") },
+          body,
         }),
       "Member enrolled.",
     );
@@ -150,17 +154,19 @@ export function AdminSchools() {
               </ul>
               <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => enrol(e, classroom.id)}>
                 <label className="space-y-1 font-semibold">
-                  <span>User email</span>
-                  <input className="field" name="email" type="email" maxLength={200} required />
+                  <span>User email or school ID</span>
+                  <Field name="identifier" type="text" maxLength={200} required />
                 </label>
                 <label className="space-y-1 font-semibold">
                   <span>Membership type</span>
-                  <select className="field" name="memberType" defaultValue="LEARNER">
+                  <SelectField name="memberType" defaultValue="LEARNER">
                     <option value="LEARNER">Learner</option>
                     <option value="TEACHER">Teacher</option>
-                  </select>
+                  </SelectField>
                 </label>
-                <button className="btn self-end">Enrol member</button>
+                <Button type="submit" className="self-end">
+                  Enrol member
+                </Button>
               </form>
             </div>
           ))}

@@ -1,7 +1,6 @@
 import { Router } from "express";
-import { submitAttemptSchema, tutorSchema } from "@jq/validation";
+import { leaderboardPreferenceSchema, submitAttemptSchema, tutorSchema } from "@jq/validation";
 import { requireAuth, requirePasswordChanged, requireRole } from "../../middleware/auth";
-import { todo } from "../../shared/todo";
 import { publishedTree } from "../curriculum/curriculum.service";
 import { learnerGradeLevels } from "../schools/schools.service";
 import { startAttempt, submitAttempt } from "../assessments/assessment.service";
@@ -9,6 +8,8 @@ import { getLearnerReport } from "../progress/progress.service";
 import { askTutor } from "../ai/ai.service";
 import { listAchievements, listQuests } from "../gamification/gamification.service";
 import { listLearnerChallenges } from "../gamification/challenges.service";
+import { getLearnerLeaderboard, updateLeaderboardPreference } from "../gamification/leaderboard.service";
+import { listLearnerAssignments } from "../schools/assignments.service";
 import * as learning from "./learning.service";
 
 export const learnerRoutes = Router();
@@ -43,10 +44,16 @@ learnerRoutes.get("/achievements", async (req, res) => {
 learnerRoutes.get("/challenges", async (req, res) => {
   res.json(await listLearnerChallenges(req.auth!.userId));
 });
+learnerRoutes.get("/assignments", async (req, res) => {
+  res.json({ assignments: await listLearnerAssignments(req.auth!.userId) });
+});
 learnerRoutes.get("/quests", async (req, res) => {
   res.json(await listQuests(req.auth!.userId));
 });
-learnerRoutes.get(
-  "/leaderboard",
-  todo("JQ-509", "AI & Gamification", "Optional, opt-in leaderboard. No full names or performance detail."),
-);
+learnerRoutes.get("/leaderboard", async (req, res) => {
+  res.json(await getLearnerLeaderboard(req.auth!.userId));
+});
+learnerRoutes.put("/leaderboard/preference", async (req, res) => {
+  const input = leaderboardPreferenceSchema.parse(req.body);
+  res.json(await updateLeaderboardPreference(req.auth!.userId, input));
+});

@@ -97,11 +97,23 @@ export async function getLessonForLearner(lessonId: string, learnerId: string) {
     },
   });
   if (!lesson) throw notFound("Lesson");
+  const activityIds = lesson.activities.map((a) => a.id);
+  const grants = activityIds.length
+    ? await prisma.retakeGrant.findMany({
+        where: { learnerId, activityId: { in: activityIds } },
+        select: { activityId: true, extraTries: true },
+      })
+    : [];
+  const extraByActivity = new Map<string, number>();
+  for (const g of grants) {
+    extraByActivity.set(g.activityId, (extraByActivity.get(g.activityId) ?? 0) + g.extraTries);
+  }
   return {
     ...lesson,
     activities: await Promise.all(
       lesson.activities.map(async (activity) => ({
         ...activity,
+        maxAttempts: activity.maxAttempts + (extraByActivity.get(activity.id) ?? 0),
         questions: await Promise.all(
           activity.questions.map(async (question) => {
             const { mediaAsset, ...safeQuestion } = question;

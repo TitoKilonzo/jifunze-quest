@@ -1,6 +1,6 @@
 # Database ERD
 
-Generated from `prisma/schema.prisma` (49 tables). The schema is the source of truth.
+Generated from `prisma/schema.prisma` (54 tables). The schema is the source of truth.
 
 - `erd.svg`: relationships (open in a browser and zoom).
 - `erd.mmd`: full diagram with every column (Mermaid source).
@@ -13,11 +13,13 @@ Generated from `prisma/schema.prisma` (49 tables). The schema is the source of t
 | Added `sessions` | Needed for server-side sessions in HTTP-only cookies. |
 | Added `audit_logs` | Section 9 requires audit logs for admin operations. |
 | Added `mastery_evidence` | Mastery needs several separate pieces of evidence. |
-| `xp_transactions` unique on (learner, source_type, source_id) | Stops the same reward being paid twice. |
+| `xp_transactions` unique on (learner, source_type, source_id) | Stops the same reward being paid twice (and uses `activities.stable_key` across curriculum versions). |
 | `questions.answer_key` | Server only. Never selected for learner responses. |
 | Partial unique index: one open attempt per learner and activity | Stops parallel requests bypassing the retake limit. |
+| Added `challenges`, `challenge_completions`, `assignments`, `retake_grants` | Classroom challenges (JQ-508), assignments (JQ-703), and retake allowances (JQ-409). |
+| Added `users.leaderboard_opt_in`, `leaderboard_alias`, `erased_at`, `guardian_relationships.consent_*`, `contact_messages` | Opt-in pseudonymous leaderboard (JQ-509), parental consent & PII erasure (JQ-805), and 90-day retention public contact inbox (JQ-710). |
 
-**Still missing** (add with the ticket that needs it): assignments (JQ-703), parental consent and retention (JQ-805). Added since the first version: `password_reset_tokens`, `notifications`, `notification_preferences`, `content_reports`, `practical_evidence`, `media_assets`.
+Added since the first version: `password_reset_tokens`, `notifications`, `notification_preferences`, `content_reports`, `practical_evidence`, `media_assets`, `challenges`, `challenge_completions`, `assignments`, `retake_grants`, `contact_messages`.
 
 ## Relationships
 

@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { requireAuth, requirePasswordChanged, requireRole } from "../../middleware/auth";
-import { practicalEvidenceSchema } from "@jq/validation";
-import { todo } from "../../shared/todo";
+import { assignmentCreateSchema, guardianConsentSchema, practicalEvidenceSchema, retakeGrantSchema } from "@jq/validation";
 import { getLearnerReport } from "../progress/progress.service";
 import * as schools from "./schools.service";
 import * as evidence from "../assessments/evidence.service";
+import * as assessments from "../assessments/assessment.service";
+import * as assignments from "./assignments.service";
 
 export const teacherRoutes = Router();
 teacherRoutes.use(requireAuth, requirePasswordChanged, requireRole("TEACHER"));
@@ -28,10 +29,26 @@ teacherRoutes.post("/learners/:learnerId/evidence", async (req, res) => {
   const record = await evidence.addPracticalEvidence(req.auth!.userId, learnerId, input);
   res.status(201).json({ evidence: record });
 });
-teacherRoutes.post(
-  "/assignments",
-  todo("JQ-703", "Backend", "Assign activities to a classroom (needs an assignments table)"),
-);
+teacherRoutes.get("/learners/:learnerId/retakes", async (req, res) => {
+  const learnerId = String(req.params.learnerId);
+  await schools.assertCanViewLearner(req.auth!, learnerId);
+  res.json({ retakes: await assessments.getLearnerRetakeSummary(learnerId) });
+});
+teacherRoutes.post("/learners/:learnerId/retakes", async (req, res) => {
+  const learnerId = String(req.params.learnerId);
+  await schools.assertCanViewLearner(req.auth!, learnerId);
+  const input = retakeGrantSchema.parse(req.body);
+  const grant = await assessments.grantExtraTries(req.auth!.userId, learnerId, input);
+  res.status(201).json({ grant });
+});
+teacherRoutes.get("/assignments", async (req, res) => {
+  res.json(await assignments.listTeacherAssignments(req.auth!.userId));
+});
+teacherRoutes.post("/assignments", async (req, res) => {
+  const input = assignmentCreateSchema.parse(req.body);
+  const assignment = await assignments.createAssignment(req.auth!.userId, input);
+  res.status(201).json({ assignment });
+});
 
 export const parentRoutes = Router();
 parentRoutes.use(requireAuth, requirePasswordChanged, requireRole("PARENT"));
@@ -42,4 +59,15 @@ parentRoutes.get("/children/:learnerId/report", async (req, res) => {
   const learnerId = String(req.params.learnerId);
   await schools.assertCanViewLearner(req.auth!, learnerId);
   res.json(await getLearnerReport(learnerId));
+});
+parentRoutes.post("/children/:learnerId/consent", async (req, res) => {
+  const learnerId = String(req.params.learnerId);
+  await schools.assertCanViewLearner(req.auth!, learnerId);
+  const input = guardianConsentSchema.parse(req.body);
+  res.json(await schools.updateGuardianConsent(req.auth!.userId, learnerId, input));
+});
+parentRoutes.post("/children/:learnerId/erasure-request", async (req, res) => {
+  const learnerId = String(req.params.learnerId);
+  await schools.assertCanViewLearner(req.auth!, learnerId);
+  res.status(202).json(await schools.requestLearnerErasure(req.auth!.userId, learnerId));
 });

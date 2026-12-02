@@ -8,11 +8,23 @@ import { ensureReferenceData } from "./reference-data";
 if (process.env.NODE_ENV === "production") throw new Error("The demo seed must never run in production.");
 const password = process.env.SEED_PASSWORD || "ChangeMe!123";
 
-async function user(email: string, displayName: string, role: "LEARNER" | "TEACHER" | "PARENT" | "ADMIN") {
+async function user(
+  email: string,
+  displayName: string,
+  role: "LEARNER" | "TEACHER" | "PARENT" | "ADMIN",
+  schoolIssuedId?: string,
+) {
   const r = await prisma.role.upsert({ where: { name: role }, create: { name: role }, update: {} });
   return prisma.user.upsert({
-    where: { email }, update: {},
-    create: { email, displayName, passwordHash: await hashPassword(password), roles: { create: { roleId: r.id } } },
+    where: { email },
+    update: schoolIssuedId ? { schoolIssuedId } : {},
+    create: {
+      email,
+      schoolIssuedId,
+      displayName,
+      passwordHash: await hashPassword(password),
+      roles: { create: { roleId: r.id } },
+    },
   });
 }
 
@@ -20,7 +32,7 @@ async function main() {
   await ensureReferenceData(prisma);
   const admin = await user("admin@jifunze.test", "Demo Admin", "ADMIN");
   const teacher = await user("teacher@jifunze.test", "Demo Teacher", "TEACHER");
-  const learner = await user("learner@jifunze.test", "Amani Demo", "LEARNER");
+  const learner = await user("learner@jifunze.test", "Amani Demo", "LEARNER", "JQ-G1-001");
   const parent = await user("parent@jifunze.test", "Demo Parent", "PARENT");
 
   const school = await prisma.school.upsert({ where: { code: "DEMO" }, create: { code: "DEMO", name: "Demo Primary School" }, update: {} });
@@ -32,7 +44,19 @@ async function main() {
     await prisma.schoolMembership.createMany({ data: [{ userId: u.id, schoolId: school.id, membershipType: memberType }], skipDuplicates: true });
     await prisma.classroomMember.createMany({ data: [{ userId: u.id, classroomId: classroom.id, memberType }], skipDuplicates: true });
   }
-  await prisma.guardianRelationship.createMany({ data: [{ guardianId: parent.id, learnerId: learner.id, relationship: "Parent" }], skipDuplicates: true });
+  await prisma.guardianRelationship.createMany({
+    data: [
+      {
+        guardianId: parent.id,
+        learnerId: learner.id,
+        relationship: "Parent",
+        consentGranted: true,
+        consentRecordedAt: new Date(),
+        consentNote: "Demo seed consent",
+      },
+    ],
+    skipDuplicates: true,
+  });
 
   // Quest rules are data (see apps/api/src/modules/gamification/quests.ts). Create once, never overwrite.
   if ((await prisma.quest.count()) === 0) {

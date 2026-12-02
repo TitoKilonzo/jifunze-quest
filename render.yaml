@@ -11,9 +11,9 @@ services:
     name: jifunze-quest
     runtime: node
     plan: free # free services sleep when idle; use a paid plan to keep it awake
-    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm db:generate && pnpm --filter @jq/web build
+    buildCommand: npm ci && npm run db:generate && npm run build --workspace=apps/web
     # Migrations run on every start (safe: prisma migrate deploy only applies pending ones).
-    startCommand: pnpm db:migrate && pnpm --filter @jq/api start
+    startCommand: npm run db:migrate && npm run start --workspace=apps/api
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_VERSION
@@ -27,7 +27,7 @@ services:
       - key: WEB_ORIGIN
         sync: false # set to this service's https origin; comma-separated origins are supported
       # Render alone puts one proxy in front of the API. If Vercel also rewrites to this service,
-      # check the real value with `pnpm staging:smoke` (see docs/deployment/DEPLOYMENT.md).
+      # check the real value with `npm run staging:smoke` (see docs/deployment/DEPLOYMENT.md).
       - key: TRUST_PROXY
         value: "1"
       # No real AI vendor is approved for children yet (JQ-610, JQ-612): keep both routes on the mock.

@@ -24,10 +24,91 @@ export function teacherClassrooms(teacherId: string) {
   });
 }
 
-export function guardianChildren(guardianId: string) {
-  return prisma.guardianRelationship.findMany({
+import { createUserNotification } from "../notifications/notifications.service";
+import type { GuardianConsentInput } from "@jq/validation";
+
+export async function guardianChildren(guardianId: string) {
+  const rows = await prisma.guardianRelationship.findMany({
     where: { guardianId },
-    select: { relationship: true, learner: { select: { id: true, displayName: true } } },
+    select: {
+      relationship: true,
+      consentGranted: true,
+      consentRecordedAt: true,
+      consentNote: true,
+      learner: { select: { id: true, displayName: true, schoolIssuedId: true } },
+    },
+  });
+  return rows.map((r) => ({
+    relationship: r.relationship,
+    consentGranted: r.consentGranted,
+    consentRecordedAt: r.consentRecordedAt?.toISOString() ?? null,
+    consentNote: r.consentNote,
+    learner: r.learner,
+  }));
+}
+
+/** JQ-805: guardian records or withdraws consent for a linked learner. */
+export async function updateGuardianConsent(guardianId: string, learnerId: string, input: GuardianConsentInput) {
+  return prisma.$transaction(async (tx) => {
+    const link = await tx.guardianRelationship.findUnique({
+      where: { guardianId_learnerId: { guardianId, learnerId } },
+      select: { guardianId: true },
+    });
+    if (!link) throw notFound("Learner");
+
+    const updated = await tx.guardianRelationship.update({
+      where: { guardianId_learnerId: { guardianId, learnerId } },
+      data: {
+        consentGranted: input.consentGranted,
+        consentRecordedAt: new Date(),
+        consentNote: input.consentNote ?? null,
+      },
+      select: {
+        consentGranted: true,
+        consentRecordedAt: true,
+        consentNote: true,
+      },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId: guardianId,
+        action: input.consentGranted ? "GUARDIAN_CONSENT_GRANTED" : "GUARDIAN_CONSENT_WITHDRAWN",
+        target: learnerId,
+      },
+    });
+    return {
+      consentGranted: updated.consentGranted,
+      consentRecordedAt: updated.consentRecordedAt?.toISOString() ?? null,
+      consentNote: updated.consentNote,
+    };
+  });
+}
+
+/** JQ-805: guardian submits a child data erasure request to school/platform admins. */
+export async function requestLearnerErasure(guardianId: string, learnerId: string) {
+  return prisma.$transaction(async (tx) => {
+    const link = await tx.guardianRelationship.findUnique({
+      where: { guardianId_learnerId: { guardianId, learnerId } },
+      select: { learnerId: true },
+    });
+    if (!link) throw notFound("Learner");
+
+    const admins = await tx.user.findMany({
+      where: { status: "ACTIVE", erasedAt: null, roles: { some: { role: { name: "ADMIN" } } } },
+      select: { id: true },
+    });
+    for (const admin of admins) {
+      await createUserNotification(
+        tx,
+        admin.id,
+        "Child data erasure request",
+        `A parent/guardian requested account erasure review for learner ID ${learnerId}.`,
+      );
+    }
+    await tx.auditLog.create({
+      data: { actorId: guardianId, action: "GUARDIAN_ERASURE_REQUESTED", target: learnerId },
+    });
+    return { requested: true };
   });
 }
 

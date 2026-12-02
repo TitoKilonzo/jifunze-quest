@@ -21,7 +21,9 @@ import { aiAdminRoutes } from "./modules/ai/ai.routes";
 import { userAdminRoutes } from "./modules/users/users.routes";
 import { analyticsAdminRoutes } from "./modules/analytics/analytics.routes";
 import { notificationRoutes } from "./modules/notifications/notifications.routes";
-import { contentReportAdminRoutes, contentReportRoutes } from "./modules/reports/reports.routes";
+import { contactMessageSchema } from "@jq/validation";
+import { contentReportAdminRoutes, contentReportRoutes, contactAdminRoutes } from "./modules/reports/reports.routes";
+import { submitContactMessage } from "./modules/reports/contact.service";
 import { mediaAdminRoutes } from "./modules/media/media.routes";
 
 export function createApp() {
@@ -36,18 +38,18 @@ export function createApp() {
         : `https://${env.S3_BUCKET}.s3.${env.S3_REGION}.amazonaws.com`
     : undefined;
   app.use(
-    helmet(
-      mediaOrigin
+    helmet({
+      frameguard: false,
+      contentSecurityPolicy: mediaOrigin
         ? {
-            contentSecurityPolicy: {
-              directives: {
-                "img-src": ["'self'", "data:", mediaOrigin],
-                "media-src": ["'self'", mediaOrigin],
-              },
+            directives: {
+              "img-src": ["'self'", "data:", mediaOrigin],
+              "media-src": ["'self'", mediaOrigin],
+              "frame-ancestors": ["*"],
             },
           }
-        : undefined,
-    ),
+        : false,
+    }),
   );
   app.use(cors({ origin: webOrigins, credentials: true }));
   // High ceiling: many children in one school share an IP address.
@@ -69,11 +71,28 @@ export function createApp() {
     res.json(await publicOutline());
   });
 
+  const contactLimiter = rateLimit({
+    windowMs: 60 * 60_000,
+    limit: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: { code: "RATE_LIMITED", message: "Too many messages sent. Please wait before trying again." } },
+  });
+  app.post("/api/v1/public/contact", contactLimiter, async (req, res) => {
+    const input = contactMessageSchema.parse(req.body);
+    const saved = await submitContactMessage(input);
+    res.status(201).json({
+      ...saved,
+      message: "Message sent. Thank you for reaching out.",
+    });
+  });
+
   const admin = Router();
   admin.use(requireAuth, requirePasswordChanged, requireRole("ADMIN"));
   admin.use("/curriculum", curriculumAdminRoutes);
   admin.use("/ai", aiAdminRoutes);
   admin.use("/content-reports", contentReportAdminRoutes);
+  admin.use("/contact-messages", contactAdminRoutes);
   admin.use("/media", mediaAdminRoutes);
   // JQ-801: lets an administrator confirm that TRUST_PROXY gives the real client address.
   admin.get("/diagnostics/request-ip", (req, res) => {

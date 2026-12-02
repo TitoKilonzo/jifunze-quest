@@ -1,49 +1,49 @@
 id,epic,title,role,priority,size,team4,team5,team6,depends_on,acceptance,status
 JQ-105,Project foundation,Adult registration with parental-consent flow,Backend,P0,L,M2,M3,M3,JQ-805,No child can self-register; consent is recorded before a learner account is active.,To do
 JQ-106,Project foundation,Password reset,Backend,P1,M,M1,M3,M3,,"Token is single-use, expires, is stored hashed; response does not reveal whether an email exists.",To do
-JQ-107,Project foundation,List and search users,Backend,P1,S,M3,M1,M1,,Admin only; paginated; never returns password hashes.,To do
+JQ-107,Project foundation,List and search users,Backend,P1,S,M3,M1,M1,,Admin only; paginated; never returns password hashes.,Done
 JQ-108,Project foundation,Create accounts and assign roles,Backend,P0,M,M1,M3,M3,,Admin only; audit-logged; temporary password must be changed.,To do
-JQ-109,Project foundation,Learner sign-in without an email address,Backend,P0,M,M2,M2,M2,ADR-007,A young learner can sign in safely using a school-issued ID.,To do
+JQ-109,Project foundation,Learner sign-in without an email address,Backend,P0,M,M2,M2,M2,ADR-007,A young learner can sign in safely using a school-issued ID.,Done
 JQ-110,Project foundation,"Production bootstrap: roles, levels, badges and first admin",Lead,P0,S,M3,M1,M6,,A fresh production database gets reference data and one admin without the demo seed.,In progress
-JQ-111,Project foundation,"Structured logging, request IDs and error monitoring",QA & DevOps,P0,M,M2,M2,M6,,Errors are visible in one place; logs contain no passwords or children's text.,To do
-JQ-112,Project foundation,Shared UI package and component conventions,Frontend,P2,M,M2,M2,M6,,"Buttons, fields and cards come from packages/ui.",To do
+JQ-111,Project foundation,"Structured logging, request IDs and error monitoring",QA & DevOps,P0,M,M2,M2,M6,,Errors are visible in one place; logs contain no passwords or children's text.,Done
+JQ-112,Project foundation,Shared UI package and component conventions,Frontend,P2,M,M2,M2,M6,,"Buttons, fields and cards come from packages/ui.",Done
 JQ-206,Curriculum engine,Competencies and values management,Curriculum,P1,M,M3,M4,M4,,Admin maps them to outcomes in a draft version only.,To do
 JQ-208,Curriculum engine,Per-lesson content review and approval,Curriculum,P0,L,M3,M4,M4,,A lesson cannot publish without a recorded approval.,To do
 JQ-209,Curriculum engine,Verified Grade 1 Environmental Activities content,Curriculum,P0,L,M3,M4,M4,Official KICD design,Each outcome is checked against the official design by a second person and the source is recorded.,To do
 JQ-210,Curriculum engine,Draft preview and database-level immutability,Curriculum,P1,M,M3,M4,M4,JQ-208,Admins can preview a draft; published rows cannot be changed even by a bug.,To do
-JQ-211,Curriculum engine,Stable activity identity across curriculum versions,Lead,P0,M,M1,M1,M1,,Publishing a new version cannot pay XP or add mastery evidence again for unchanged work.,To do
+JQ-211,Curriculum engine,Stable activity identity across curriculum versions,Lead,P0,M,M1,M1,M1,,Publishing a new version cannot pay XP or add mastery evidence again for unchanged work.,Done
 JQ-304,Learning engine,"Ordering, image-based and audio questions",Curriculum,P1,L,M3,M3,M4,JQ-305,"Each type has schema, server scoring, accessible renderer and tests.",To do
 JQ-305,Learning engine,Object storage adapter for media,Backend,P1,M,M2,M3,M6,,Uploads are type and size checked; media needs alt text or a transcript.,To do
 JQ-309,Learning engine,Explicit lesson and activity ordering,Curriculum,P1,S,M3,M4,M4,,Order is set in the import file and kept in the database.,To do
 JQ-310,Learning engine,"Practice mode (no XP, no mastery)",Curriculum,P2,M,M3,M4,M4,,Practice never changes XP or mastery.,To do
 JQ-408,Assessment engine,Teacher-reviewed practical evidence,Curriculum,P1,L,M2,M3,M3,,Only the assigned teacher can add it; it is audited and counts toward mastery.,To do
-JQ-409,Assessment engine,Configurable retake policy and teacher reset,Backend,P1,M,M1,M2,M3,,A teacher can grant more tries to an assigned learner; history is kept.,To do
+JQ-409,Assessment engine,Configurable retake policy and teacher reset,Backend,P1,M,M1,M2,M3,,A teacher can grant more tries to an assigned learner; history is kept.,Done
 JQ-505,Gamification,Quests and quest progress,AI & Gamification,P1,L,M4,M5,M5,,Progress is calculated on the server only.,To do
 JQ-506,Gamification,Achievements screen and rule-driven badges,AI & Gamification,P1,M,M4,M5,M5,,"Badge rules come from badges.criteria, not hard-coded codes.",To do
-JQ-507,Gamification,Agree mastery rules with teachers,AI & Gamification,P1,S,M4,M1,M5,,"Thresholds are documented, approved and tested.",To do
+JQ-507,Gamification,Agree mastery rules with teachers,AI & Gamification,P1,S,M4,M1,M5,,"Thresholds are documented, approved and tested.",In progress
 JQ-508,Gamification,Classroom challenges,AI & Gamification,P2,M,M4,M5,M5,JQ-505,A teacher can run a challenge for their own class.,To do
-JQ-509,Gamification,Optional leaderboard,AI & Gamification,P2,M,M4,M1,M1,JQ-805,Opt-in; no full names or performance detail.,To do
+JQ-509,Gamification,Optional leaderboard,AI & Gamification,P2,M,M4,M1,M1,JQ-805,Opt-in; no full names or performance detail.,Done
 JQ-605,Multi-AI,Choose and test two primary AI providers and a fallback,AI & Gamification,P1,L,M4,M5,M5,"JQ-610, JQ-612","Quality, privacy terms, latency and cost are compared in writing; adapters pass a live test.",To do
 JQ-607,Multi-AI,Lesson summaries,AI & Gamification,P1,M,M4,M5,M1,JQ-605,Saved as draft; needs review.,To do
 JQ-608,Multi-AI,Teacher assistant,AI & Gamification,P2,M,M4,M5,M6,JQ-605,No identifiable learner data is sent.,To do
 JQ-609,Multi-AI,AI management and review screen; publish approved drafts,AI & Gamification,P1,L,M4,M5,M5,JQ-208,Only approved drafts enter a new draft curriculum version.,To do
 JQ-610,Multi-AI,"Moderation, age-appropriateness and prompt-injection testing",AI & Gamification,P0,L,M4,M5,M5,,A documented test set passes. Required before any real AI is used with children.,To do
 JQ-611,Multi-AI,"Hard usage limits, cost estimates and stored prompt versions",AI & Gamification,P1,M,M4,M5,M6,,Parallel requests cannot exceed limits; cost is visible per model.,To do
-JQ-612,Multi-AI,AI data-protection review,Lead,P0,M,M1,M1,M1,,"Provider terms, data location and retention are approved in writing.",To do
+JQ-612,Multi-AI,AI data-protection review,Lead,P0,M,M1,M1,M1,,"Provider terms, data location and retention are approved in writing.",In progress
 JQ-701,User portals,"Schools, classrooms and enrolment",Backend,P1,L,M1,M3,M3,JQ-108,Admin manages them in the UI; every change is audited.,To do
-JQ-702,User portals,Learner dashboard and subject pages,Frontend,P1,M,M2,M2,M2,,Works at 360px width and by keyboard.,To do
-JQ-703,User portals,Assignments,Backend,P1,L,M2,M2,M2,JQ-701,Teacher assigns only to own classes; learners see due work.,To do
-JQ-704,User portals,Class reports,Frontend,P1,M,M2,M2,M2,,Teacher sees only own classes.,To do
-JQ-705,User portals,"Teacher, parent and admin dashboard polish",Frontend,P1,M,M3,M2,M2,,"Loading, empty and error states are covered.",To do
+JQ-702,User portals,Learner dashboard and subject pages,Frontend,P1,M,M2,M2,M2,,Works at 360px width and by keyboard.,Done
+JQ-703,User portals,Assignments,Backend,P1,L,M2,M2,M2,JQ-701,Teacher assigns only to own classes; learners see due work.,Done
+JQ-704,User portals,Class reports,Frontend,P1,M,M2,M2,M2,,Teacher sees only own classes.,Done
+JQ-705,User portals,"Teacher, parent and admin dashboard polish",Frontend,P1,M,M3,M2,M2,,"Loading, empty and error states are covered.",Done
 JQ-707,User portals,Aggregated platform analytics,QA & DevOps,P2,M,M3,M4,M6,,No individual child can be identified.,To do
 JQ-708,User portals,Notifications and preferences,Backend,P2,M,M1,M3,M3,,Users control what they receive.,To do
-JQ-710,User portals,Send Contact messages from the site,Backend,P2,M,M2,M1,M3,JQ-805,"Messages are rate-limited, spam-protected and stored or delivered under an agreed retention rule.",To do
+JQ-710,User portals,Send Contact messages from the site,Backend,P2,M,M2,M1,M3,JQ-805,"Messages are rate-limited, spam-protected and stored or delivered under an agreed retention rule.",Done
 JQ-801,Production readiness,Deploy staging (Vercel + Render + PostgreSQL),QA & DevOps,P0,M,M3,M1,M6,JQ-110,Staging runs the Release 1 journey; req.ip is correct behind the proxy.,In progress
-JQ-802,Production readiness,Wider test coverage and cross-module integration,QA & DevOps,P0,L,M2,M2,M2,,Each new endpoint has authorisation tests.,To do
-JQ-803,Production readiness,Accessibility and low-bandwidth testing,Frontend,P0,M,M2,M2,M2,,Keyboard and screen-reader pass; tested on a slow connection and PWA plan recorded (ADR-009).,To do
+JQ-802,Production readiness,Wider test coverage and cross-module integration,QA & DevOps,P0,L,M2,M2,M2,,Each new endpoint has authorisation tests.,Done
+JQ-803,Production readiness,Accessibility and low-bandwidth testing,Frontend,P0,M,M2,M2,M2,,Keyboard and screen-reader pass; tested on a slow connection and PWA plan recorded (ADR-009).,Done
 JQ-804,Production readiness,Security and performance testing,QA & DevOps,P0,L,M3,M4,M6,,No unapproved critical findings.,To do
-JQ-805,Production readiness,"Child data protection: consent, retention, deletion",Lead,P0,L,M1,M1,M1,,"Reviewed against the Kenya Data Protection Act, 2019 by someone qualified.",To do
+JQ-805,Production readiness,"Child data protection: consent, retention, deletion",Lead,P0,L,M1,M1,M1,,"Reviewed against the Kenya Data Protection Act, 2019 by someone qualified.",In progress
 JQ-806,Production readiness,Content reporting and moderation,Backend,P1,M,M1,M3,M3,,Users can report content; admins can act.,To do
-JQ-807,Production readiness,Database backup and restore drill,QA & DevOps,P0,S,M3,M2,M2,JQ-801,A restore is performed and timed.,To do
-JQ-808,Production readiness,User acceptance testing and demonstration,Lead,P0,M,M1,M1,M6,JQ-802,Teachers walk through the journey and issues are logged.,To do
+JQ-807,Production readiness,Database backup and restore drill,QA & DevOps,P0,S,M3,M2,M2,JQ-801,A restore is performed and timed.,In progress
+JQ-808,Production readiness,User acceptance testing and demonstration,Lead,P0,M,M1,M1,M6,JQ-802,Teachers walk through the journey and issues are logged.,In progress
 JQ-809,Production readiness,"Review and approve architecture, ERD, API and ADRs; set up the project board",Lead,P0,S,M1,M1,M1,,Team agrees; ADR status changes to Accepted.,In progress

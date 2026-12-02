@@ -4,9 +4,9 @@ import { parseWebOrigins } from "./web-origins";
 const schema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-    PORT: z.coerce.number().default(4000),
-    DATABASE_URL: z.string().min(1, "DATABASE_URL is required (copy .env.example to .env)"),
-    WEB_ORIGIN: z.string().default("http://localhost:5173"),
+    PORT: z.coerce.number().default(3000),
+    DATABASE_URL: z.string().default(""),
+    WEB_ORIGIN: z.string().default("http://localhost:3000,http://localhost:5173"),
     TRUST_PROXY: z.coerce.number().default(0),
     LOGIN_RATE_LIMIT: z.coerce.number().default(10),
     SESSION_HOURS: z.coerce.number().default(8),
@@ -24,7 +24,7 @@ const schema = z
       .transform((value) => value === "true"),
     SMTP_USER: z.string().default(""),
     SMTP_PASS: z.string().default(""),
-    SMTP_FROM: z.string().email().default("no-reply@localhost"),
+    SMTP_FROM: z.union([z.string().email(), z.literal("no-reply@localhost")]).default("no-reply@localhost"),
     S3_BUCKET: z.string().default(""),
     S3_REGION: z.string().default("us-east-1"),
     S3_ENDPOINT: z.union([z.string().url(), z.literal("")]).default(""),
@@ -52,5 +52,9 @@ const schema = z
     }
   });
 
-export const env = schema.parse(process.env);
+const cleanedEnv = Object.fromEntries(
+  Object.entries(process.env).map(([key, value]) => [key, value === "" ? undefined : value]),
+);
+
+export const env = schema.parse(cleanedEnv);
 export const webOrigins = parseWebOrigins(env.WEB_ORIGIN);

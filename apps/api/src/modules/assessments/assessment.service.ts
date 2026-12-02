@@ -1,13 +1,22 @@
 import { Prisma } from "@prisma/client";
-import type { SubmittedResponse } from "@jq/validation";
-import type { SubmitResult } from "@jq/shared-types";
+import type { RetakeGrantInput, SubmittedResponse } from "@jq/validation";
+import type { LearnerRetakeSummary, SubmitResult } from "@jq/shared-types";
 import { prisma, type Tx } from "../../infrastructure/database/prisma";
 import { AppError, notFound } from "../../shared/errors";
 import { visibleLessonFilter } from "../learning/learning.service";
 import { recordAssessmentProgress } from "../progress/progress.service";
 import { awardEarnedBadges, rewardPassedActivity, syncQuests } from "../gamification/gamification.service";
 import { syncChallenges } from "../gamification/challenges.service";
+import { createUserNotification } from "../notifications/notifications.service";
 import { scoreActivity, type Answer } from "./scoring";
+
+async function grantedExtraTries(tx: Pick<Tx, "retakeGrant">, learnerId: string, activityId: string) {
+  const agg = await tx.retakeGrant.aggregate({
+    where: { learnerId, activityId },
+    _sum: { extraTries: true },
+  });
+  return agg._sum.extraTries ?? 0;
+}
 
 /** Returns the open attempt if there is one; otherwise creates the next one. */
 export async function startAttempt(activityId: string, learnerId: string) {
@@ -18,10 +27,13 @@ export async function startAttempt(activityId: string, learnerId: string) {
 
   return prisma.$transaction(async (tx) => {
     await lockLearner(tx, learnerId);
-    const attempts = await tx.assessmentAttempt.findMany({ where: { activityId, learnerId } });
+    const [attempts, extraTries] = await Promise.all([
+      tx.assessmentAttempt.findMany({ where: { activityId, learnerId } }),
+      grantedExtraTries(tx, learnerId, activityId),
+    ]);
     const open = attempts.find((a) => a.status === "CREATED" || a.status === "IN_PROGRESS");
     if (open) return { id: open.id, attemptNumber: open.attemptNumber, status: open.status };
-    if (attempts.length >= activity.maxAttempts) {
+    if (attempts.length >= activity.maxAttempts + extraTries) {
       throw new AppError(409, "NO_ATTEMPTS_LEFT", "You have used all your tries for this activity");
     }
     const created = await tx.assessmentAttempt.create({
@@ -95,6 +107,7 @@ export async function submitAttempt(
     await recordAssessmentProgress(tx, {
       learnerId,
       activityId: attempt.activityId,
+      stableKey: attempt.activity.stableKey,
       lessonId: attempt.activity.lessonId,
       outcomeId: attempt.activity.lesson.outcomeId,
       score,
@@ -104,6 +117,7 @@ export async function submitAttempt(
       ? await rewardPassedActivity(tx, {
           learnerId,
           activityId: attempt.activityId,
+          stableKey: attempt.activity.stableKey,
           points: attempt.activity.xpReward,
         })
       : { xpAwarded: 0, newBadges: [] as string[] };
@@ -125,5 +139,127 @@ export async function submitAttempt(
       newChallenges,
       duplicate: false,
     };
+  });
+}
+
+/** JQ-409: teacher view of a learner's attempts and granted extra tries per activity. */
+export async function getLearnerRetakeSummary(learnerId: string): Promise<LearnerRetakeSummary[]> {
+  const attempts = await prisma.assessmentAttempt.findMany({
+    where: { learnerId },
+    select: {
+      activityId: true,
+      result: { select: { passed: true } },
+      activity: {
+        select: {
+          id: true,
+          title: true,
+          maxAttempts: true,
+          lesson: { select: { title: true } },
+        },
+      },
+    },
+  });
+  const grants = await prisma.retakeGrant.findMany({
+    where: { learnerId },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      activityId: true,
+      extraTries: true,
+      reason: true,
+      createdAt: true,
+      grantedBy: { select: { displayName: true } },
+      activity: {
+        select: {
+          id: true,
+          title: true,
+          maxAttempts: true,
+          lesson: { select: { title: true } },
+        },
+      },
+    },
+  });
+
+  const byActivity = new Map<string, LearnerRetakeSummary>();
+  for (const a of attempts) {
+    let entry = byActivity.get(a.activityId);
+    if (!entry) {
+      entry = {
+        activityId: a.activity.id,
+        activityTitle: a.activity.title,
+        lessonTitle: a.activity.lesson.title,
+        attemptsUsed: 0,
+        baseMaxAttempts: a.activity.maxAttempts,
+        extraTries: 0,
+        effectiveMaxAttempts: a.activity.maxAttempts,
+        passed: false,
+        grants: [],
+      };
+      byActivity.set(a.activityId, entry);
+    }
+    entry.attemptsUsed += 1;
+    if (a.result?.passed) entry.passed = true;
+  }
+  for (const g of grants) {
+    let entry = byActivity.get(g.activityId);
+    if (!entry) {
+      entry = {
+        activityId: g.activity.id,
+        activityTitle: g.activity.title,
+        lessonTitle: g.activity.lesson.title,
+        attemptsUsed: 0,
+        baseMaxAttempts: g.activity.maxAttempts,
+        extraTries: 0,
+        effectiveMaxAttempts: g.activity.maxAttempts,
+        passed: false,
+        grants: [],
+      };
+      byActivity.set(g.activityId, entry);
+    }
+    entry.extraTries += g.extraTries;
+    entry.effectiveMaxAttempts = entry.baseMaxAttempts + entry.extraTries;
+    entry.grants.push({
+      id: g.id,
+      extraTries: g.extraTries,
+      reason: g.reason,
+      createdAt: g.createdAt.toISOString(),
+      grantedByName: g.grantedBy.displayName,
+    });
+  }
+  return [...byActivity.values()];
+}
+
+/** JQ-409: teacher grants additional tries to an assigned learner without deleting history. */
+export async function grantExtraTries(teacherId: string, learnerId: string, input: RetakeGrantInput) {
+  return prisma.$transaction(async (tx) => {
+    const activity = await tx.activity.findUnique({
+      where: { id: input.activityId },
+      select: { id: true, title: true },
+    });
+    if (!activity) throw notFound("Activity");
+
+    const grant = await tx.retakeGrant.create({
+      data: {
+        learnerId,
+        activityId: input.activityId,
+        grantedById: teacherId,
+        extraTries: input.extraTries,
+        reason: input.reason,
+      },
+    });
+    await createUserNotification(
+      tx,
+      learnerId,
+      "Extra activity tries granted",
+      `Your teacher granted ${input.extraTries} extra ${input.extraTries === 1 ? "try" : "tries"} for "${activity.title}".`,
+    );
+    await tx.auditLog.create({
+      data: {
+        actorId: teacherId,
+        action: "RETAKE_GRANTED",
+        target: `${learnerId}:${input.activityId}:${grant.id}`,
+      },
+    });
+    return grant;
   });
 }

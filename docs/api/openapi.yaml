@@ -26,6 +26,29 @@ paths:
         security: [],
         responses: { "200": { description: "sourceNote and grades" } },
       }
+  /public/contact:
+    post:
+      summary: "Submit a public contact message (rate-limited, honeypot-protected, 90-day retention) (JQ-710)"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [senderRole, topic, message]
+              properties:
+                senderRole: { type: string }
+                topic: { type: string }
+                message: { type: string, minLength: 10, maxLength: 1000 }
+                website: { type: string, maxLength: 0 }
+      responses:
+        {
+          "201": { description: "Stored message reference and 90-day retention expiry" },
+          "400": { description: "Invalid input or honeypot triggered" },
+          "429": { description: "Rate limited" },
+        }
   /auth/sign-in:
     post:
       summary: Sign in (sets the session cookie)
@@ -146,6 +169,19 @@ paths:
         responses: { "204": { description: "Signed out" } },
       }
   /admin/users:
+    get:
+      summary: "ADMIN: paginated user list and search (never returns passwordHash) (JQ-107)"
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: role, in: query, schema: { type: string, enum: [LEARNER, TEACHER, PARENT, ADMIN] } }
+        - { name: status, in: query, schema: { type: string, enum: [ACTIVE, DISABLED] } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 50 } }
+      responses:
+        {
+          "200": { description: "Paginated users, total, page, pageSize, totalPages" },
+          "403": { description: "Administrator role required" },
+        }
     post:
       summary: Create a role-assigned user as an administrator
       parameters: [{ $ref: "#/components/parameters/csrf" }]
@@ -155,10 +191,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [displayName, email, role, temporaryPassword]
+              required: [displayName, role, temporaryPassword]
               properties:
                 displayName: { type: string, minLength: 2, maxLength: 80 }
                 email: { type: string, format: email, maxLength: 200 }
+                schoolIssuedId: { type: string, minLength: 3, maxLength: 40 }
                 role: { type: string, enum: [LEARNER, TEACHER, PARENT, ADMIN] }
                 temporaryPassword: { type: string, minLength: 12, maxLength: 200 }
       responses:
@@ -166,6 +203,46 @@ paths:
           "201": { description: "Account created; password hash and temporary password are not returned" },
           "403": { description: "Administrator role required" },
         }
+  /admin/users/{userId}/erase:
+    post:
+      summary: "ADMIN: anonymise user PII, revoke sessions/tokens, and retain anonymous audit logs (JQ-805)"
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/csrf" }
+      responses:
+        {
+          "200": { description: "User PII erased" },
+          "400": { description: "Cannot erase own active admin account" },
+          "404": { description: "User not found" },
+          "409": { description: "Cannot erase last active administrator" },
+        }
+  /admin/retention/purge:
+    post:
+      summary: "ADMIN: purge expired sessions, expired/used reset tokens, and expired contact messages (JQ-805)"
+      parameters: [{ $ref: "#/components/parameters/csrf" }]
+      responses:
+        {
+          "200": { description: "Purged record counts" },
+          "403": { description: "Administrator role required" },
+        }
+  /admin/contact-messages:
+    get:
+      summary: "ADMIN: list active site contact messages within retention window (JQ-710)"
+      responses: { "200": { description: "Contact messages" } }
+  /admin/contact-messages/{id}:
+    patch:
+      summary: "ADMIN: mark a contact message REVIEWED or ARCHIVED (JQ-710)"
+      parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [REVIEWED, ARCHIVED] }
+      responses: { "200": { description: "Updated message" }, "404": { description: "Message not found" } }
   /admin/diagnostics/request-ip:
     get:
       {
@@ -410,6 +487,34 @@ paths:
         summary: "LEARNER: quest list with server-calculated progress. Assigns new quests, completes met ones once, pays the optional XP reward once",
         responses: { "200": { description: "{ quests: [{ id, title, description, status, progress: { current, target, percent }, rewardXp }], newlyCompleted }" } },
       }
+  /learner/assignments:
+    get:
+      {
+        summary: "LEARNER: classroom assignments with completion status and best score (JQ-703)",
+        responses: { "200": { description: "{ assignments }" } },
+      }
+  /learner/leaderboard:
+    get:
+      {
+        summary: "LEARNER: opt-in pseudonymous XP leaderboard; exposes nickname, rank, XP, and level only (JQ-509)",
+        responses: { "200": { description: "{ optedIn, alias, scopeLabel, entries }" } },
+      }
+  /learner/leaderboard/preference:
+    put:
+      summary: "LEARNER: opt in or out of the leaderboard and set an optional nickname (JQ-509)"
+      parameters: [{ $ref: "#/components/parameters/csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [optedIn]
+              properties:
+                optedIn: { type: boolean }
+                alias: { type: string, minLength: 2, maxLength: 24 }
+      responses: { "200": { description: "Updated preference" } }
   /learner/lessons/{id}/tutor:
     post:
       {
@@ -482,8 +587,33 @@ paths:
           "400": { description: "Invalid evidence" },
           "404": { description: "Not your learner or unavailable outcome" },
         }
+  /teacher/learners/{learnerId}/retakes:
+    get:
+      {
+        summary: "TEACHER: retake allowances and usage summary for a learner in own classroom (JQ-409)",
+        parameters: [{ $ref: "#/components/parameters/learnerId" }],
+        responses: { "200": { description: "retakes" }, "404": { description: "Not your learner" } },
+      }
+    post:
+      {
+        summary: "TEACHER: grant extra assessment attempts for a learner in own classroom (JQ-409)",
+        parameters: [{ $ref: "#/components/parameters/learnerId" }, { $ref: "#/components/parameters/csrf" }],
+        responses: { "201": { description: "grant" }, "404": { description: "Not your learner" } },
+      }
+  /teacher/assignments:
+    get:
+      {
+        summary: "TEACHER: list assignments created by teacher (JQ-703)",
+        responses: { "200": { description: "assignments and assignableActivities" } },
+      }
+    post:
+      {
+        summary: "TEACHER: create a classroom assignment (JQ-703)",
+        parameters: [{ $ref: "#/components/parameters/csrf" }],
+        responses: { "201": { description: "assignment" }, "404": { description: "Not your classroom" } },
+      }
   /parent/children:
-    get: { summary: "PARENT: linked children", responses: { "200": { description: "children" } } }
+    get: { summary: "PARENT: linked children with guardian consent state", responses: { "200": { description: "children" } } }
   /parent/children/{learnerId}/report:
     get:
       {
@@ -491,6 +621,27 @@ paths:
         parameters: [{ $ref: "#/components/parameters/learnerId" }],
         responses: { "200": { description: "report" }, "404": { description: "Not linked" } },
       }
+  /parent/children/{learnerId}/consent:
+    post:
+      summary: "PARENT: grant or withdraw guardian consent for a linked learner (JQ-805)"
+      parameters: [{ $ref: "#/components/parameters/learnerId" }, { $ref: "#/components/parameters/csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [consentGranted]
+              properties:
+                consentGranted: { type: boolean }
+                consentNote: { type: string, maxLength: 300 }
+      responses: { "200": { description: "Updated consent state" }, "404": { description: "Not linked" } }
+  /parent/children/{learnerId}/erasure-request:
+    post:
+      summary: "PARENT: submit a formal erasure request for a linked learner to administrators (JQ-805)"
+      parameters: [{ $ref: "#/components/parameters/learnerId" }, { $ref: "#/components/parameters/csrf" }]
+      responses: { "202": { description: "Erasure request logged and administrators notified" }, "404": { description: "Not linked" } }
   /admin/curriculum/versions:
     get: { summary: "ADMIN: list versions", responses: { "200": { description: "versions" } } }
   /admin/curriculum/import:

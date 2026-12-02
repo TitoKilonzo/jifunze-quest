@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { ErrorNote } from "../../components/ui";
+import { Button, ErrorNote, Field } from "@jq/ui";
 import { api } from "../../services/api";
 import { homeFor, useAuth } from "./AuthContext";
 
@@ -79,7 +79,7 @@ export function SignIn() {
     setBusy(true);
     setError("");
     try {
-      const u = await signIn(String(form.get("email")), String(form.get("password")));
+      const u = await signIn(String(form.get("identifier")), String(form.get("password")));
       navigate(u.mustChangePassword ? "/auth/change-password" : homeFor(u.roles));
     } catch (err) {
       setError((err as Error).message);
@@ -103,12 +103,15 @@ export function SignIn() {
         )}
         {error && <ErrorNote message={error} />}
         <label className="block space-y-1.5 font-semibold">
-          <span>Email</span>
-          <input className="field" name="email" type="email" autoComplete="username" required />
+          <span>Email or school ID</span>
+          <Field name="identifier" type="text" autoComplete="username" required />
+          <span className="block text-xs font-normal">
+            Adults sign in with email. Young learners can use their school-issued ID (for example JQ-G1-001).
+          </span>
         </label>
         <label className="block space-y-1.5 font-semibold">
           <span>Password</span>
-          <input className="field" name="password" type="password" autoComplete="current-password" required />
+          <Field name="password" type="password" autoComplete="current-password" required />
         </label>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <Link className="font-semibold underline" to="/auth/forgot-password">
@@ -118,9 +121,9 @@ export function SignIn() {
             Create an account
           </Link>
         </div>
-        <button className="btn w-full" disabled={busy}>
+        <Button type="submit" className="w-full" disabled={busy}>
           {busy ? "Signing in..." : "Sign in"}
-        </button>
+        </Button>
       </form>
     </AuthPanel>
   );
