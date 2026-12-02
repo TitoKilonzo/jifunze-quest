@@ -104,9 +104,14 @@ erDiagram
     users {
         String id PK
         String email UK
+        String school_issued_id UK
         String password_hash
         String display_name
         UserStatus status
+        Boolean must_change_password
+        Boolean leaderboard_opt_in
+        String leaderboard_alias
+        DateTime erased_at
         DateTime created_at
     }
     roles {
@@ -149,6 +154,9 @@ erDiagram
         String guardian_id PK, FK
         String learner_id PK, FK
         String relationship
+        Boolean consent_granted
+        DateTime consent_recorded_at
+        String consent_note
     }
     curriculum_versions {
         String id PK
@@ -214,6 +222,7 @@ erDiagram
     activities {
         String id PK
         String lesson_id FK
+        String stable_key
         String title
         ActivityType activity_type
         Int pass_mark
@@ -371,6 +380,49 @@ erDiagram
         String target
         DateTime created_at
     }
+    challenges {
+        String id PK
+        String classroom_id FK
+        String created_by_id FK
+        String title
+        Json criteria
+        Int reward_xp
+        DateTime starts_at
+        DateTime ends_at
+    }
+    challenge_completions {
+        String challenge_id PK, FK
+        String learner_id PK, FK
+        DateTime completed_at
+    }
+    assignments {
+        String id PK
+        String classroom_id FK
+        String activity_id FK
+        String assigned_by_id FK
+        String title
+        DateTime due_at
+    }
+    retake_grants {
+        String id PK
+        String learner_id FK
+        String activity_id FK
+        String granted_by_id FK
+        Int extra_tries
+        String reason
+        DateTime created_at
+    }
+    contact_messages {
+        String id PK
+        String sender_role
+        String topic
+        String message
+        ContactMessageStatus status
+        DateTime retention_expires_at
+        DateTime created_at
+        DateTime reviewed_at
+        String reviewed_by_id FK
+    }
     users ||--o{ password_reset_tokens : "userId"
     users ||--o{ notifications : "userId"
     users ||--o| notification_preferences : "userId"
@@ -381,3 +433,11 @@ erDiagram
     learning_outcomes ||--o{ practical_evidence : "outcomeId"
     users ||--o{ media_assets : "uploadedById"
     media_assets ||--o{ questions : "mediaAssetId"
+    classrooms ||--o{ challenges : "classroomId"
+    challenges ||--o{ challenge_completions : "challengeId"
+    users ||--o{ challenge_completions : "learnerId"
+    classrooms ||--o{ assignments : "classroomId"
+    activities ||--o{ assignments : "activityId"
+    users ||--o{ retake_grants : "learnerId"
+    activities ||--o{ retake_grants : "activityId"
+    users ||--o{ contact_messages : "reviewedById"

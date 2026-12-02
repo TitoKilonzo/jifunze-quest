@@ -6,21 +6,37 @@ import { calculateMastery } from "./mastery";
 
 export async function recordAssessmentProgress(
   tx: Tx,
-  i: { learnerId: string; activityId: string; lessonId: string; outcomeId: string; score: number; passed: boolean },
+  i: {
+    learnerId: string;
+    activityId: string;
+    stableKey?: string | null;
+    lessonId: string;
+    outcomeId: string;
+    score: number;
+    passed: boolean;
+  },
 ) {
-  // Evidence = the FIRST graded attempt per activity, so retries after feedback do not inflate mastery.
-  await tx.masteryEvidence.createMany({
-    data: [
-      {
-        learnerId: i.learnerId,
-        outcomeId: i.outcomeId,
-        sourceType: "ACTIVITY",
-        sourceId: i.activityId,
-        score: i.score,
-      },
-    ],
-    skipDuplicates: true,
+  // Evidence = the FIRST graded attempt per stable activity across versions (JQ-211), so retries or re-publishes do not inflate mastery.
+  const sourceId = i.stableKey ?? i.activityId;
+  const candidates = i.stableKey && i.stableKey !== i.activityId ? [i.stableKey, i.activityId] : [i.activityId];
+  const existing = await tx.masteryEvidence.findFirst({
+    where: { learnerId: i.learnerId, sourceType: "ACTIVITY", sourceId: { in: candidates } },
+    select: { id: true },
   });
+  if (!existing) {
+    await tx.masteryEvidence.createMany({
+      data: [
+        {
+          learnerId: i.learnerId,
+          outcomeId: i.outcomeId,
+          sourceType: "ACTIVITY",
+          sourceId,
+          score: i.score,
+        },
+      ],
+      skipDuplicates: true,
+    });
+  }
   await refreshMastery(tx, i.learnerId, i.outcomeId);
   // A lesson is complete once every activity in it has been passed.
   const remaining = await tx.activity.count({

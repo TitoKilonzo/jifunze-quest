@@ -3,17 +3,30 @@ import { evaluateQuest, type LearnerStats } from "./quests";
 import { evaluateBadge, type BadgeStats } from "./badges";
 
 /** Only the server calls this, and only after server-side grading. */
-export async function rewardPassedActivity(tx: Tx, input: { learnerId: string; activityId: string; points: number }) {
-  const { learnerId, activityId, points } = input;
-  // The unique (learner, sourceType, sourceId) constraint makes this once-only.
-  const xp = await tx.xpTransaction.createMany({
-    data: [{ learnerId, sourceType: "ACTIVITY", sourceId: activityId, points }],
-    skipDuplicates: true,
+export async function rewardPassedActivity(
+  tx: Tx,
+  input: { learnerId: string; activityId: string; stableKey?: string | null; points: number },
+) {
+  const { learnerId, activityId, stableKey, points } = input;
+  const sourceId = stableKey ?? activityId;
+  const candidates = stableKey && stableKey !== activityId ? [stableKey, activityId] : [activityId];
+  const existing = await tx.xpTransaction.findFirst({
+    where: { learnerId, sourceType: "ACTIVITY", sourceId: { in: candidates } },
+    select: { id: true },
   });
+  let xpAwarded = 0;
+  if (!existing) {
+    // The unique (learner, sourceType, sourceId) constraint makes this once-only across curriculum versions.
+    const xp = await tx.xpTransaction.createMany({
+      data: [{ learnerId, sourceType: "ACTIVITY", sourceId, points }],
+      skipDuplicates: true,
+    });
+    xpAwarded = xp.count ? points : 0;
+  }
 
   // JQ-506: which badges are earned is decided by each badge's own rule, not by a list of codes here.
   const newBadges = await awardEarnedBadges(tx, learnerId);
-  return { xpAwarded: xp.count ? points : 0, newBadges };
+  return { xpAwarded, newBadges };
 }
 
 export async function gamificationSummary(learnerId: string) {

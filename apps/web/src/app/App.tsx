@@ -24,6 +24,9 @@ const LearnerChallenges = lazy(() =>
 const LearnerAssignments = lazy(() =>
   import("../features/learner/Assignments").then((m) => ({ default: m.LearnerAssignments })),
 );
+const LearnerLeaderboard = lazy(() =>
+  import("../features/learner/Leaderboard").then((m) => ({ default: m.LearnerLeaderboard })),
+);
 const LearnerSubjects = lazy(() =>
   import("../features/learner/Subjects").then((m) => ({ default: m.LearnerSubjects })),
 );
@@ -111,6 +114,7 @@ export function App() {
                 ["/learner/quests", "Quests"],
                 ["/learner/achievements", "Achievements"],
                 ["/learner/challenges", "Challenges"],
+                ["/learner/leaderboard", "Leaderboard"],
                 ["/learner/notifications", "Notifications"],
               ]}
             />
@@ -125,6 +129,7 @@ export function App() {
           <Route path="quests" element={<LearnerQuests />} />
           <Route path="achievements" element={<LearnerAchievements />} />
           <Route path="challenges" element={<LearnerChallenges />} />
+          <Route path="leaderboard" element={<LearnerLeaderboard />} />
           <Route path="notifications" element={<Notifications />} />
           {stubs([["practice", "Practice", "JQ-310", "Curriculum"]])}
         </Route>

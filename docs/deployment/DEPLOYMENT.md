@@ -35,7 +35,7 @@ Staging is a **throwaway** environment. Use demo data only. Never load real chil
 
 1. Render dashboard: New > Blueprint > pick this repository. It creates the database and the web service from `render.yaml`.
 2. On the web service, set `WEB_ORIGIN` to its own `https://...onrender.com` address and redeploy.
-3. The start command runs `pnpm db:migrate` and then the API, so migrations apply on every start. The Render free plan has no pre-deploy command; if you move to a plan that does, run `pnpm db:migrate` there instead.
+3. The start command runs `npm run db:migrate` and then the API, so migrations apply on every start. The Render free plan has no pre-deploy command; if you move to a plan that does, run `npm run db:migrate` there instead.
 4. The free web service sleeps when idle and the free database expires. The first request after a sleep can take about a minute.
 
 **Layout B (adds to A)**
@@ -51,7 +51,7 @@ Two separate paths. Never mix them on one database.
 
 ### 4a. Bootstrap a real database (production, or staging you intend to keep) (JQ-110)
 
-`pnpm db:bootstrap` creates the reference data (the four roles, levels and badges) and **one** administrator. No demo accounts, no demo content. It is safe to run again: it never creates a second administrator and never overwrites existing levels or badges.
+`npm run db:bootstrap` creates the reference data (the four roles, levels and badges) and **one** administrator. No demo accounts, no demo content. It is safe to run again: it never creates a second administrator and never overwrites existing levels or badges.
 
 1. Get a one-time password of at least 12 characters, not the demo password, and an email you control. Keep it out of shell history:
 
@@ -63,7 +63,7 @@ Two separate paths. Never mix them on one database.
 
    ```bash
    DATABASE_URL="<connection string>" BOOTSTRAP_ADMIN_EMAIL="you@school.example" \
-   BOOTSTRAP_ADMIN_NAME="Your Name" pnpm db:bootstrap
+   BOOTSTRAP_ADMIN_NAME="Your Name" npm run db:bootstrap
    ```
 
 3. Sign in with that email and password. The account **must change the password** before it can do anything else. The password is never printed and is stored only as an Argon2id hash. The action is recorded in the audit log as `BOOTSTRAP_ADMIN_CREATED`.
@@ -80,7 +80,7 @@ The demo seed refuses `NODE_ENV=production`, so seed from your own machine again
 3. Run from the repository root (leave `NODE_ENV` unset):
 
    ```bash
-   DATABASE_URL="<external connection string>" SEED_PASSWORD="<strong password>" pnpm db:seed
+   DATABASE_URL="<external connection string>" SEED_PASSWORD="<strong password>" npm run db:seed
    ```
 
 The seed creates the same reference data, four demo accounts and the demo curriculum, and publishes it. Re-running it does not replace live content. The smoke test and the Playwright journey need these demo accounts. Delete the staging database when you are finished with it.
@@ -91,7 +91,7 @@ The seed creates the same reference data, four demo accounts and the demo curric
 2. Run:
 
    ```bash
-   pnpm staging:smoke https://<staging-host> --expect-ip <your public address>
+   npm run staging:smoke -- https://<staging-host> --expect-ip <your public address>
    ```
 
 3. The last check reads `GET /api/v1/admin/diagnostics/request-ip` (administrators only) and compares what the API sees with your real address.
@@ -102,12 +102,12 @@ The seed creates the same reference data, four demo accounts and the demo curric
 
 ## 6. Run the Release 1 journey
 
-1. `pnpm staging:smoke https://<staging-host> --expect-ip <address>` must end with "All checks passed." It signs in as the demo learner, teacher and admin and only reads data (opening a lesson marks it started).
+1. `npm run staging:smoke -- https://<staging-host> --expect-ip <address>` must end with "All checks passed." It signs in as the demo learner, teacher and admin and only reads data (opening a lesson marks it started).
 2. Browser journey (learner completes a lesson, teacher sees the result) on a **freshly seeded** database. The test uses up the demo learner's tries, so run it once per database:
 
    ```bash
-   pnpm exec playwright install chromium
-   E2E_BASE_URL=https://<staging-host> SEED_PASSWORD="<strong password>" pnpm exec playwright test e2e/release1.spec.ts
+   npx playwright install chromium
+   E2E_BASE_URL=https://<staging-host> SEED_PASSWORD="<strong password>" npx playwright test e2e/release1.spec.ts
    ```
 
 3. Do the demonstration steps in `README.md` by hand once, on a phone-sized screen too.

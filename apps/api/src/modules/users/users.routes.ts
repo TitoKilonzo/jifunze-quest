@@ -1,21 +1,32 @@
 import { Router } from "express";
 import {
   adminUserCreateSchema,
+  adminUserListQuerySchema,
   classroomCreateSchema,
   classroomEnrollmentSchema,
   schoolCreateSchema,
 } from "@jq/validation";
-import { todo } from "../../shared/todo";
 import * as schools from "../schools/admin.service";
-import { createAdminUser } from "./users.service";
+import { createAdminUser, eraseUserData, listAdminUsers, purgeExpiredRecords } from "./users.service";
 
 /** Mounted under /admin, which already requires the ADMIN role. */
 export const userAdminRoutes = Router();
-userAdminRoutes.get("/users", todo("JQ-107", "Backend", "List and search users (paginated)"));
+userAdminRoutes.get("/users", async (req, res) => {
+  const query = adminUserListQuerySchema.parse(req.query);
+  res.json(await listAdminUsers(query));
+});
 userAdminRoutes.post("/users", async (req, res) => {
   const input = adminUserCreateSchema.parse(req.body);
   const user = await createAdminUser(input, req.auth!.userId);
   res.status(201).json({ user });
+});
+userAdminRoutes.post("/users/:userId/erase", async (req, res) => {
+  const result = await eraseUserData(String(req.params.userId), req.auth!.userId);
+  res.json(result);
+});
+userAdminRoutes.post("/retention/purge", async (req, res) => {
+  const result = await purgeExpiredRecords(req.auth!.userId);
+  res.json(result);
 });
 userAdminRoutes.get("/schools", async (_req, res) => {
   res.json({ schools: await schools.listSchools() });

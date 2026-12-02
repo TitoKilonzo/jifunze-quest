@@ -249,6 +249,7 @@ const question = z
 
 const activity = z
   .object({
+    stableKey: z.string().trim().min(2).max(160).optional(),
     title: text,
     type: z.enum(["MATCHING", "MULTIPLE_CHOICE", "TRUE_FALSE", "ORDERING", "IMAGE", "AUDIO", "MIXED"]),
     passMark: z.number().int().min(1).max(100).default(70),
@@ -342,3 +343,69 @@ export const retakeGrantSchema = z
   })
   .strict();
 export type RetakeGrantInput = z.infer<typeof retakeGrantSchema>;
+
+/** JQ-107: paginated admin user search query. */
+export const adminUserListQuerySchema = z
+  .object({
+    q: z.string().trim().max(100).optional(),
+    role: z.enum(["LEARNER", "TEACHER", "PARENT", "ADMIN"]).optional(),
+    status: z.enum(["ACTIVE", "DISABLED"]).optional(),
+    page: z.coerce.number().int().min(1).max(1000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(50).default(20),
+  })
+  .strict();
+export type AdminUserListQuery = z.infer<typeof adminUserListQuerySchema>;
+
+/** JQ-509: opt-in pseudonymous leaderboard preference. */
+export const leaderboardPreferenceSchema = z
+  .object({
+    optedIn: z.boolean(),
+    alias: z
+      .string()
+      .trim()
+      .min(2)
+      .max(24)
+      .regex(/^[A-Za-z0-9 _-]+$/, "Nickname may use letters, numbers, spaces, hyphens, and underscores only")
+      .optional(),
+  })
+  .strict();
+export type LeaderboardPreferenceInput = z.infer<typeof leaderboardPreferenceSchema>;
+
+/** JQ-710: public contact form submission with honeypot spam guard. */
+export const contactMessageSchema = z
+  .object({
+    senderRole: z.enum([
+      "Learner (with a parent or teacher)",
+      "Teacher",
+      "Parent",
+      "School administrator",
+      "Other",
+    ]),
+    topic: z.enum([
+      "General question",
+      "Signing in",
+      "Lessons and subjects",
+      "Privacy and safety",
+      "Report a problem",
+      "School partnership",
+    ]),
+    message: z.string().trim().min(10).max(1000),
+    website: z.string().max(0, "Invalid submission").optional(),
+  })
+  .strict();
+export type ContactMessageInput = z.infer<typeof contactMessageSchema>;
+
+export const contactMessageStatusSchema = z
+  .object({
+    status: z.enum(["REVIEWED", "ARCHIVED"]),
+  })
+  .strict();
+
+/** JQ-805: guardian consent recording. */
+export const guardianConsentSchema = z
+  .object({
+    consentGranted: z.boolean(),
+    consentNote: z.string().trim().max(300).optional(),
+  })
+  .strict();
+export type GuardianConsentInput = z.infer<typeof guardianConsentSchema>;

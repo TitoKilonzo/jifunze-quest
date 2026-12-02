@@ -6,6 +6,38 @@ import { AppError, notFound } from "../../shared/errors";
 
 const opaqueKey = () => randomBytes(6).toString("base64url");
 
+const slugPart = (value: string) =>
+  value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32);
+
+/** Deterministic cross-version activity key when authors do not specify an explicit stableKey (JQ-211). */
+export function buildStableActivityKey(parts: {
+  gradeLevel: number;
+  areaName: string;
+  strandCode: string;
+  subStrandCode: string;
+  outcomeCode: string;
+  lessonTitle: string;
+  activityTitle: string;
+}) {
+  return [
+    `g${parts.gradeLevel}`,
+    slugPart(parts.areaName),
+    slugPart(parts.strandCode),
+    slugPart(parts.subStrandCode),
+    slugPart(parts.outcomeCode),
+    slugPart(parts.lessonTitle),
+    slugPart(parts.activityTitle),
+  ]
+    .filter(Boolean)
+    .join(":")
+    .slice(0, 160);
+}
+
 /**
  * Replace author-chosen option keys with random ones, so a key such as
  * p1/t1 can never hint at the correct answer.
@@ -94,6 +126,17 @@ export async function importCurriculum(data: CurriculumImport, actorId: string) 
                               content: l.content,
                               activities: {
                                 create: l.activities.map((act) => ({
+                                  stableKey:
+                                    act.stableKey ??
+                                    buildStableActivityKey({
+                                      gradeLevel: g.level,
+                                      areaName: a.name,
+                                      strandCode: s.code,
+                                      subStrandCode: ss.code,
+                                      outcomeCode: o.code,
+                                      lessonTitle: l.title,
+                                      activityTitle: act.title,
+                                    }),
                                   title: act.title,
                                   activityType: act.type,
                                   passMark: act.passMark,

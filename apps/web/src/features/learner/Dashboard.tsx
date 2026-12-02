@@ -230,9 +230,12 @@ export function LearnerDashboard() {
           <section className="learner-rail-card learner-leaderboard-card">
             <h2>Leaderboard</h2>
             <p>
-              Rankings are not available yet. Your learning progress stays private while this feature is being prepared.
+              Join with a nickname if you want to compare XP with classmates. Your real name and quiz scores stay
+              private.
             </p>
-            <span className="learner-coming-soon">COMING SOON</span>
+            <Link to="/learner/leaderboard">
+              Open leaderboard <span aria-hidden="true">→</span>
+            </Link>
           </section>
         </aside>
       </div>

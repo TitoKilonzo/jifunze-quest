@@ -18,16 +18,16 @@ flowchart TB
 | Module | Owns | Calls | State |
 |---|---|---|---|
 | auth | accounts, sessions | database | working |
-| users | user administration, schools, classrooms, enrolments | auth | create user and school admin working; list and search stub (JQ-107) |
-| schools | classrooms, guardians, "who can see this learner" | progress (report routes) | read paths working |
-| curriculum | versions, outcomes, import, publish | database | working (core) |
+| users | user administration, schools, classrooms, enrolments, PII erasure, retention purge | auth | working (create, search/list, erase, retention purge) |
+| schools | classrooms, guardians, "who can see this learner", consent | progress (report routes) | working |
+| curriculum | versions, outcomes, import, publish (`stableKey` continuity) | database | working (core) |
 | learning | learner lesson view | schools | working (core) |
-| assessments | attempts, scoring | learning, progress, gamification | working (core) |
-| gamification | XP, badges, levels | database | working (core) |
+| assessments | attempts, scoring, retake grants | learning, progress, gamification | working (core) |
+| gamification | XP, badges, quests, challenges, opt-in leaderboard | database | working (core) |
 | progress | lesson progress, mastery, reports | gamification | working (core) |
 | ai | tutor, drafts, review, routing | learning, ai-providers | mock only |
 | notifications | in-app notifications and preferences | database | working |
-| reports | content reports and moderation | database | working |
+| reports | content reports, moderation, public contact inbox | database | working |
 | media | private image and audio uploads | object storage | working when `S3_*` is configured |
 | analytics | de-identified metrics | | stub (JQ-707) |
 
@@ -45,9 +45,8 @@ The web app calls `/api` on its own origin, which keeps the session cookie first
 
 ## Known design limits
 
-- A new curriculum version creates new activity IDs, so XP and mastery evidence could be earned again (JQ-211).
 - Published versions are immutable only because no edit endpoint exists. The database does not enforce it (JQ-210).
 - Rate limits are held in memory, so they are per API instance.
 - AI daily limits are soft under parallel requests (JQ-611).
-- Expired sessions are rejected but not yet deleted.
-- Audit logs cover curriculum import and publish, user, school, classroom and enrolment changes, practical evidence and content moderation. They do not yet cover sign-in events or media uploads.
+- Retention purge (`POST /admin/retention/purge`) deletes expired sessions, reset tokens, and 90-day contact messages on admin trigger or scheduled job (not an automatic background cron inside the API process).
+- Audit logs cover curriculum import and publish, user creation/erasure, retention purges, guardian consent/erasure requests, school/classroom/enrolment changes, practical evidence, contact status updates, and content moderation. They do not yet cover sign-in events or media uploads.

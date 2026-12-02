@@ -38,6 +38,9 @@ export function ReportView({ report }: { report: LearnerReport }) {
       </section>
       <section className="card">
         <h2 className="card-head font-bold">Mastery</h2>
+        <p className="mb-3 text-sm">
+          3+ pieces of evidence required · Developing: &lt;60% · Proficient: 60–79% · Mastered: 80%+
+        </p>
         {!report.mastery.length && <p>No evidence yet.</p>}
         <ul className="space-y-2">
           {report.mastery.map((m) => (

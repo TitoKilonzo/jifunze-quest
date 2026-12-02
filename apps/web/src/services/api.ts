@@ -15,7 +15,7 @@ export class ApiError extends Error {
 
 export async function api<T>(
   path: string,
-  options: { method?: "GET" | "POST" | "DELETE"; body?: unknown } = {},
+  options: { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown } = {},
 ): Promise<T> {
   const method = options.method ?? "GET";
   const res = await fetch(`/api/v1${path}`, {

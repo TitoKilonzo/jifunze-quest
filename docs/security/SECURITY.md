@@ -9,6 +9,10 @@ This lists what the code does. It is **not** a security audit or a statement of 
 - The browser uses the same-origin `/api` path. Endpoint names are not secrets; provider credentials stay in server environment variables and are not exposed through `VITE_` settings.
 - Role checks on protected routes, and ownership checks for learner records
 - Admin-created accounts are audit-logged and must change their temporary password before accessing protected routes.
+- Paginated admin user search excludes `passwordHash`; PII erasure (`POST /admin/users/:userId/erase`) wipes credentials, sessions, reset tokens, and identifiers while keeping anonymous audit references (`JQ-107`, `JQ-805`).
+- Guardian consent status and parent-triggered erasure requests (`POST /parent/children/:learnerId/consent`, `erasure-request`) and admin retention purge (`POST /admin/retention/purge`) (`JQ-805`).
+- Public contact messages (`POST /public/contact`) are rate-limited, honeypot-protected, and automatically expire after 90 days (`JQ-710`).
+- Optional opt-in learner leaderboard (`JQ-509`) exposes chosen nicknames, rank, XP, and level only—never real names, IDs, or assessment scores.
 - Password reset uses random, single-use, 30-minute tokens stored only as hashes; successful resets revoke sessions. Reset requests use a generic response and are rate-limited.
 - Media uploads are admin-only, private, size/MIME/signature checked, and require image alt text or an audio transcript. Learners receive short-lived media URLs only through grade-authorized lesson queries.
 - Answer keys never selected for learners; scores and XP ignore client values
@@ -19,7 +23,7 @@ Tests cover a sample of these (sign-in required, cookie flag, roles, CSRF, origi
 
 ## Open before real children use it
 
-Parental consent and onboarding, retention and deletion, wider audit logs, content reporting, AI moderation and prompt-injection testing, provider data terms, account lockout review, backups and restore test, penetration test, and review against the Kenya Data Protection Act, 2019 and its regulations.
+Qualified legal / DPO sign-off on `docs/security/CHILD_DATA_PROTECTION_DPIA.md` (Kenya Data Protection Act, 2019) and `docs/security/AI_DATA_PROTECTION_REVIEW.md` before enabling external AI providers, school onboarding policy verification for parental consent, AI moderation/prompt-injection live testing against real vendors, account lockout review, database backups and restore drill (`JQ-807`), penetration test, and live UAT with partner teachers (`JQ-808`).
 
 The learner redaction only catches obvious emails, phone numbers and the learner's own name. It does **not** reliably find addresses, school names or other people's names.
 
