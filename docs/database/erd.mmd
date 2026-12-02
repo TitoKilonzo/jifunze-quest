@@ -3,6 +3,61 @@ erDiagram
     roles ||--o{ user_roles : "roleId"
     users ||--o{ sessions : "userId"
     users ||--o{ school_memberships : "userId"
+    password_reset_tokens {
+        String id PK
+        String token_hash UK
+        String user_id FK
+        DateTime expires_at
+        DateTime used_at
+        DateTime created_at
+    }
+    notifications {
+        String id PK
+        String user_id FK
+        String title
+        String body
+        DateTime created_at
+        DateTime read_at
+    }
+    notification_preferences {
+        String user_id PK
+        Boolean in_app_enabled
+        DateTime updated_at
+    }
+    content_reports {
+        String id PK
+        String reporter_id FK
+        ReportContentType content_type
+        String content_id
+        ContentReportReason reason
+        String details
+        ContentReportStatus status
+        String moderation_note
+        String moderated_by_id FK
+        DateTime created_at
+        DateTime moderated_at
+    }
+    practical_evidence {
+        String id PK
+        String learner_id FK
+        String teacher_id FK
+        String outcome_id FK
+        Int score
+        String observation
+        DateTime created_at
+    }
+    media_assets {
+        String id PK
+        String object_key UK
+        MediaType media_type
+        String content_type
+        Int size_bytes
+        String alt_text
+        String transcript
+        MediaStatus status
+        String uploaded_by_id FK
+        DateTime created_at
+    }
     schools ||--o{ school_memberships : "schoolId"
     schools ||--o{ classrooms : "schoolId"
     classrooms ||--o{ classroom_members : "classroomId"
@@ -316,3 +371,13 @@ erDiagram
         String target
         DateTime created_at
     }
+    users ||--o{ password_reset_tokens : "userId"
+    users ||--o{ notifications : "userId"
+    users ||--o| notification_preferences : "userId"
+    users ||--o{ content_reports : "reporterId"
+    users ||--o{ content_reports : "moderatedById"
+    users ||--o{ practical_evidence : "learnerId"
+    users ||--o{ practical_evidence : "teacherId"
+    learning_outcomes ||--o{ practical_evidence : "outcomeId"
+    users ||--o{ media_assets : "uploadedById"
+    media_assets ||--o{ questions : "mediaAssetId"

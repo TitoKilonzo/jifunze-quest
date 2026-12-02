@@ -17,7 +17,8 @@
     "db:seed": "pnpm --filter @jq/api seed",
     "lint": "eslint .",
     "format": "prettier --write \"apps/**/*.{ts,tsx,css}\" \"packages/**/*.ts\" \"e2e/**/*.ts\"",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "staging:smoke": "node scripts/staging-smoke.mjs"
   },
   "prisma": {
     "schema": "prisma/schema.prisma"

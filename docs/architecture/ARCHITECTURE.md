@@ -10,7 +10,7 @@ flowchart TB
   M --> DB[(PostgreSQL via Prisma)]
   M --> G[AI orchestrator]
   G --> P[Provider adapters: A, B, C or mock]
-  M -.planned.-> O[(Object storage)]
+  M --> O[(S3-compatible object storage, optional)]
 ```
 
 ## Modules
@@ -18,7 +18,7 @@ flowchart TB
 | Module | Owns | Calls | State |
 |---|---|---|---|
 | auth | accounts, sessions | database | working |
-| users | user administration | auth | stub |
+| users | user administration, schools, classrooms, enrolments | auth | create user and school admin working; list and search stub (JQ-107) |
 | schools | classrooms, guardians, "who can see this learner" | progress (report routes) | read paths working |
 | curriculum | versions, outcomes, import, publish | database | working (core) |
 | learning | learner lesson view | schools | working (core) |
@@ -26,7 +26,10 @@ flowchart TB
 | gamification | XP, badges, levels | database | working (core) |
 | progress | lesson progress, mastery, reports | gamification | working (core) |
 | ai | tutor, drafts, review, routing | learning, ai-providers | mock only |
-| analytics, notifications | | | stubs |
+| notifications | in-app notifications and preferences | database | working |
+| reports | content reports and moderation | database | working |
+| media | private image and audio uploads | object storage | working when `S3_*` is configured |
+| analytics | de-identified metrics | | stub (JQ-707) |
 
 `learning/learner.routes.ts` is the learner-facing route file; it calls several services.
 
@@ -38,7 +41,7 @@ flowchart TB
 
 ## Hosting
 
-The web app calls `/api` on its own origin. In development Vite proxies it; on Vercel `apps/web/vercel.json` rewrites it to Render. This keeps the session cookie first-party. Replace the placeholder URL in that file, and set `WEB_ORIGIN` to the web address.
+The web app calls `/api` on its own origin, which keeps the session cookie first-party. In development Vite proxies it. On Render alone (`render.yaml`) one service serves the API and the built web app. With Vercel in front, `apps/web/vercel.json` rewrites `/api` to Render. Set `WEB_ORIGIN` to the web address and `TRUST_PROXY` to the number of proxy hops. See `docs/deployment/DEPLOYMENT.md`.
 
 ## Known design limits
 
@@ -47,4 +50,4 @@ The web app calls `/api` on its own origin. In development Vite proxies it; on V
 - Rate limits are held in memory, so they are per API instance.
 - AI daily limits are soft under parallel requests (JQ-611).
 - Expired sessions are rejected but not yet deleted.
-- Audit logs cover curriculum import and publish only.
+- Audit logs cover curriculum import and publish, user, school, classroom and enrolment changes, practical evidence and content moderation. They do not yet cover sign-in events or media uploads.

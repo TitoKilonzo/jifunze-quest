@@ -146,6 +146,14 @@ describe("security", () => {
     expect((await teacher.get("/learner/progress")).status).toBe(403);
     expect((await learner.post("/admin/users")).status).toBe(403);
   });
+  it("lets only administrators read the request-ip diagnostic", async () => {
+    expect((await request(app).get("/api/v1/admin/diagnostics/request-ip")).status).toBe(401);
+    expect((await learner.get("/admin/diagnostics/request-ip")).status).toBe(403);
+    const res = await admin.get("/admin/diagnostics/request-ip");
+    expect(res.status).toBe(200);
+    expect(typeof res.body.ip).toBe("string");
+    expect(typeof res.body.trustProxy).toBe("number");
+  });
   it("lets admins create audited accounts that must change their temporary password", async () => {
     const created = await admin.post("/admin/users", {
       displayName: "Temporary Teacher",
