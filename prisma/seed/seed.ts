@@ -44,7 +44,19 @@ async function main() {
     await prisma.schoolMembership.createMany({ data: [{ userId: u.id, schoolId: school.id, membershipType: memberType }], skipDuplicates: true });
     await prisma.classroomMember.createMany({ data: [{ userId: u.id, classroomId: classroom.id, memberType }], skipDuplicates: true });
   }
-  await prisma.guardianRelationship.createMany({ data: [{ guardianId: parent.id, learnerId: learner.id, relationship: "Parent" }], skipDuplicates: true });
+  await prisma.guardianRelationship.createMany({
+    data: [
+      {
+        guardianId: parent.id,
+        learnerId: learner.id,
+        relationship: "Parent",
+        consentGranted: true,
+        consentRecordedAt: new Date(),
+        consentNote: "Demo seed consent",
+      },
+    ],
+    skipDuplicates: true,
+  });
 
   // Quest rules are data (see apps/api/src/modules/gamification/quests.ts). Create once, never overwrite.
   if ((await prisma.quest.count()) === 0) {

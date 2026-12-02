@@ -1,20 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { scoreActivity, scoreQuestion, type ScorableQuestion } from "../src/modules/assessments/scoring";
-import { calculateMastery } from "../src/modules/progress/mastery";
+import { calculateMastery, MASTERED_THRESHOLD, MIN_EVIDENCE, PROFICIENT_THRESHOLD } from "../src/modules/progress/mastery";
 import { withFallback } from "../src/modules/ai/orchestrator";
 import { redact, asksForPersonalInfo } from "../src/modules/ai/safety";
 import { MockProvider } from "../src/infrastructure/ai-providers/mock";
 import type { AIProvider } from "../src/infrastructure/ai-providers/types";
 import {
   adminUserCreateSchema,
+  adminUserListQuerySchema,
   assignmentCreateSchema,
   changePasswordSchema,
   classroomCreateSchema,
   classroomEnrollmentSchema,
+  contactMessageSchema,
+  contactMessageStatusSchema,
   contentReportModerationSchema,
   contentReportSchema,
   curriculumImportSchema,
   forgotPasswordSchema,
+  guardianConsentSchema,
+  leaderboardPreferenceSchema,
   loginSchema,
   mediaUploadSchema,
   notificationPreferenceSchema,
@@ -24,6 +29,7 @@ import {
   schoolCreateSchema,
 } from "@jq/validation";
 import { parseWebOrigins } from "../src/config/web-origins";
+import { buildStableActivityKey } from "../src/modules/curriculum/curriculum.service";
 import { isValidMediaSignature } from "../src/modules/media/media.service";
 
 describe("web origin configuration", () => {
@@ -364,12 +370,89 @@ describe("scoring", () => {
   });
 });
 
-describe("mastery", () => {
-  it("needs several pieces of evidence", () => {
+describe("mastery (JQ-507)", () => {
+  it("needs several pieces of evidence and enforces documented boundary averages", () => {
+    expect(MIN_EVIDENCE).toBe(3);
+    expect(PROFICIENT_THRESHOLD).toBe(60);
+    expect(MASTERED_THRESHOLD).toBe(80);
     expect(calculateMastery([100, 100])).toBe("NOT_ENOUGH_EVIDENCE");
-    expect(calculateMastery([100, 90, 80])).toBe("MASTERED");
+    expect(calculateMastery([59, 60, 60])).toBe("DEVELOPING");
     expect(calculateMastery([60, 60, 60])).toBe("PROFICIENT");
+    expect(calculateMastery([79, 80, 80])).toBe("PROFICIENT");
+    expect(calculateMastery([100, 90, 80])).toBe("MASTERED");
+    expect(calculateMastery([80, 80, 80])).toBe("MASTERED");
     expect(calculateMastery([10, 20, 30])).toBe("DEVELOPING");
+  });
+});
+
+describe("stable activity identity & governance validation (JQ-107, JQ-211, JQ-509, JQ-710, JQ-805)", () => {
+  it("builds deterministic cross-version activity keys", () => {
+    const a = buildStableActivityKey({
+      gradeLevel: 1,
+      areaName: "Environmental Activities",
+      strandCode: "S1",
+      subStrandCode: "SS1",
+      outcomeCode: "O1",
+      lessonTitle: "Cleaning My Body",
+      activityTitle: "Handwashing Check",
+    });
+    const b = buildStableActivityKey({
+      gradeLevel: 1,
+      areaName: "  environmental   activities ",
+      strandCode: "s1",
+      subStrandCode: "ss1",
+      outcomeCode: "o1",
+      lessonTitle: "Cleaning My Body!",
+      activityTitle: "Handwashing Check",
+    });
+    expect(a).toBe("g1:environmental-activities:s1:ss1:o1:cleaning-my-body:handwashing-check");
+    expect(a).toBe(b);
+  });
+
+  it("validates paginated admin user search parameters (JQ-107)", () => {
+    expect(adminUserListQuerySchema.parse({})).toEqual({ page: 1, pageSize: 20 });
+    expect(
+      adminUserListQuerySchema.parse({ q: "  amani ", role: "LEARNER", status: "ACTIVE", page: "2", pageSize: "10" }),
+    ).toEqual({ q: "amani", role: "LEARNER", status: "ACTIVE", page: 2, pageSize: 10 });
+    expect(adminUserListQuerySchema.safeParse({ pageSize: 500 }).success).toBe(false);
+    expect(adminUserListQuerySchema.safeParse({ role: "SUPERUSER" }).success).toBe(false);
+  });
+
+  it("validates opt-in leaderboard nicknames (JQ-509)", () => {
+    expect(leaderboardPreferenceSchema.parse({ optedIn: true, alias: " Nyota 1 " })).toEqual({
+      optedIn: true,
+      alias: "Nyota 1",
+    });
+    expect(leaderboardPreferenceSchema.safeParse({ optedIn: true, alias: "A" }).success).toBe(false);
+    expect(leaderboardPreferenceSchema.safeParse({ optedIn: true, alias: "bad@email.com" }).success).toBe(false);
+  });
+
+  it("validates public contact submissions and blocks honeypot spam (JQ-710)", () => {
+    expect(
+      contactMessageSchema.parse({
+        senderRole: "Teacher",
+        topic: "General question",
+        message: "How do I link my classroom?",
+        website: "",
+      }),
+    ).toMatchObject({ senderRole: "Teacher", topic: "General question" });
+    expect(
+      contactMessageSchema.safeParse({
+        senderRole: "Teacher",
+        topic: "General question",
+        message: "Spam link here",
+        website: "https://spam.example",
+      }).success,
+    ).toBe(false);
+    expect(contactMessageStatusSchema.parse({ status: "REVIEWED" })).toEqual({ status: "REVIEWED" });
+  });
+
+  it("validates guardian consent payloads (JQ-805)", () => {
+    expect(guardianConsentSchema.parse({ consentGranted: true, consentNote: "Signed form 1A" })).toEqual({
+      consentGranted: true,
+      consentNote: "Signed form 1A",
+    });
+    expect(guardianConsentSchema.safeParse({ consentGranted: "yes" }).success).toBe(false);
   });
 });
 

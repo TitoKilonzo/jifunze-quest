@@ -117,6 +117,12 @@ enum ContentReportReason {
   OTHER
 }
 
+enum ContactMessageStatus {
+  OPEN
+  REVIEWED
+  ARCHIVED
+}
+
 // ---------- Identity and organisation ----------
 model User {
   id                 String     @id @default(cuid())
@@ -126,6 +132,9 @@ model User {
   displayName        String     @map("display_name")
   status             UserStatus @default(ACTIVE)
   mustChangePassword Boolean    @default(false) @map("must_change_password")
+  leaderboardOptIn   Boolean    @default(false) @map("leaderboard_opt_in")
+  leaderboardAlias   String?    @map("leaderboard_alias")
+  erasedAt           DateTime?  @map("erased_at")
   createdAt          DateTime   @default(now()) @map("created_at")
 
   roles                     UserRole[]
@@ -157,6 +166,7 @@ model User {
   practicalEvidenceGiven    PracticalEvidence[]     @relation("evidence_teacher")
   practicalEvidenceReceived PracticalEvidence[]     @relation("evidence_learner")
   uploadedMedia             MediaAsset[]
+  reviewedContactMessages   ContactMessage[]        @relation("contact_reviewer")
 
   @@map("users")
 }
@@ -254,11 +264,14 @@ model ClassroomMember {
 }
 
 model GuardianRelationship {
-  guardianId   String @map("guardian_id")
-  learnerId    String @map("learner_id")
-  relationship String
-  guardian     User   @relation("guardian", fields: [guardianId], references: [id], onDelete: Cascade)
-  learner      User   @relation("learner", fields: [learnerId], references: [id], onDelete: Cascade)
+  guardianId        String    @map("guardian_id")
+  learnerId         String    @map("learner_id")
+  relationship      String
+  consentGranted    Boolean   @default(false) @map("consent_granted")
+  consentRecordedAt DateTime? @map("consent_recorded_at")
+  consentNote       String?   @map("consent_note")
+  guardian          User      @relation("guardian", fields: [guardianId], references: [id], onDelete: Cascade)
+  learner           User      @relation("learner", fields: [learnerId], references: [id], onDelete: Cascade)
 
   @@id([guardianId, learnerId])
   @@index([learnerId])
@@ -402,6 +415,7 @@ model Lesson {
 model Activity {
   id           String              @id @default(cuid())
   lessonId     String              @map("lesson_id")
+  stableKey    String?             @map("stable_key")
   title        String
   activityType ActivityType        @map("activity_type")
   passMark     Int                 @default(70) @map("pass_mark")
@@ -414,6 +428,7 @@ model Activity {
   retakeGrants RetakeGrant[]
 
   @@index([lessonId])
+  @@index([stableKey])
   @@map("activities")
 }
 
@@ -838,4 +853,22 @@ model ContentReport {
   @@index([status, createdAt])
   @@index([contentType, contentId])
   @@map("content_reports")
+}
+
+/// JQ-710 / JQ-805: public contact messages stored with an explicit retention expiry.
+model ContactMessage {
+  id                 String               @id @default(cuid())
+  senderRole         String               @map("sender_role")
+  topic              String
+  message            String
+  status             ContactMessageStatus @default(OPEN)
+  retentionExpiresAt DateTime             @map("retention_expires_at")
+  createdAt          DateTime             @default(now()) @map("created_at")
+  reviewedAt         DateTime?            @map("reviewed_at")
+  reviewedById       String?              @map("reviewed_by_id")
+  reviewedBy         User?                @relation("contact_reviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([retentionExpiresAt])
+  @@map("contact_messages")
 }

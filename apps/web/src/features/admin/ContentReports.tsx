@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ContactMessageRecord } from "@jq/shared-types";
 import { ErrorNote, Loading, Title } from "../../components/ui";
 import { useApi } from "../../hooks/useApi";
 import { api } from "../../services/api";
@@ -12,6 +13,65 @@ interface Report {
   status: string;
   createdAt: string;
   reporter: { id: string; displayName: string };
+}
+
+function ContactMessagesInbox() {
+  const { data, error, reload } = useApi<{ messages: ContactMessageRecord[] }>("/admin/contact-messages");
+  const [notice, setNotice] = useState("");
+
+  async function updateStatus(id: string, status: "REVIEWED" | "ARCHIVED") {
+    try {
+      await api(`/admin/contact-messages/${id}`, { method: "PATCH", body: { status } });
+      setNotice(`Contact message marked ${status.toLowerCase()}.`);
+      reload();
+    } catch (e) {
+      setNotice((e as Error).message);
+    }
+  }
+
+  return (
+    <section className="space-y-4 pt-4">
+      <h2 className="text-2xl font-bold">Site contact messages</h2>
+      {notice && (
+        <p role="status" className="card">
+          {notice}
+        </p>
+      )}
+      {error && <ErrorNote message={error} onRetry={reload} />}
+      {!data && !error && <Loading />}
+      {data && data.messages.length === 0 && <p className="card">There are no active contact messages.</p>}
+      {data?.messages.map((item) => (
+        <article className="card space-y-2" key={item.id}>
+          <div className="flex flex-wrap justify-between gap-2">
+            <h3 className="font-bold">
+              {item.topic} · {item.senderRole}
+            </h3>
+            <span className="rounded-full bg-glacier-soft px-3 py-1 text-sm">{item.status}</span>
+          </div>
+          <p className="rounded-lg bg-glacier-soft p-3 text-sm">{item.message}</p>
+          <p className="text-xs">
+            Received {new Date(item.createdAt).toLocaleString()} · Expires{" "}
+            {new Date(item.retentionExpiresAt).toLocaleDateString()}
+          </p>
+          {item.status !== "ARCHIVED" && (
+            <div className="flex flex-wrap gap-3 pt-1">
+              {item.status === "OPEN" && (
+                <button className="btn" onClick={() => void updateStatus(item.id, "REVIEWED")}>
+                  Mark reviewed
+                </button>
+              )}
+              <button
+                className="rounded-xl border border-glacier px-4 py-2 font-semibold"
+                onClick={() => void updateStatus(item.id, "ARCHIVED")}
+              >
+                Archive
+              </button>
+            </div>
+          )}
+        </article>
+      ))}
+    </section>
+  );
 }
 
 export function ContentReports() {
@@ -84,6 +144,7 @@ export function ContentReports() {
           )}
         </article>
       ))}
+      <ContactMessagesInbox />
     </div>
   );
 }

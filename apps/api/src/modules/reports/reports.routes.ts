@@ -1,8 +1,13 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
-import { contentReportModerationSchema, contentReportSchema } from "@jq/validation";
+import {
+  contactMessageStatusSchema,
+  contentReportModerationSchema,
+  contentReportSchema,
+} from "@jq/validation";
 import { requireAuth, requirePasswordChanged } from "../../middleware/auth";
 import * as reports from "./reports.service";
+import * as contact from "./contact.service";
 
 export const contentReportRoutes = Router();
 contentReportRoutes.use(requireAuth, requirePasswordChanged);
@@ -28,4 +33,15 @@ contentReportAdminRoutes.post("/:id/moderate", async (req, res) => {
   const input = contentReportModerationSchema.parse(req.body);
   const report = await reports.moderateContentReport(String(req.params.id), req.auth!.userId, input);
   res.json({ report });
+});
+
+/** JQ-710: admin inbox for site contact messages (excluding expired records). */
+export const contactAdminRoutes = Router();
+contactAdminRoutes.get("/", async (_req, res) => {
+  res.json({ messages: await contact.listContactMessages() });
+});
+contactAdminRoutes.patch("/:id", async (req, res) => {
+  const input = contactMessageStatusSchema.parse(req.body);
+  const message = await contact.updateContactMessageStatus(String(req.params.id), input.status, req.auth!.userId);
+  res.json({ message });
 });

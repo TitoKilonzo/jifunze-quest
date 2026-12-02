@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireAuth, requirePasswordChanged, requireRole } from "../../middleware/auth";
-import { assignmentCreateSchema, practicalEvidenceSchema, retakeGrantSchema } from "@jq/validation";
+import { assignmentCreateSchema, guardianConsentSchema, practicalEvidenceSchema, retakeGrantSchema } from "@jq/validation";
 import { getLearnerReport } from "../progress/progress.service";
 import * as schools from "./schools.service";
 import * as evidence from "../assessments/evidence.service";
@@ -59,4 +59,15 @@ parentRoutes.get("/children/:learnerId/report", async (req, res) => {
   const learnerId = String(req.params.learnerId);
   await schools.assertCanViewLearner(req.auth!, learnerId);
   res.json(await getLearnerReport(learnerId));
+});
+parentRoutes.post("/children/:learnerId/consent", async (req, res) => {
+  const learnerId = String(req.params.learnerId);
+  await schools.assertCanViewLearner(req.auth!, learnerId);
+  const input = guardianConsentSchema.parse(req.body);
+  res.json(await schools.updateGuardianConsent(req.auth!.userId, learnerId, input));
+});
+parentRoutes.post("/children/:learnerId/erasure-request", async (req, res) => {
+  const learnerId = String(req.params.learnerId);
+  await schools.assertCanViewLearner(req.auth!, learnerId);
+  res.status(202).json(await schools.requestLearnerErasure(req.auth!.userId, learnerId));
 });

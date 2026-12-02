@@ -1,3 +1,4 @@
+import { Pool } from "pg";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { env } from "../../config/env";
@@ -37,7 +38,11 @@ function createMockPrisma(): PrismaClient {
     findFirst: async () => null,
     findUnique: async () => null,
     count: async () => 0,
-    create: async (args?: { data?: Record<string, unknown> }) => args?.data ?? {},
+    create: async (args?: { data?: Record<string, unknown> }) => ({
+      id: "mock-id",
+      createdAt: new Date(),
+      ...args?.data,
+    }),
     createMany: async () => ({ count: 0 }),
     update: async (args?: { data?: Record<string, unknown> }) => args?.data ?? {},
     updateMany: async () => ({ count: 0 }),
@@ -77,8 +82,22 @@ function createMockPrisma(): PrismaClient {
   return proxy as PrismaClient;
 }
 
+async function isDatabaseReachable(connectionString: string): Promise<boolean> {
+  const pool = new Pool({ connectionString, connectionTimeoutMillis: 1500 });
+  try {
+    await pool.query("SELECT 1");
+    return true;
+  } catch {
+    return false;
+  } finally {
+    await pool.end().catch(() => undefined);
+  }
+}
+
 let prisma: PrismaClient;
 if (!env.DATABASE_URL) {
+  prisma = createMockPrisma();
+} else if (env.NODE_ENV === "development" && !(await isDatabaseReachable(env.DATABASE_URL))) {
   prisma = createMockPrisma();
 } else {
   try {

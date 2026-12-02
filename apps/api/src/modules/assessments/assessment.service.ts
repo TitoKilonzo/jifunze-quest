@@ -107,6 +107,7 @@ export async function submitAttempt(
     await recordAssessmentProgress(tx, {
       learnerId,
       activityId: attempt.activityId,
+      stableKey: attempt.activity.stableKey,
       lessonId: attempt.activity.lessonId,
       outcomeId: attempt.activity.lesson.outcomeId,
       score,
@@ -116,6 +117,7 @@ export async function submitAttempt(
       ? await rewardPassedActivity(tx, {
           learnerId,
           activityId: attempt.activityId,
+          stableKey: attempt.activity.stableKey,
           points: attempt.activity.xpReward,
         })
       : { xpAwarded: 0, newBadges: [] as string[] };
