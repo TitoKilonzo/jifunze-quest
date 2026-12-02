@@ -2,7 +2,7 @@ import type { ContentReport, Prisma } from "@prisma/client";
 import type { z } from "zod";
 import type { contentReportModerationSchema, contentReportSchema } from "@jq/validation";
 import { prisma } from "../../infrastructure/database/prisma";
-import { AppError, notFound } from "../../shared/errors";
+import { notFound } from "../../shared/errors";
 
 type NewReport = z.infer<typeof contentReportSchema>;
 type Moderation = z.infer<typeof contentReportModerationSchema>;
