@@ -4,8 +4,6 @@
 
 This is the **working skeleton**: one complete learner journey (Release 1) on a real PostgreSQL database, with marked starting points for the rest.
 
-> The lesson content is **demo content, not verified against official KICD curriculum designs**. Do not use the system with real children yet. See "Before real use".
-
 ## Quick start
 
 You need Node 22+, pnpm 10 (`corepack enable`), and PostgreSQL 16 (Docker, or installed locally). The first install and Prisma commands need internet access.
