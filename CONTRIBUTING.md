@@ -2,7 +2,7 @@
 
 1. Put your repository on GitHub once, with `main` and `develop`. Protect both: require CI and 1 review.
 2. One issue per backlog ticket (`docs/backlog.csv` lists them). Branch from `develop`: `feature/JQ-505-quests`.
-3. Write the tests with the code. Run `pnpm lint && pnpm typecheck && pnpm test`.
+3. Write the tests with the code. Run `npm run lint && npm run typecheck && npm test`.
 4. Open a pull request into `develop`. Someone other than you reviews it.
 5. The lead also reviews migrations, API contract changes and anything security-sensitive.
 

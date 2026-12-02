@@ -25,7 +25,6 @@ Staging is a **throwaway** environment. Use demo data only. Never load real chil
 | `LOGIN_RATE_LIMIT`, `SESSION_HOURS` | defaults | Optional. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | optional | Enables password-reset email. `SMTP_USER` and `SMTP_PASS` go together. The reset link uses the first origin in `WEB_ORIGIN`. Never commit credentials. |
 | `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` | optional | Private media. Keep public bucket access disabled. `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` go together. |
-| `VITE_CONTACT_EMAIL` | optional | Public address on the Contact page. Read at **build** time: redeploy after changing it. |
 
 `.env.example` lists every variable with local defaults.
 
