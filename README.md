@@ -2,111 +2,83 @@
 
 **Learn. Play. Discover. Grow.** A web-first, gamified CBC learning platform for Grades 1-9.
 
-This is the **working skeleton**: one complete learner journey (Release 1) on a real PostgreSQL database, with marked starting points for the rest.
-
 ## Quick start
 
-You need Node 22+, pnpm 10 (`corepack enable`), and PostgreSQL 16 (Docker, or installed locally). The first install and Prisma commands need internet access.
+You need Node 22+ and PostgreSQL 16 (Docker, or installed locally).
 
 ```bash
 docker compose up -d          # or create the same database in a local PostgreSQL
 cp .env.example .env          # Windows PowerShell: copy .env.example .env
-pnpm install
-pnpm db:generate
-pnpm db:migrate
-pnpm db:seed
-pnpm dev                      # web http://localhost:5173 , API http://localhost:4000
+npm install
+npm run db:generate
+npm run db:migrate
+npm run db:seed
+npm run dev                   # serves built web app + API at http://localhost:3000
 ```
 
 ### Demo accounts (development only)
 
 Password for all: `ChangeMe!123` (set `SEED_PASSWORD` before seeding to change it).
 
-| Email | Role |
+| Email / School ID | Role |
 |---|---|
-| admin@jifunze.test | Administrator |
-| teacher@jifunze.test | Teacher of Grade 1 Blue |
-| learner@jifunze.test | Grade 1 learner |
-| parent@jifunze.test | Parent of that learner |
+| `admin@jifunze.test` | Administrator |
+| `teacher@jifunze.test` | Teacher of Grade 1 Blue |
+| `learner@jifunze.test` / `JQ-G1-001` | Grade 1 learner |
+| `parent@jifunze.test` | Parent of that learner |
 
 ### Public pages (no sign-in)
 
 | Page | Visitors can |
 |---|---|
-| `/home` | Choose a grade and subject, try a sample practice question, pick a role to see what works now and what comes later |
-| `/about` | Read how learning works, safety status and expandable common questions |
-| `/contact` | Choose role and topic, then copy a message |
+| `/home` | Choose a grade and subject, try a sample practice question, pick a role to see how the platform works |
+| `/about` | Read how learning works, safety status, and expandable common questions |
+| `/contact` | Submit a rate-limited, spam-protected contact message (stored with 90-day automatic retention) or copy it |
 
-The pages are linked through the header dropdowns (**Explore**, **About**), page links and the footer. To let Contact open the visitor's email app, set `VITE_CONTACT_EMAIL` in `.env` to an address your team agrees to publish, then restart `pnpm dev` (on Vercel, add the same variable and redeploy). The site itself does not send messages (JQ-710).
+## What works and what remains
 
-### Demonstration script
-
-1. **Admin:** open Curriculum. The demo version is published (the seed uses the same import and publish code as this screen). To show an import, change `version` in a copy of `prisma/seed/content/grade1-demo.json`, import it, and publish. Do this **after** the learner steps.
-2. **Learner:** Dashboard > Environmental Activities > Cleaning My Body. Do the matching activity and the quiz.
-3. See the score, XP and badges, then open **Progress**.
-4. **Teacher:** open the learner to see the results.
-5. **Parent:** open the child to see progress.
-
-Mastery shows "Not enough evidence yet" on purpose: it needs at least 3 separate pieces of evidence.
-
-## What works and what does not
-
-| Area | Works now | Still to build |
+| Area | Implemented | Pending / External |
 |---|---|---|
-| Sign-in and access | Argon2id, HTTP-only cookie sessions, CSRF, origin check, role and ownership checks, login rate limit | Registration, password reset, user management, learners without email |
-| Curriculum | Validated JSON import, draft/publish/archive, Grades 1-9 structure | Editing UI, per-lesson approval, competencies and values, verified content |
-| Learning | Matching, multiple choice, true/false, saved progress | Ordering, image, audio, media storage |
-| Assessment | Server scoring, retake limit, duplicate-safe submit | Teacher-reviewed evidence, retake settings |
-| Gamification | Once-only XP, levels, 2 badges, evidence-based mastery | Quests, challenges, leaderboard |
-| AI | Provider interface, fallback, 3 configurable slots, **mock** tutor, question drafts and review (API only) | **No real AI vendor is connected.** Moderation, summaries, teacher assistant, publishing approved drafts, review screen |
-| Portals | Basic learner, teacher, parent, admin screens | Assignments, reports, analytics, notifications |
+| Sign-in & access | Argon2id, HTTP-only sessions, CSRF, origin check, role & ownership checks, adult registration, password reset, school-ID learner sign-in, admin user creation/search/PII erasure | Lockout policy & penetration review |
+| Curriculum | Validated JSON import, draft/publish/archive, Grades 1-9 structure, cross-version `stableKey` activity identity | Competencies/values editor, per-lesson approval UI, verified KICD Grade 1 content, DB-level immutability |
+| Learning & assessment | Multiple choice, matching, ordering, image & audio questions, private S3 media uploads, server scoring, retake grants, practical evidence, duplicate-safe submit | Practice mode (`JQ-310`), offline PWA plan |
+| Gamification & mastery | Cross-version deduplicated XP, levels, rule-driven badges, quests, classroom challenges, opt-in pseudonymous leaderboard, 3+ evidence mastery rules | Live teacher sign-off on mastery rules (`JQ-507`) |
+| AI | Provider interface, fallback, 3 configurable slots, **mock** tutor, question drafts, lesson summaries, daily usage limits | External AI vendor selection, safety & legal DPO sign-off (`JQ-605`, `JQ-610`, `JQ-612`) |
+| Portals & governance | Learner, Teacher, Parent (consent & erasure requests), and Admin workspaces; assignments, class reports, notifications, content moderation, contact inbox, retention purge | Platform analytics (`JQ-707`), staging deploy (`JQ-801`), backup restore drill (`JQ-807`), UAT walkthrough (`JQ-808`), Kenya DPA legal sign-off (`JQ-805`), ADR team sign-off (`JQ-809`) |
 
-Unfinished API routes that have been stubbed return `501` with a ticket ID. Unfinished screens show the ticket and owner. Not every backlog item has a stub.
+Unfinished API routes that have been stubbed return `501` with a ticket ID. Unfinished screens show the ticket and owner.
 
 ## Commands
 
 | Command | Does |
 |---|---|
-| `pnpm dev` | Run web and API |
-| `pnpm lint` / `pnpm typecheck` | Code checks |
-| `pnpm db:bootstrap` | Reference data and the first administrator, without demo data. Needs `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_PASSWORD` (see `docs/deployment/DEPLOYMENT.md`) |
-| `pnpm test` | Unit and integration tests. Needs a migrated, seeded **development** database; it adds test users to it |
-| `pnpm test:e2e` | Browser test. Needs a **freshly** migrated and seeded database. First run: `pnpm exec playwright install chromium`. Set `E2E_BASE_URL` to test a deployed site instead |
-| `pnpm build` | Production build of the web app |
-| `pnpm staging:smoke <url>` | HTTP checks against a deployed site (see `docs/deployment/DEPLOYMENT.md`) |
-| `pnpm db:migrate:dev --name x` | Create a migration after editing the schema |
+| `npm run dev` | Run web and API on port 3000 |
+| `npm run lint` / `npm run typecheck` | Code checks |
+| `npm run db:bootstrap` | Reference data and the first administrator, without demo data. Needs `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_PASSWORD` (see `docs/deployment/DEPLOYMENT.md`) |
+| `npm test` | Unit and integration tests. DB integration tests require a migrated, seeded development database |
+| `npm run test:e2e` | Playwright browser suite (`npx playwright install chromium` first; set `E2E_BASE_URL` for deployed sites) |
+| `npm run build` | Generate Prisma client, build `apps/web`, and typecheck `apps/api` |
+| `npm run staging:smoke <url>` | HTTP checks against a deployed site (see `docs/deployment/DEPLOYMENT.md`) |
+| `npm run db:migrate:dev --name x` | Create a migration after editing the schema |
 
-> **Migration warning:** the first migration has a hand-written partial index, `assessment_attempts_one_open`. Read every new migration before committing it and remove any `DROP INDEX` for it. A test checks that it exists.
+> **Migration warning:** the first migration has a hand-written partial index, `assessment_attempts_one_open`. Read every new migration before committing it and remove any `DROP INDEX` for it.
 
 ## Layout
 
 ```text
 apps/api        Express + TypeScript (src/modules/<domain>)
 apps/web        React + TypeScript + Tailwind
-packages/       shared-types, validation (Zod)
+packages/       shared-types, validation (Zod), ui
 prisma/         the only schema, migrations, seed and demo content
 e2e/            Playwright
-scripts/        Node scripts (staging smoke test, GitHub issue import)
-docs/           architecture, API, database, security, ADRs, backlog, team allocation, status
+scripts/        Node scripts (staging smoke test, backup restore drill, GitHub issue import)
+docs/           architecture, API, database, security, ADRs, backlog, reviews, status
 ```
-
-The blueprint's `ui`, `eslint-config` and `tsconfig` packages are not created yet: lint and TypeScript settings are single root files, and shared UI is ticket JQ-112.
-
-## How this skeleton was checked (updated 30 Nov 2026)
-
-- Typecheck, lint and web build passed.
-- 25 unit and integration tests passed against PostgreSQL 16, including five simultaneous submissions (one result, one XP award).
-- 3 Playwright tests passed (learner journey, public pages and phone menu). A separate scripted browser run covered learner, teacher, parent, and admin import and publish.
-- `pnpm audit` found no critical advisories. 2 high ones remain in packages used by the Prisma CLI (`deepmerge-ts`, `effect`); recheck regularly.
-- **Not run:** `pnpm db:migrate` and the standard `pnpm db:generate` download. The build environment blocked Prisma's engine downloads, so the client was generated with Prisma's WebAssembly tooling and the migration SQL was applied with `psql`. **Run the quick start once on a team laptop first.**
-- **Not run:** the GitHub Actions workflow, Docker Compose, Render and Vercel config, and any live AI provider.
-
-If `pnpm db:migrate` reports that tables already exist, you are reusing a database set up another way. Start from an empty one.
 
 ## Before real use
 
-At minimum: every P0 ticket in `docs/BACKLOG.md`, especially JQ-209 (verified content), JQ-610 and JQ-612 (AI safety and privacy), JQ-805 (child data protection) and JQ-110 (production setup: use `pnpm db:bootstrap`; the demo seed refuses to run in production).
+Review and close the open P0 operational and legal items in `docs/BACKLOG.md`, including `JQ-209` (verified curriculum content), `JQ-610` & `JQ-612` (AI safety & data-protection sign-off), `JQ-805` (Kenya DPA 2019 legal sign-off on `docs/security/CHILD_DATA_PROTECTION_DPIA.md`), `JQ-807` (backup/restore drill), `JQ-808` (live teacher UAT), and `JQ-110` (`npm run db:bootstrap`; the demo seed refuses to run in production).
 
 ## Team
 
-Start with `CONTRIBUTING.md`, `docs/TEAM_ALLOCATION.md` and `docs/BACKLOG.md`.
+Start with `CONTRIBUTING.md`, `docs/TEAM_ALLOCATION.md`, and `docs/BACKLOG.md`.
