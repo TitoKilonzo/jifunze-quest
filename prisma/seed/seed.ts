@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { curriculumImportSchema } from "../../packages/validation/src/index";
 import { prisma } from "../../apps/api/src/infrastructure/database/prisma";
 import { hashPassword } from "../../apps/api/src/modules/auth/auth.service";
-import { importCurriculum, publishVersion } from "../../apps/api/src/modules/curriculum/curriculum.service";
+import {
+  importCurriculum,
+  publishVersion,
+  reviewLesson,
+} from "../../apps/api/src/modules/curriculum/curriculum.service";
 import { ensureReferenceData } from "./reference-data";
 
 if (process.env.NODE_ENV === "production") throw new Error("The demo seed must never run in production.");
@@ -45,10 +49,17 @@ async function main() {
       ],
     });
   }
-  // Import + publish only on an empty database, so re-seeding never replaces live content.
+  // Import + approve + publish only on an empty database, so re-seeding never replaces live content.
   if ((await prisma.curriculumVersion.count()) === 0) {
     const data = curriculumImportSchema.parse(JSON.parse(readFileSync(new URL("./content/grade1-demo.json", import.meta.url), "utf8")));
     const version = await importCurriculum(data, admin.id);
+    const demoLessons = await prisma.lesson.findMany({
+      where: { outcome: { subStrand: { strand: { learningArea: { grade: { curriculumVersionId: version.id } } } } } },
+      select: { id: true },
+    });
+    for (const lesson of demoLessons) {
+      await reviewLesson(lesson.id, admin.id, { decision: "APPROVED", notes: "Demo seed approval" });
+    }
     await publishVersion(version.id, admin.id);
   }
   console.log("Seed complete. Demo accounts: admin@, teacher@, learner@, parent@jifunze.test (see README).");

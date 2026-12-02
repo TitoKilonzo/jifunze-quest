@@ -131,6 +131,13 @@ export const tutorSchema = z.object({ question: z.string().trim().min(2).max(300
 export const generateSchema = z.object({ outcomeId: id });
 export const summarizeSchema = z.object({ lessonId: id });
 export const reviewSchema = z.object({ decision: z.enum(["APPROVED", "REJECTED"]) });
+export const lessonReviewSchema = z
+  .object({
+    decision: z.enum(["APPROVED", "REJECTED"]),
+    notes: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+export type LessonReviewInput = z.infer<typeof lessonReviewSchema>;
 
 // ---------- Curriculum import ----------
 const text = z.string().trim().min(1);

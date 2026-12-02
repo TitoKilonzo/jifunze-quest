@@ -142,3 +142,34 @@ export interface ChallengeResults {
     progress: { current: number; target: number; percent: number } | null;
   }[];
 }
+
+/** JQ-208: latest review record on a curriculum lesson. */
+export interface LessonReviewRecord {
+  id: string;
+  decision: "APPROVED" | "REJECTED";
+  notes: string | null;
+  createdAt: string;
+  reviewer: { id: string; displayName: string };
+}
+
+export interface CurriculumApprovalSummary {
+  totalLessons: number;
+  approvedLessons: number;
+  rejectedLessons: number;
+  pendingLessons: number;
+}
+
+export interface AdminLessonReviewItem {
+  id: string;
+  title: string;
+  content: string;
+  status: string;
+  activityCount: number;
+  version: { id: string; name: string; version: string; status: string };
+  gradeLevel: number;
+  learningArea: string;
+  strand: string;
+  subStrand: string;
+  outcome: { code: string; description: string };
+  latestReview: LessonReviewRecord | null;
+}

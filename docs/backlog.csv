@@ -8,7 +8,7 @@ JQ-110,Project foundation,"Production bootstrap: roles, levels, badges and first
 JQ-111,Project foundation,"Structured logging, request IDs and error monitoring",QA & DevOps,P0,M,M2,M2,M6,,Errors are visible in one place; logs contain no passwords or children's text.,To do
 JQ-112,Project foundation,Shared UI package and component conventions,Frontend,P2,M,M2,M2,M6,,"Buttons, fields and cards come from packages/ui.",To do
 JQ-206,Curriculum engine,Competencies and values management,Curriculum,P1,M,M3,M4,M4,,Admin maps them to outcomes in a draft version only.,To do
-JQ-208,Curriculum engine,Per-lesson content review and approval,Curriculum,P0,L,M3,M4,M4,,A lesson cannot publish without a recorded approval.,To do
+JQ-208,Curriculum engine,Per-lesson content review and approval,Curriculum,P0,L,M3,M4,M4,,A lesson cannot publish without a recorded approval.,Done
 JQ-209,Curriculum engine,Verified Grade 1 Environmental Activities content,Curriculum,P0,L,M3,M4,M4,Official KICD design,Each outcome is checked against the official design by a second person and the source is recorded.,To do
 JQ-210,Curriculum engine,Draft preview and database-level immutability,Curriculum,P1,M,M3,M4,M4,JQ-208,Admins can preview a draft; published rows cannot be changed even by a bug.,To do
 JQ-211,Curriculum engine,Stable activity identity across curriculum versions,Lead,P0,M,M1,M1,M1,,Publishing a new version cannot pay XP or add mastery evidence again for unchanged work.,To do
