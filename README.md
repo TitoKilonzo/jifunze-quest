@@ -70,8 +70,9 @@ Unfinished API routes that have been stubbed return `501` with a ticket ID. Unfi
 | `pnpm dev` | Run web and API |
 | `pnpm lint` / `pnpm typecheck` | Code checks |
 | `pnpm test` | Unit and integration tests. Needs a migrated, seeded **development** database; it adds test users to it |
-| `pnpm test:e2e` | Browser test. Needs a **freshly** migrated and seeded database. First run: `pnpm exec playwright install chromium` |
+| `pnpm test:e2e` | Browser test. Needs a **freshly** migrated and seeded database. First run: `pnpm exec playwright install chromium`. Set `E2E_BASE_URL` to test a deployed site instead |
 | `pnpm build` | Production build of the web app |
+| `pnpm staging:smoke <url>` | HTTP checks against a deployed site (see `docs/deployment/DEPLOYMENT.md`) |
 | `pnpm db:migrate:dev --name x` | Create a migration after editing the schema |
 
 > **Migration warning:** the first migration has a hand-written partial index, `assessment_attempts_one_open`. Read every new migration before committing it and remove any `DROP INDEX` for it. A test checks that it exists.
@@ -84,6 +85,7 @@ apps/web        React + TypeScript + Tailwind
 packages/       shared-types, validation (Zod)
 prisma/         the only schema, migrations, seed and demo content
 e2e/            Playwright
+scripts/        Node scripts (staging smoke test, GitHub issue import)
 docs/           architecture, API, database, security, ADRs, backlog, team allocation, status
 ```
 
