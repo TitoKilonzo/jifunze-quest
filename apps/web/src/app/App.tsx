@@ -4,6 +4,8 @@ import { ChangePassword, ForgotPassword, ResetPassword, SignIn, SignUp } from ".
 import { LearnerDashboard, LearnerProgress } from "../features/learner/Dashboard";
 import { LearnerQuests } from "../features/learner/Quests";
 import { LearnerAchievements } from "../features/learner/Achievements";
+import { LearnerChallenges } from "../features/learner/Challenges";
+import { TeacherChallenges } from "../features/teacher/Challenges";
 import { LearnerSubject, LearnerSubjects } from "../features/learner/Subjects";
 import { LessonPlayer } from "../features/lessons/LessonPlayer";
 import { LearnerReportPage, TeacherDashboard } from "../features/teacher/Dashboard";
@@ -65,6 +67,7 @@ export function App() {
               ["/learner/progress", "Progress"],
               ["/learner/quests", "Quests"],
               ["/learner/achievements", "Achievements"],
+              ["/learner/challenges", "Challenges"],
               ["/learner/notifications", "Notifications"],
             ]}
           />
@@ -77,6 +80,7 @@ export function App() {
         <Route path="progress" element={<LearnerProgress />} />
         <Route path="quests" element={<LearnerQuests />} />
         <Route path="achievements" element={<LearnerAchievements />} />
+        <Route path="challenges" element={<LearnerChallenges />} />
         <Route path="notifications" element={<Notifications />} />
         {stubs([
           ["subjects", "Subjects", "JQ-702", "Frontend"],
@@ -93,6 +97,7 @@ export function App() {
               ["/teacher/dashboard", "Classrooms"],
               ["/teacher/assignments", "Assignments"],
               ["/teacher/reports", "Reports"],
+              ["/teacher/challenges", "Challenges"],
               ["/teacher/notifications", "Notifications"],
             ]}
           />
@@ -101,6 +106,7 @@ export function App() {
         <Route path="dashboard" element={<TeacherDashboard />} />
         <Route path="learners/:learnerId" element={<LearnerReportPage base="/teacher/learners" />} />
         <Route path="reports" element={<ClassReports />} />
+        <Route path="challenges" element={<TeacherChallenges />} />
         <Route path="notifications" element={<Notifications />} />
         {stubs([
           ["classrooms", "Classroom management", "JQ-701", "Backend"],

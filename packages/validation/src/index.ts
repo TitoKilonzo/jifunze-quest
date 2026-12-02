@@ -257,3 +257,27 @@ export const curriculumImportSchema = z.object({
     .refine((g) => unique(g.map((x) => String(x.level))), "Each grade level may appear once"),
 });
 export type CurriculumImport = z.infer<typeof curriculumImportSchema>;
+
+/** JQ-508: what a teacher may ask of a class. Same rule types as quests. */
+export const challengeCriteriaSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("passed_activities"), count: z.number().int().min(1).max(100) }),
+  z.object({ type: z.literal("completed_lessons"), count: z.number().int().min(1).max(100) }),
+  z.object({ type: z.literal("xp_earned"), points: z.number().int().min(1).max(5000) }),
+]);
+export const challengeCreateSchema = z
+  .object({
+    classroomId: z.string().min(1).max(100),
+    title: z.string().trim().min(3).max(100),
+    description: z.string().trim().min(3).max(500),
+    criteria: challengeCriteriaSchema,
+    rewardXp: z.number().int().min(0).max(100).default(0),
+    startsAt: z.coerce.date(),
+    endsAt: z.coerce.date(),
+  })
+  .strict()
+  .refine((c) => c.endsAt > c.startsAt, { message: "The end must be after the start", path: ["endsAt"] })
+  .refine((c) => c.endsAt.getTime() - c.startsAt.getTime() <= 60 * 86_400_000, {
+    message: "A challenge can last at most 60 days",
+    path: ["endsAt"],
+  });
+export type ChallengeCreateInput = z.infer<typeof challengeCreateSchema>;

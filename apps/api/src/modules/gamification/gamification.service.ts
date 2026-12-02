@@ -45,8 +45,11 @@ async function learnerStats(tx: Tx, learnerId: string): Promise<LearnerStats & B
       distinct: ["activityId"],
     }),
     tx.lessonProgress.count({ where: { learnerId, completionStatus: "COMPLETED" } }),
-    // Quest rewards are left out so finishing one quest can never help finish another.
-    tx.xpTransaction.aggregate({ where: { learnerId, sourceType: { not: "QUEST" } }, _sum: { points: true } }),
+    // Quest and challenge rewards are left out so finishing one can never help finish another.
+    tx.xpTransaction.aggregate({
+      where: { learnerId, sourceType: { notIn: ["QUEST", "CHALLENGE"] } },
+      _sum: { points: true },
+    }),
     tx.questAssignment.count({ where: { learnerId, status: "COMPLETED" } }),
     tx.assessmentResult.aggregate({ where: { passed: true, attempt: { is: { learnerId } } }, _max: { score: true } }),
   ]);
@@ -160,3 +163,22 @@ export const listAchievements = (learnerId: string) =>
     }
     return { achievements, newlyEarned };
   });
+
+/** Same numbers as learnerStats, but only for records made inside [from, to]. Used by classroom challenges (JQ-508). */
+export async function learnerStatsBetween(tx: Tx, learnerId: string, from: Date, to: Date): Promise<LearnerStats> {
+  const [passed, lessons, xp] = await Promise.all([
+    tx.assessmentAttempt.findMany({
+      where: { learnerId, result: { is: { passed: true, gradedAt: { gte: from, lte: to } } } },
+      select: { activityId: true },
+      distinct: ["activityId"],
+    }),
+    tx.lessonProgress.count({
+      where: { learnerId, completionStatus: "COMPLETED", updatedAt: { gte: from, lte: to } },
+    }),
+    tx.xpTransaction.aggregate({
+      where: { learnerId, sourceType: { notIn: ["QUEST", "CHALLENGE"] }, createdAt: { gte: from, lte: to } },
+      _sum: { points: true },
+    }),
+  ]);
+  return { passedActivities: passed.length, completedLessons: lessons, xpEarned: xp._sum.points ?? 0 };
+}

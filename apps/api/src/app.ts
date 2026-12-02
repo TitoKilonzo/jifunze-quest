@@ -15,6 +15,7 @@ import { publicOutline } from "./modules/curriculum/curriculum.service";
 import { authRoutes } from "./modules/auth/auth.routes";
 import { learnerRoutes } from "./modules/learning/learner.routes";
 import { teacherRoutes, parentRoutes } from "./modules/schools/schools.routes";
+import { teacherChallengeRoutes } from "./modules/gamification/challenge.routes";
 import { curriculumAdminRoutes } from "./modules/curriculum/curriculum.routes";
 import { aiAdminRoutes } from "./modules/ai/ai.routes";
 import { userAdminRoutes } from "./modules/users/users.routes";
@@ -85,6 +86,7 @@ export function createApp() {
   v1.use("/auth", authRoutes);
   v1.use("/learner", learnerRoutes);
   v1.use("/teacher", teacherRoutes);
+  v1.use("/teacher", teacherChallengeRoutes);
   v1.use("/parent", parentRoutes);
   v1.use("/admin", admin);
   v1.use("/notifications", notificationRoutes);

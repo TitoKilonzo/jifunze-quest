@@ -398,6 +398,12 @@ paths:
         summary: "LEARNER: every badge with earned state and progress. Rules come from badges.criteria. Awards any newly met badge once",
         responses: { "200": { description: "{ achievements: [{ code, name, description, earned, awardedAt, progress: { current, target } }], newlyEarned }" } },
       }
+  /learner/challenges:
+    get:
+      {
+        summary: "LEARNER: challenges set for the learner's classrooms, with server-calculated progress. Completes a met challenge once while it is running and pays its XP once",
+        responses: { "200": { description: "{ challenges: [{ id, title, description, startsAt, endsAt, state, completed, completedAt, progress, rewardXp }], newlyCompleted }" } },
+      }
   /learner/quests:
     get:
       {
@@ -418,6 +424,27 @@ paths:
       }
   /teacher/classrooms:
     get: { summary: "TEACHER: own classrooms", responses: { "200": { description: "classrooms" } } }
+  /teacher/challenges:
+    post:
+      {
+        summary: "TEACHER: set a challenge for a classroom they teach. Body { classroomId, title, description, criteria, rewardXp, startsAt, endsAt }",
+        parameters: [{ $ref: "#/components/parameters/csrf" }],
+        responses: { "201": { description: "challenge" }, "400": { description: "Bad input or dates" }, "404": { description: "Not your classroom" } },
+      }
+  /teacher/classrooms/{classroomId}/challenges:
+    get:
+      {
+        summary: "TEACHER: challenges for a classroom they teach, with how many learners finished",
+        parameters: [{ name: classroomId, in: path, required: true, schema: { type: string } }],
+        responses: { "200": { description: "challenges" }, "404": { description: "Not your classroom" } },
+      }
+  /teacher/challenges/{id}/results:
+    get:
+      {
+        summary: "TEACHER: each learner's progress on one challenge in their own classroom",
+        parameters: [{ $ref: "#/components/parameters/id" }],
+        responses: { "200": { description: "results" }, "404": { description: "Not your challenge" } },
+      }
   /teacher/learners/{learnerId}/report:
     get:
       {

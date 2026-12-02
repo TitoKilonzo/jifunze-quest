@@ -8,6 +8,7 @@ import { startAttempt, submitAttempt } from "../assessments/assessment.service";
 import { getLearnerReport } from "../progress/progress.service";
 import { askTutor } from "../ai/ai.service";
 import { listAchievements, listQuests } from "../gamification/gamification.service";
+import { listLearnerChallenges } from "../gamification/challenges.service";
 import * as learning from "./learning.service";
 
 export const learnerRoutes = Router();
@@ -38,6 +39,9 @@ learnerRoutes.post("/lessons/:id/tutor", async (req, res) => {
 });
 learnerRoutes.get("/achievements", async (req, res) => {
   res.json(await listAchievements(req.auth!.userId));
+});
+learnerRoutes.get("/challenges", async (req, res) => {
+  res.json(await listLearnerChallenges(req.auth!.userId));
 });
 learnerRoutes.get("/quests", async (req, res) => {
   res.json(await listQuests(req.auth!.userId));
