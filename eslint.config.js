@@ -13,6 +13,8 @@ export default tseslint.config(
     },
   },
   { files: ["apps/web/**/*.tsx", "apps/web/**/*.ts"], plugins: { "react-hooks": hooks }, rules: hooks.configs.recommended.rules },
+  // JQ-111: API code logs through infrastructure/logging/logger (redaction, request IDs), not console.
+  { files: ["apps/api/src/**/*.ts"], rules: { "no-console": "error" } },
   // Tests read loosely typed HTTP responses.
   { files: ["**/tests/**", "e2e/**"], rules: { "@typescript-eslint/no-explicit-any": "off" } },
 );

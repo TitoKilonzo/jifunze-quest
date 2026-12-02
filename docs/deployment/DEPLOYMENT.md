@@ -8,4 +8,6 @@
 6. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM` on the API service to enable password reset email. Use the credentials from your SMTP provider; never commit them. The reset email link uses the first origin in `WEB_ORIGIN`.
 7. For private media, configure `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT` (for S3-compatible providers such as R2 or MinIO), `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and `S3_FORCE_PATH_STYLE` on the API service. Keep public bucket access disabled; the API verifies uploads and issues short-lived read URLs only to authorized learners.
 
+8. Logs and errors: the API writes one JSON line per request and per failure to stdout, so the Render log stream is the single place to look. Search for `"level":"error"`; a user who reports a problem can quote the reference shown in the error message, which is the `requestId` on the matching lines. Set `LOG_LEVEL` (`debug`, `info`, `warn`, `error`, `silent`) to change the volume; the default is `info`. No external monitoring service is connected yet, so alerting is still manual.
+
 The API runs TypeScript with `tsx` (a runtime dependency); there is no separate API compile step.

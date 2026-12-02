@@ -1,5 +1,6 @@
 import type { AIProvider } from "../../infrastructure/ai-providers/types";
 import { AppError } from "../../shared/errors";
+import { logger, serializeError } from "../../infrastructure/logging/logger";
 
 /** Try each provider in the route order; fall back when one fails. */
 export async function withFallback<T>(
@@ -13,7 +14,8 @@ export async function withFallback<T>(
     try {
       return { result: await call(provider), provider };
     } catch (err) {
-      console.warn(`[ai] provider ${name} failed:`, err instanceof Error ? err.message : "unknown");
+      // Provider error messages can echo the prompt, so only the error type and code are logged.
+      logger.warn("AI provider failed", { provider: name, error: serializeError(err) });
     }
   }
   throw new AppError(503, "AI_UNAVAILABLE", "The helper is not available right now. Please try again later.");

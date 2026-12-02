@@ -840,3 +840,118 @@ input[type="checkbox"] {
     transform: none;
   }
 }
+
+/*
+ * Learner subjects (JQ-702). Motion rules: transform and opacity only, 300 ms at most, ease-out.
+ * Pass and not-yet are shown with words and border style, never with green or yellow.
+ */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+.subject-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+.subject-tile {
+  display: block;
+  height: 100%;
+  color: var(--color-ink);
+  text-decoration: none;
+  transition: transform 160ms var(--ease-out);
+}
+.subject-tile:active {
+  transform: scale(0.98);
+}
+@media (hover: hover) and (pointer: fine) {
+  .subject-tile:hover {
+    transform: translateY(-2px);
+    border-color: var(--color-racing);
+  }
+  .subject-tile:active {
+    transform: scale(0.98);
+  }
+}
+.progress-track {
+  display: block;
+  height: 0.6rem;
+  overflow: hidden;
+  border: 2px solid var(--color-ink);
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+.progress-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--color-racing);
+  transform-origin: left center;
+  animation: progress-in 300ms var(--ease-out) both;
+}
+.lesson-row {
+  display: flex;
+  min-height: 2.75rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  border: 2px solid var(--color-glacier);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  padding: 0.5rem 0.9rem;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.lesson-row[data-state="completed"] {
+  border-style: solid;
+  border-color: var(--color-ink);
+}
+.lesson-row[data-state="started"] {
+  border-style: dashed;
+  border-color: var(--color-ink);
+}
+.lesson-row[data-state="new"] {
+  border-style: dotted;
+}
+.lesson-row:hover {
+  background: var(--color-glacier-soft);
+}
+.lesson-state {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.enter {
+  animation: enter 220ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes progress-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .enter {
+    animation: fade-in 150ms ease both;
+    animation-delay: 0ms;
+  }
+  .progress-fill {
+    animation: none;
+  }
+  .subject-tile,
+  .subject-tile:hover,
+  .subject-tile:active {
+    transform: none;
+    transition: none;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}

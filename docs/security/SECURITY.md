@@ -12,6 +12,7 @@ This lists what the code does. It is **not** a security audit or a statement of 
 - Password reset uses random, single-use, 30-minute tokens stored only as hashes; successful resets revoke sessions. Reset requests use a generic response and are rate-limited.
 - Media uploads are admin-only, private, size/MIME/signature checked, and require image alt text or an audio transcript. Learners receive short-lived media URLs only through grade-authorized lesson queries.
 - Answer keys never selected for learners; scores and XP ignore client values
+- Logging (JQ-111): structured JSON lines with a request ID (`X-Request-Id`); sensitive keys redacted, query strings and id-like path segments removed, and error messages from Prisma, SMTP and AI providers are not logged (they can quote the data involved). `no-console` is enforced in `apps/api/src`.
 - AI: only lesson text and a redacted question are sent; drafts cannot publish themselves
 
 Tests cover a sample of these (sign-in required, cookie flag, roles, CSRF, origin, cross-user access, answer-key leak). They do not cover all of them.

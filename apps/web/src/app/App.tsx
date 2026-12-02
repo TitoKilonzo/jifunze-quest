@@ -5,6 +5,7 @@ import { LearnerDashboard, LearnerProgress } from "../features/learner/Dashboard
 import { LearnerQuests } from "../features/learner/Quests";
 import { LessonPlayer } from "../features/lessons/LessonPlayer";
 import { LearnerReportPage, TeacherDashboard } from "../features/teacher/Dashboard";
+import { ClassReports } from "../features/teacher/ClassReports";
 import { ParentDashboard } from "../features/parent/Dashboard";
 import { AdminCurriculum } from "../features/admin/Curriculum";
 import { AdminSchools } from "../features/admin/Schools";
@@ -58,6 +59,7 @@ export function App() {
             role="LEARNER"
             links={[
               ["/learner/dashboard", "Dashboard"],
+              ["/learner/subjects", "Subjects"],
               ["/learner/progress", "Progress"],
               ["/learner/quests", "Quests"],
               ["/learner/notifications", "Notifications"],
@@ -67,6 +69,8 @@ export function App() {
       >
         <Route path="dashboard" element={<LearnerDashboard />} />
         <Route path="lessons/:id" element={<LessonPlayer />} />
+        <Route path="subjects" element={<LearnerSubjects />} />
+        <Route path="subjects/:areaId" element={<LearnerSubject />} />
         <Route path="progress" element={<LearnerProgress />} />
         <Route path="quests" element={<LearnerQuests />} />
         <Route path="notifications" element={<Notifications />} />
@@ -93,12 +97,12 @@ export function App() {
       >
         <Route path="dashboard" element={<TeacherDashboard />} />
         <Route path="learners/:learnerId" element={<LearnerReportPage base="/teacher/learners" />} />
+        <Route path="reports" element={<ClassReports />} />
         <Route path="notifications" element={<Notifications />} />
         {stubs([
           ["classrooms", "Classroom management", "JQ-701", "Backend"],
           ["assignments", "Assignments", "JQ-703", "Backend"],
           ["assessments", "Reviewed assessments", "JQ-408", "Curriculum"],
-          ["reports", "Class reports", "JQ-704", "Frontend"],
         ])}
       </Route>
 
