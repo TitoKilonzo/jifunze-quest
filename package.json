@@ -15,9 +15,11 @@
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "pnpm --filter @jq/api seed",
+    "db:bootstrap": "pnpm --filter @jq/api bootstrap",
     "lint": "eslint .",
     "format": "prettier --write \"apps/**/*.{ts,tsx,css}\" \"packages/**/*.ts\" \"e2e/**/*.ts\"",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "staging:smoke": "node scripts/staging-smoke.mjs"
   },
   "prisma": {
     "schema": "prisma/schema.prisma"

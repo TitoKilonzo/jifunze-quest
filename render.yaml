@@ -26,7 +26,14 @@ services:
           property: connectionString
       - key: WEB_ORIGIN
         sync: false # set to this service's https origin; comma-separated origins are supported
+      # Render alone puts one proxy in front of the API. If Vercel also rewrites to this service,
+      # check the real value with `pnpm staging:smoke` (see docs/deployment/DEPLOYMENT.md).
       - key: TRUST_PROXY
         value: "1"
+      # No real AI vendor is approved for children yet (JQ-610, JQ-612): keep both routes on the mock.
+      - key: AI_ROUTE_TUTOR
+        value: mock
+      - key: AI_ROUTE_GENERATION
+        value: mock
       - key: VITE_CONTACT_EMAIL
         sync: false # optional, public address shown on the Contact page

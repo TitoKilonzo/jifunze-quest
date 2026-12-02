@@ -4,7 +4,7 @@ JQ-106,Project foundation,Password reset,Backend,P1,M,M1,M3,M3,,"Token is single
 JQ-107,Project foundation,List and search users,Backend,P1,S,M3,M1,M1,,Admin only; paginated; never returns password hashes.,To do
 JQ-108,Project foundation,Create accounts and assign roles,Backend,P0,M,M1,M3,M3,,Admin only; audit-logged; temporary password must be changed.,To do
 JQ-109,Project foundation,Learner sign-in without an email address,Backend,P0,M,M2,M2,M2,ADR-007,A young learner can sign in safely using a school-issued ID.,To do
-JQ-110,Project foundation,"Production bootstrap: roles, levels, badges and first admin",Lead,P0,S,M3,M1,M6,,A fresh production database gets reference data and one admin without the demo seed.,To do
+JQ-110,Project foundation,"Production bootstrap: roles, levels, badges and first admin",Lead,P0,S,M3,M1,M6,,A fresh production database gets reference data and one admin without the demo seed.,In progress
 JQ-111,Project foundation,"Structured logging, request IDs and error monitoring",QA & DevOps,P0,M,M2,M2,M6,,Errors are visible in one place; logs contain no passwords or children's text.,To do
 JQ-112,Project foundation,Shared UI package and component conventions,Frontend,P2,M,M2,M2,M6,,"Buttons, fields and cards come from packages/ui.",To do
 JQ-206,Curriculum engine,Competencies and values management,Curriculum,P1,M,M3,M4,M4,,Admin maps them to outcomes in a draft version only.,To do
@@ -38,7 +38,7 @@ JQ-705,User portals,"Teacher, parent and admin dashboard polish",Frontend,P1,M,M
 JQ-707,User portals,Aggregated platform analytics,QA & DevOps,P2,M,M3,M4,M6,,No individual child can be identified.,To do
 JQ-708,User portals,Notifications and preferences,Backend,P2,M,M1,M3,M3,,Users control what they receive.,To do
 JQ-710,User portals,Send Contact messages from the site,Backend,P2,M,M2,M1,M3,JQ-805,"Messages are rate-limited, spam-protected and stored or delivered under an agreed retention rule.",To do
-JQ-801,Production readiness,Deploy staging (Vercel + Render + PostgreSQL),QA & DevOps,P0,M,M3,M1,M6,JQ-110,Staging runs the Release 1 journey; req.ip is correct behind the proxy.,To do
+JQ-801,Production readiness,Deploy staging (Vercel + Render + PostgreSQL),QA & DevOps,P0,M,M3,M1,M6,JQ-110,Staging runs the Release 1 journey; req.ip is correct behind the proxy.,In progress
 JQ-802,Production readiness,Wider test coverage and cross-module integration,QA & DevOps,P0,L,M2,M2,M2,,Each new endpoint has authorisation tests.,To do
 JQ-803,Production readiness,Accessibility and low-bandwidth testing,Frontend,P0,M,M2,M2,M2,,Keyboard and screen-reader pass; tested on a slow connection and PWA plan recorded (ADR-009).,To do
 JQ-804,Production readiness,Security and performance testing,QA & DevOps,P0,L,M3,M4,M6,,No unapproved critical findings.,To do
@@ -46,4 +46,4 @@ JQ-805,Production readiness,"Child data protection: consent, retention, deletion
 JQ-806,Production readiness,Content reporting and moderation,Backend,P1,M,M1,M3,M3,,Users can report content; admins can act.,To do
 JQ-807,Production readiness,Database backup and restore drill,QA & DevOps,P0,S,M3,M2,M2,JQ-801,A restore is performed and timed.,To do
 JQ-808,Production readiness,User acceptance testing and demonstration,Lead,P0,M,M1,M1,M6,JQ-802,Teachers walk through the journey and issues are logged.,To do
-JQ-809,Production readiness,"Review and approve architecture, ERD, API and ADRs; set up the project board",Lead,P0,S,M1,M1,M1,,Team agrees; ADR status changes to Accepted.,To do
+JQ-809,Production readiness,"Review and approve architecture, ERD, API and ADRs; set up the project board",Lead,P0,S,M1,M1,M1,,Team agrees; ADR status changes to Accepted.,In progress

@@ -4,7 +4,7 @@
 
 | # | Milestone | Status |
 |---|---|---|
-| 1 | Approve system architecture | To do (team) |
+| 1 | Approve system architecture | In progress: review pack ready (`docs/reviews/JQ-809_DESIGN_REVIEW.md`), awaiting team sign-off |
 | 2 | Approve database ERD | To do (team) |
 | 3 | Approve module contracts and API conventions | To do (team) |
 | 4 | Create architecture decision records | **Done** (status: proposed) |
@@ -26,7 +26,7 @@
 | 20 | Build teacher and parent portals | Partial |
 | 21 | Complete automated tests | Partial |
 | 22 | Verify security and child protection | To do |
-| 23 | Deploy staging application | To do |
+| 23 | Deploy staging application | In progress: config, runbook and smoke test ready (JQ-801); not yet deployed |
 | 24 | Conduct end-to-end demonstration | To do (team) |
 
 ## Suggested order (relative weeks from kickoff)
