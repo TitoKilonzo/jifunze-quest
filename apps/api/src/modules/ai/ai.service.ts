@@ -10,6 +10,7 @@ import { firstProvider, withFallback } from "./orchestrator";
 import { reserveTutorSlot } from "./limits";
 import { estimateCost, modelKey, parsePricing } from "./pricing";
 import { moderateInput, moderateOutput, redact } from "./safety";
+import { SUMMARY_PROMPT, checkSummary, summaryUserPrompt } from "./summary";
 
 const registry = buildRegistry();
 
@@ -145,6 +146,33 @@ export async function generateQuestionDraft(outcomeId: string) {
       modelId: model.id,
       promptVersion: `question-generator@${PROMPTS.questions.version}`,
       content: { outcomeId, ...result.data },
+    },
+  });
+}
+
+/**
+ * JQ-607: summarise a lesson for a teacher to review. The result is always saved as DRAFT and nothing
+ * here can show it to learners. A summary that fails the safety check is not saved.
+ */
+export async function generateLessonSummary(lessonId: string) {
+  const lesson = await prisma.lesson.findUnique({ where: { id: lessonId }, select: { title: true, content: true } });
+  if (!lesson) throw new AppError(404, "NOT_FOUND", "Lesson not found");
+  await ensurePromptVersion(SUMMARY_PROMPT);
+  const { result, provider } = await withFallback(registry, env.AI_ROUTE_GENERATION, (p) =>
+    p.generateText({ systemPrompt: SUMMARY_PROMPT.template, userPrompt: summaryUserPrompt(lesson) }),
+  );
+  const model = await modelRecord(provider);
+  await logUsage(model.id, result);
+  const checked = checkSummary(result.content);
+  if (!checked.ok) {
+    logger.warn("AI safety: lesson summary rejected", { category: checked.reason });
+    throw new AppError(422, "SUMMARY_REJECTED", "The summary could not be used. Please try again.");
+  }
+  return prisma.aiGeneration.create({
+    data: {
+      modelId: model.id,
+      promptVersion: `${SUMMARY_PROMPT.name}@${SUMMARY_PROMPT.version}`,
+      content: { kind: "lesson-summary", lessonId, summary: checked.text },
     },
   });
 }

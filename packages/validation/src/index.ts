@@ -129,6 +129,7 @@ export type SubmittedResponse = z.infer<typeof submitAttemptSchema>["responses"]
 
 export const tutorSchema = z.object({ question: z.string().trim().min(2).max(300) });
 export const generateSchema = z.object({ outcomeId: id });
+export const summarizeSchema = z.object({ lessonId: id });
 export const reviewSchema = z.object({ decision: z.enum(["APPROVED", "REJECTED"]) });
 
 // ---------- Curriculum import ----------

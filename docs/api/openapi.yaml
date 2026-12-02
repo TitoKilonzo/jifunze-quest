@@ -527,6 +527,13 @@ paths:
         parameters: [{ $ref: "#/components/parameters/csrf" }],
         responses: { "201": { description: "generation" } },
       }
+  /admin/ai/lesson-summaries:
+    post:
+      {
+        summary: "ADMIN: summarise a lesson into a DRAFT for review (approve or reject with the generations review route). Body { lessonId }",
+        parameters: [{ $ref: "#/components/parameters/csrf" }],
+        responses: { "201": { description: "generation" }, "404": { description: "Lesson not found" }, "422": { description: "Summary failed the safety check" }, "503": { description: "No AI provider available" } },
+      }
   /admin/ai/generations/{id}/review:
     post:
       {

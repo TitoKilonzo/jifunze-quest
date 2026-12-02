@@ -45,5 +45,5 @@ Evasion handled: upper/lower case, zero-width characters, accents, leetspeak
 - Self-harm is blocked and redirected, but nobody is notified yet. Decide with the
   lead whether a teacher or guardian alert is needed (children's data: needs
   review from both reviewers).
-- Question generation (`generateQuestionDraft`) and the future teacher assistant
-  (JQ-608) and lesson summaries (JQ-607) are not yet covered.
+- Lesson summaries (JQ-607) are checked with the output rules before they are saved as drafts.
+  Question generation (`generateQuestionDraft`) and the future teacher assistant (JQ-608) are not yet covered.
