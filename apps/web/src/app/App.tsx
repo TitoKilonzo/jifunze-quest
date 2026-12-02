@@ -3,6 +3,7 @@ import { RoleLayout } from "../layouts/RoleLayout";
 import { ChangePassword, ForgotPassword, ResetPassword, SignIn, SignUp } from "../features/auth/SignIn";
 import { LearnerDashboard, LearnerProgress } from "../features/learner/Dashboard";
 import { LearnerQuests } from "../features/learner/Quests";
+import { LearnerSubject, LearnerSubjects } from "../features/learner/Subjects";
 import { LessonPlayer } from "../features/lessons/LessonPlayer";
 import { LearnerReportPage, TeacherDashboard } from "../features/teacher/Dashboard";
 import { ClassReports } from "../features/teacher/ClassReports";

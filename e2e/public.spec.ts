@@ -48,6 +48,103 @@ test("the phone menu opens, navigates and closes", async ({ page }) => {
   }
 });
 
+test("learner dashboard shows real progress and keeps the mobile sidebar usable", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", (route) =>
+    route.fulfill({
+      status: 200,
+      json: {
+        user: { id: "learner-1", displayName: "Test Learner", roles: ["LEARNER"], mustChangePassword: false },
+        csrfToken: "test-csrf",
+      },
+    }),
+  );
+  await page.route("**/api/v1/learner/curriculum", (route) =>
+    route.fulfill({
+      status: 200,
+      json: {
+        grades: [
+          {
+            level: 3,
+            curriculumVersion: { name: "CBC", version: "1", sourceNote: "" },
+            learningAreas: [
+              {
+                id: "area-1",
+                name: "Mathematics",
+                strands: [
+                  {
+                    title: "Numbers",
+                    subStrands: [
+                      {
+                        title: "Counting",
+                        outcomes: [
+                          {
+                            id: "outcome-1",
+                            code: "M1",
+                            description: "Count objects",
+                            lessons: [{ id: "lesson-1", title: "Count together" }],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/v1/learner/progress", (route) =>
+    route.fulfill({
+      status: 200,
+      json: {
+        learner: { id: "learner-1", displayName: "Test Learner" },
+        totalXp: 250,
+        level: "Explorer",
+        nextLevel: null,
+        badges: [],
+        lessons: [{ id: "lesson-1", title: "Count together", status: "COMPLETED" }],
+        mastery: [],
+        results: [],
+      },
+    }),
+  );
+  await page.route("**/api/v1/learner/quests", (route) =>
+    route.fulfill({
+      status: 200,
+      json: {
+        quests: [
+          {
+            id: "quest-1",
+            title: "Daily practice",
+            description: "Complete a learning activity.",
+            status: "ASSIGNED",
+            progress: { current: 1, target: 3, percent: 33 },
+            rewardXp: 20,
+          },
+        ],
+      },
+    }),
+  );
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/learner/dashboard");
+  await expect(page.getByRole("heading", { name: "Welcome back, Test!" })).toBeVisible();
+  await expect(page.getByText("250", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Current quest" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
+  await page.getByText("Browse lessons", { exact: true }).click();
+  await expect(page.getByText("Count together")).toBeVisible();
+
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const navigation = page.getByRole("navigation", { name: "Dashboard" });
+  await navigation.getByRole("link", { name: "Subjects" }).click();
+  await expect(page).toHaveURL(/\/learner\/subjects$/);
+  await expect(page.getByRole("heading", { name: "My subjects" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open navigation" })).toHaveAttribute("aria-expanded", "false");
+});
+
 test("registration redirects to sign-in without signing the user in", async ({ page }) => {
   await page.route("**/api/v1/auth/register", async (route) => {
     await route.fulfill({

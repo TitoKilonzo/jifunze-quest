@@ -79,6 +79,11 @@ const icons: Record<string, ReactNode> = {
       <path d="M4 20V4M4 20h17M8 16v-4M13 16V7M18 16v-7" />
     </>
   ),
+  notifications: (
+    <>
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+    </>
+  ),
   "reviewed assessments": (
     <>
       <path d="m5 12 4 4L19 6M12 3a9 9 0 1 0 9 9" />
@@ -132,56 +137,94 @@ export function RoleLayout({ role, links }: { role: Role; links: [string, string
     .map((part) => part[0] ?? "")
     .join("")
     .toUpperCase();
+  const activeLink = links.find(([to]) => pathname === to || pathname.startsWith(`${to}/`));
+  const pageTitle = pathname.endsWith("/dashboard") ? "Dashboard" : (activeLink?.[1] ?? "Dashboard");
+  const notificationsLink = links.find(([, label]) => label.toLowerCase() === "notifications");
+  const workspaceCaption: Record<Role, string> = {
+    LEARNER: "YOUR LEARNING SPACE",
+    TEACHER: "TEACHER WORKSPACE",
+    PARENT: "FAMILY SPACE",
+    ADMIN: "ADMINISTRATION",
+  };
 
   return (
-    <>
-      <header className="role-header">
-        <div className="role-header-inner">
-          <Link className="role-brand" to={homeFor(user.roles)}>
-            Jifunze <span>Quest</span>
-          </Link>
-          <button
-            type="button"
-            className="role-menu-toggle"
-            aria-expanded={menuOpen}
-            aria-controls="role-navigation"
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <svg
-              aria-hidden="true"
-              focusable="false"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeWidth="2"
+    <div className="role-shell">
+      <a href="#role-main" className="role-skip-link">
+        Skip to content
+      </a>
+      <aside id="role-navigation" className={`role-sidebar${menuOpen ? " is-open" : ""}`}>
+        <Link className="role-brand" to={homeFor(user.roles)} onClick={() => setMenuOpen(false)}>
+          Jifunze <span>Quest</span>
+        </Link>
+        <p className="role-sidebar-caption">{workspaceCaption[role]}</p>
+        <nav className="role-nav" aria-label="Dashboard">
+          {links.map(([to, label]) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) =>
+                `role-nav-link${isActive || (to === "/admin/curriculum" && pathname === "/admin/dashboard") ? " is-active" : ""}`
+              }
+              onClick={() => setMenuOpen(false)}
             >
-              {menuOpen ? <path d="m6 6 12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
-            </svg>
-            <span>{menuOpen ? "Close" : "Menu"}</span>
-          </button>
-          <div id="role-navigation" className={`role-header-content${menuOpen ? " is-open" : ""}`}>
-            <nav className="role-nav" aria-label="Dashboard">
-              {links.map(([to, label]) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  className={({ isActive }) =>
-                    `role-nav-link${isActive || (to === "/admin/curriculum" && pathname === "/admin/dashboard") ? " is-active" : ""}`
-                  }
-                  onClick={() => setMenuOpen(false)}
-                >
-                  <NavigationIcon label={label} />
-                  <span>{label}</span>
-                </NavLink>
-              ))}
-            </nav>
+              <NavigationIcon label={label} />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <div className="role-sidebar-footer">
+          <span className="role-sidebar-footer-mark" aria-hidden="true">
+            ✦
+          </span>
+          <span>Learn. Play. Discover. Grow.</span>
+        </div>
+      </aside>
+      <div className="role-main-column">
+        <header className="role-header">
+          <div className="role-header-inner">
+            <button
+              type="button"
+              className="role-menu-toggle"
+              aria-expanded={menuOpen}
+              aria-controls="role-navigation"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <svg
+                aria-hidden="true"
+                focusable="false"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeWidth="2"
+              >
+                {menuOpen ? <path d="m6 6 12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+              </svg>
+              <span className="sr-only">{menuOpen ? "Close navigation" : "Open navigation"}</span>
+            </button>
+            <div className="role-page-heading">
+              <h1>{pageTitle}</h1>
+              <p>{role.charAt(0) + role.slice(1).toLowerCase()} workspace</p>
+            </div>
             <div className="role-account">
+              {notificationsLink && (
+                <Link
+                  className="role-notifications-link"
+                  to={notificationsLink[0]}
+                  aria-label="Notifications"
+                  title="Notifications"
+                >
+                  <NavigationIcon label="notifications" />
+                </Link>
+              )}
               <span className="role-user-name">
                 <span className="role-user-avatar" aria-hidden="true">
                   {initials}
                 </span>
-                <span>{user.displayName}</span>
+                <span className="role-user-details">
+                  <strong>{user.displayName}</strong>
+                  <small>{role.charAt(0) + role.slice(1).toLowerCase()}</small>
+                </span>
               </span>
               <button
                 type="button"
@@ -192,11 +235,11 @@ export function RoleLayout({ role, links }: { role: Role; links: [string, string
               </button>
             </div>
           </div>
-        </div>
-      </header>
-      <main className="mx-auto max-w-4xl p-4">
-        <Outlet />
-      </main>
-    </>
+        </header>
+        <main id="role-main" className="role-content">
+          <Outlet />
+        </main>
+      </div>
+    </div>
   );
 }
