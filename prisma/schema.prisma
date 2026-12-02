@@ -145,6 +145,7 @@ model User {
   quests                    QuestAssignment[]
   aiInteractions            AiInteraction[]
   aiReviews                 AiReview[]
+  lessonReviews             LessonReview[]
   auditLogs                 AuditLog[]
   notifications             Notification[]
   notificationPreference    NotificationPreference?
@@ -389,9 +390,24 @@ model Lesson {
   outcome    LearningOutcome  @relation(fields: [outcomeId], references: [id], onDelete: Cascade)
   activities Activity[]
   progress   LessonProgress[]
+  reviews    LessonReview[]
 
   @@index([outcomeId])
   @@map("lessons")
+}
+
+model LessonReview {
+  id         String         @id @default(cuid())
+  lessonId   String         @map("lesson_id")
+  reviewerId String         @map("reviewer_id")
+  decision   ReviewDecision
+  notes      String?
+  createdAt  DateTime       @default(now()) @map("created_at")
+  lesson     Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  reviewer   User           @relation(fields: [reviewerId], references: [id])
+
+  @@index([lessonId, createdAt])
+  @@map("lesson_reviews")
 }
 
 model Activity {

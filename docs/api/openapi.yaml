@@ -508,9 +508,40 @@ paths:
   /admin/curriculum/versions/{id}/publish:
     post:
       {
-        summary: "ADMIN: publish a draft",
+        summary: "ADMIN: publish a draft (every lesson in the draft must have an APPROVED review)",
         parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }],
-        responses: { "200": { description: "version" }, "409": { description: "Not a draft" } },
+        responses: { "200": { description: "version" }, "409": { description: "Not a draft or unapproved lessons remain" } },
+      }
+  /admin/curriculum/lessons:
+    get:
+      {
+        summary: "ADMIN: list lessons (defaulting to DRAFT versions) with their latest review status",
+        parameters: [{ name: versionId, in: query, schema: { type: string } }],
+        responses: { "200": { description: "lessons" } },
+      }
+  /admin/curriculum/lessons/{id}/review:
+    post:
+      {
+        summary: "ADMIN: record an APPROVED or REJECTED review for a lesson in a draft curriculum version",
+        parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }],
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [decision]
+                properties:
+                  decision: { type: string, enum: [APPROVED, REJECTED] }
+                  notes: { type: string, maxLength: 1000 }
+        responses:
+          {
+            "200": { description: "review" },
+            "400": { description: "Invalid input" },
+            "404": { description: "Lesson not found" },
+            "409": { description: "Lesson is not in a draft version" },
+          }
       }
   /admin/ai/usage:
     get:

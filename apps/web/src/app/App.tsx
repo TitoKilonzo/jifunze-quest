@@ -12,6 +12,7 @@ import { LearnerReportPage, TeacherDashboard } from "../features/teacher/Dashboa
 import { ClassReports } from "../features/teacher/ClassReports";
 import { ParentDashboard } from "../features/parent/Dashboard";
 import { AdminCurriculum } from "../features/admin/Curriculum";
+import { AdminContentApproval } from "../features/admin/ContentApproval";
 import { AdminSchools } from "../features/admin/Schools";
 import { AdminUsers } from "../features/admin/Users";
 import { ContentReports } from "../features/admin/ContentReports";
@@ -140,6 +141,7 @@ export function App() {
             role="ADMIN"
             links={[
               ["/admin/curriculum", "Curriculum"],
+              ["/admin/content", "Content approval"],
               ["/admin/media", "Media library"],
               ["/admin/users", "Users"],
               ["/admin/notifications", "Notifications"],
@@ -152,13 +154,13 @@ export function App() {
       >
         <Route path="dashboard" element={<AdminCurriculum />} />
         <Route path="curriculum" element={<AdminCurriculum />} />
+        <Route path="content" element={<AdminContentApproval />} />
         <Route path="media" element={<AdminMediaLibrary />} />
         <Route path="schools" element={<AdminSchools />} />
         <Route path="users" element={<AdminUsers />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="reports" element={<ContentReports />} />
         {stubs([
-          ["content", "Content approval", "JQ-208", "Curriculum"],
           ["ai-management", "AI management", "JQ-609", "AI & Gamification"],
           ["analytics", "Analytics", "JQ-707", "QA & DevOps"],
         ])}
