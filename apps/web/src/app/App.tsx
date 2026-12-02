@@ -3,6 +3,7 @@ import { RoleLayout } from "../layouts/RoleLayout";
 import { ChangePassword, ForgotPassword, ResetPassword, SignIn, SignUp } from "../features/auth/SignIn";
 import { LearnerDashboard, LearnerProgress } from "../features/learner/Dashboard";
 import { LearnerQuests } from "../features/learner/Quests";
+import { LearnerAchievements } from "../features/learner/Achievements";
 import { LearnerSubject, LearnerSubjects } from "../features/learner/Subjects";
 import { LessonPlayer } from "../features/lessons/LessonPlayer";
 import { LearnerReportPage, TeacherDashboard } from "../features/teacher/Dashboard";
@@ -63,6 +64,7 @@ export function App() {
               ["/learner/subjects", "Subjects"],
               ["/learner/progress", "Progress"],
               ["/learner/quests", "Quests"],
+              ["/learner/achievements", "Achievements"],
               ["/learner/notifications", "Notifications"],
             ]}
           />
@@ -74,11 +76,11 @@ export function App() {
         <Route path="subjects/:areaId" element={<LearnerSubject />} />
         <Route path="progress" element={<LearnerProgress />} />
         <Route path="quests" element={<LearnerQuests />} />
+        <Route path="achievements" element={<LearnerAchievements />} />
         <Route path="notifications" element={<Notifications />} />
         {stubs([
           ["subjects", "Subjects", "JQ-702", "Frontend"],
           ["practice", "Practice", "JQ-310", "Curriculum"],
-          ["achievements", "Achievements", "JQ-506", "AI & Gamification"],
         ])}
       </Route>
 

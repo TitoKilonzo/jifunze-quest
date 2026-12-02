@@ -94,3 +94,13 @@ export interface QuestSummary {
   progress: { current: number; target: number; percent: number };
   rewardXp: number;
 }
+
+/** JQ-506: a badge as the learner sees it. Rules live in Badge.criteria; the server decides what is earned. */
+export interface AchievementSummary {
+  code: string;
+  name: string;
+  description: string;
+  earned: boolean;
+  awardedAt: string | null;
+  progress: { current: number; target: number };
+}

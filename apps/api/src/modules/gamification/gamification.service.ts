@@ -1,25 +1,18 @@
 import { prisma, type Tx } from "../../infrastructure/database/prisma";
 import { evaluateQuest, type LearnerStats } from "./quests";
+import { evaluateBadge, type BadgeStats } from "./badges";
 
 /** Only the server calls this, and only after server-side grading. */
-export async function rewardPassedActivity(
-  tx: Tx,
-  input: { learnerId: string; activityId: string; points: number; score: number },
-) {
-  const { learnerId, activityId, points, score } = input;
+export async function rewardPassedActivity(tx: Tx, input: { learnerId: string; activityId: string; points: number }) {
+  const { learnerId, activityId, points } = input;
   // The unique (learner, sourceType, sourceId) constraint makes this once-only.
   const xp = await tx.xpTransaction.createMany({
     data: [{ learnerId, sourceType: "ACTIVITY", sourceId: activityId, points }],
     skipDuplicates: true,
   });
 
-  const earned = ["FIRST_QUEST", ...(score === 100 ? ["PERFECT_SCORE"] : [])];
-  const badges = await tx.badge.findMany({ where: { code: { in: earned } } });
-  const newBadges: string[] = [];
-  for (const badge of badges) {
-    const added = await tx.learnerBadge.createMany({ data: [{ learnerId, badgeId: badge.id }], skipDuplicates: true });
-    if (added.count) newBadges.push(badge.name);
-  }
+  // JQ-506: which badges are earned is decided by each badge's own rule, not by a list of codes here.
+  const newBadges = await awardEarnedBadges(tx, learnerId);
   return { xpAwarded: xp.count ? points : 0, newBadges };
 }
 
@@ -44,8 +37,8 @@ export async function gamificationSummary(learnerId: string) {
   };
 }
 
-async function learnerStats(tx: Tx, learnerId: string): Promise<LearnerStats> {
-  const [passed, lessons, xp] = await Promise.all([
+async function learnerStats(tx: Tx, learnerId: string): Promise<LearnerStats & BadgeStats> {
+  const [passed, lessons, xp, quests, best] = await Promise.all([
     tx.assessmentAttempt.findMany({
       where: { learnerId, result: { is: { passed: true } } },
       select: { activityId: true },
@@ -54,8 +47,16 @@ async function learnerStats(tx: Tx, learnerId: string): Promise<LearnerStats> {
     tx.lessonProgress.count({ where: { learnerId, completionStatus: "COMPLETED" } }),
     // Quest rewards are left out so finishing one quest can never help finish another.
     tx.xpTransaction.aggregate({ where: { learnerId, sourceType: { not: "QUEST" } }, _sum: { points: true } }),
+    tx.questAssignment.count({ where: { learnerId, status: "COMPLETED" } }),
+    tx.assessmentResult.aggregate({ where: { passed: true, attempt: { is: { learnerId } } }, _max: { score: true } }),
   ]);
-  return { passedActivities: passed.length, completedLessons: lessons, xpEarned: xp._sum.points ?? 0 };
+  return {
+    passedActivities: passed.length,
+    completedLessons: lessons,
+    xpEarned: xp._sum.points ?? 0,
+    questsCompleted: quests,
+    bestScore: best._max.score ?? 0,
+  };
 }
 
 /**
@@ -112,3 +113,50 @@ export async function syncQuests(tx: Tx, learnerId: string) {
 }
 
 export const listQuests = (learnerId: string) => prisma.$transaction((tx) => syncQuests(tx, learnerId));
+
+/** Awards every badge whose rule the learner now meets, once. Returns the names of new badges. */
+export async function awardEarnedBadges(tx: Tx, learnerId: string): Promise<string[]> {
+  const [badges, owned, stats] = await Promise.all([
+    tx.badge.findMany({ orderBy: { name: "asc" } }),
+    tx.learnerBadge.findMany({ where: { learnerId }, select: { badgeId: true } }),
+    learnerStats(tx, learnerId),
+  ]);
+  const have = new Set(owned.map((o) => o.badgeId));
+  const newBadges: string[] = [];
+  for (const badge of badges) {
+    if (have.has(badge.id)) continue;
+    if (!evaluateBadge(badge.criteria, stats)?.met) continue;
+    // The (learner, badge) primary key makes this once-only even if two requests race.
+    const added = await tx.learnerBadge.createMany({ data: [{ learnerId, badgeId: badge.id }], skipDuplicates: true });
+    if (added.count) newBadges.push(badge.name);
+  }
+  return newBadges;
+}
+
+/** The achievements screen: every badge, whether it is earned, and progress towards the rest. */
+export const listAchievements = (learnerId: string) =>
+  prisma.$transaction(async (tx) => {
+    await syncQuests(tx, learnerId); // so quest-based badges are up to date
+    const newlyEarned = await awardEarnedBadges(tx, learnerId);
+    const [badges, owned, stats] = await Promise.all([
+      tx.badge.findMany({ orderBy: { name: "asc" } }),
+      tx.learnerBadge.findMany({ where: { learnerId } }),
+      learnerStats(tx, learnerId),
+    ]);
+    const awardedAt = new Map(owned.map((o) => [o.badgeId, o.awardedAt]));
+    const achievements = [];
+    for (const badge of badges) {
+      const progress = evaluateBadge(badge.criteria, stats);
+      if (!progress) continue; // unreadable rule: hide it rather than guess
+      const earnedAt = awardedAt.get(badge.id);
+      achievements.push({
+        code: badge.code,
+        name: badge.name,
+        description: progress.description,
+        earned: Boolean(earnedAt),
+        awardedAt: earnedAt ?? null,
+        progress: { current: progress.current, target: progress.target },
+      });
+    }
+    return { achievements, newlyEarned };
+  });

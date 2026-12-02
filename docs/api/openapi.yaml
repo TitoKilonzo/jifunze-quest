@@ -392,6 +392,12 @@ paths:
         }
   /learner/progress:
     get: { summary: "LEARNER: own report", responses: { "200": { description: "report" } } }
+  /learner/achievements:
+    get:
+      {
+        summary: "LEARNER: every badge with earned state and progress. Rules come from badges.criteria. Awards any newly met badge once",
+        responses: { "200": { description: "{ achievements: [{ code, name, description, earned, awardedAt, progress: { current, target } }], newlyEarned }" } },
+      }
   /learner/quests:
     get:
       {
