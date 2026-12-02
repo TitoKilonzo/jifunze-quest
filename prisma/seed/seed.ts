@@ -3,6 +3,7 @@ import { curriculumImportSchema } from "../../packages/validation/src/index";
 import { prisma } from "../../apps/api/src/infrastructure/database/prisma";
 import { hashPassword } from "../../apps/api/src/modules/auth/auth.service";
 import { importCurriculum, publishVersion } from "../../apps/api/src/modules/curriculum/curriculum.service";
+import { ensureReferenceData } from "./reference-data";
 
 if (process.env.NODE_ENV === "production") throw new Error("The demo seed must never run in production.");
 const password = process.env.SEED_PASSWORD || "ChangeMe!123";
@@ -16,6 +17,7 @@ async function user(email: string, displayName: string, role: "LEARNER" | "TEACH
 }
 
 async function main() {
+  await ensureReferenceData(prisma);
   const admin = await user("admin@jifunze.test", "Demo Admin", "ADMIN");
   const teacher = await user("teacher@jifunze.test", "Demo Teacher", "TEACHER");
   const learner = await user("learner@jifunze.test", "Amani Demo", "LEARNER");
@@ -32,18 +34,6 @@ async function main() {
   }
   await prisma.guardianRelationship.createMany({ data: [{ guardianId: parent.id, learnerId: learner.id, relationship: "Parent" }], skipDuplicates: true });
 
-  await prisma.level.createMany({
-    data: [{ name: "Explorer", xpThreshold: 0 }, { name: "Pathfinder", xpThreshold: 50 }, { name: "Trailblazer", xpThreshold: 150 }],
-    skipDuplicates: true,
-  });
-  await prisma.badge.createMany({
-    data: [
-      { code: "FIRST_QUEST", name: "First Step", criteria: { type: "passed_activity", count: 1 } },
-      { code: "PERFECT_SCORE", name: "Bright Star", criteria: { type: "score", value: 100 } },
-    ],
-    skipDuplicates: true,
-  });
-
   // Quest rules are data (see apps/api/src/modules/gamification/quests.ts). Create once, never overwrite.
   if ((await prisma.quest.count()) === 0) {
     await prisma.quest.createMany({
@@ -55,7 +45,6 @@ async function main() {
       ],
     });
   }
-
   // Import + publish only on an empty database, so re-seeding never replaces live content.
   if ((await prisma.curriculumVersion.count()) === 0) {
     const data = curriculumImportSchema.parse(JSON.parse(readFileSync(new URL("./content/grade1-demo.json", import.meta.url), "utf8")));

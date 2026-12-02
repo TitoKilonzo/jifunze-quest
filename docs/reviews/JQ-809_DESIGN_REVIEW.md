@@ -10,7 +10,7 @@ The documents were compared with the code (routes, `prisma/schema.prisma`, migra
 
 | Finding | Action |
 |---|---|
-| ERD listed 43 tables; the schema has 49. Missing: `password_reset_tokens`, `notifications`, `notification_preferences`, `content_reports`, `practical_evidence`, `media_assets`. | Added to `docs/database/erd.mmd` and `docs/database/ERD.md`. **`docs/database/erd.svg` is still the old picture**: regenerate it from `erd.mmd` (for example with `mmdc`) before approving the ERD. |
+| ERD listed 43 tables; the schema has 49. Missing: `password_reset_tokens`, `notifications`, `notification_preferences`, `content_reports`, `practical_evidence`, `media_assets`. | Added to `docs/database/erd.mmd` and `docs/database/ERD.md`; `docs/database/erd.svg` regenerated (relationships diagram, `mmdc`). Both Mermaid sources render without errors. |
 | `ARCHITECTURE.md` called `users` and `notifications` stubs, omitted `reports` and `media`, said object storage was only planned, and said audit logs covered only curriculum import and publish. | Table, diagram, hosting paragraph and known limits corrected. |
 | `openapi.yaml` documents 41 operations and every implemented route is covered. Unbuilt routes (501) are left out by design. | No change, except the new admin-only `GET /admin/diagnostics/request-ip` added for JQ-801. |
 | `.env.example` was referenced by the README and CI but missing. | Added. |

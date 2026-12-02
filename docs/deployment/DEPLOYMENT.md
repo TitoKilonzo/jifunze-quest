@@ -45,9 +45,35 @@ Staging is a **throwaway** environment. Use demo data only. Never load real chil
 3. In `apps/web/vercel.json` replace `REPLACE-WITH-YOUR-API.onrender.com` with the Render host.
 4. Set `WEB_ORIGIN` on Render to the Vercel origin, redeploy, then do section 5.
 
-## 4. Load the demo data (staging only)
+## 4. Load data
 
-There is no production bootstrap yet (JQ-110), and the demo seed refuses `NODE_ENV=production`, so seed from your own machine against the **throwaway** staging database:
+Two separate paths. Never mix them on one database.
+
+### 4a. Bootstrap a real database (production, or staging you intend to keep) (JQ-110)
+
+`pnpm db:bootstrap` creates the reference data (the four roles, levels and badges) and **one** administrator. No demo accounts, no demo content. It is safe to run again: it never creates a second administrator and never overwrites existing levels or badges.
+
+1. Get a one-time password of at least 12 characters, not the demo password, and an email you control. Keep it out of shell history:
+
+   ```bash
+   read -rs BOOTSTRAP_ADMIN_PASSWORD && export BOOTSTRAP_ADMIN_PASSWORD
+   ```
+
+2. Run it from the repository root against the target database (leave `NODE_ENV` unset on your laptop, or run it in a Render shell where `DATABASE_URL` is already set):
+
+   ```bash
+   DATABASE_URL="<connection string>" BOOTSTRAP_ADMIN_EMAIL="you@school.example" \
+   BOOTSTRAP_ADMIN_NAME="Your Name" pnpm db:bootstrap
+   ```
+
+3. Sign in with that email and password. The account **must change the password** before it can do anything else. The password is never printed and is stored only as an Argon2id hash. The action is recorded in the audit log as `BOOTSTRAP_ADMIN_CREATED`.
+4. Import and publish the verified curriculum from the Curriculum admin screen. The bootstrap does not load any content.
+
+If the command says an administrator already exists, nothing was created; use that account, or create more users from the admin screen.
+
+### 4b. Demo data (throwaway staging only)
+
+The demo seed refuses `NODE_ENV=production`, so seed from your own machine against the **throwaway** staging database:
 
 1. Copy the database's **external** connection string from the Render dashboard. If the connection is refused, try adding `?sslmode=require` (not yet tried here).
 2. Choose a strong `SEED_PASSWORD`. Do not use the default `ChangeMe!123` on a public host.
@@ -57,7 +83,7 @@ There is no production bootstrap yet (JQ-110), and the demo seed refuses `NODE_E
    DATABASE_URL="<external connection string>" SEED_PASSWORD="<strong password>" pnpm db:seed
    ```
 
-The seed creates roles, levels, badges, four demo accounts and the demo curriculum, and publishes it. Re-running it does not replace live content. Delete the staging database when you are finished with it.
+The seed creates the same reference data, four demo accounts and the demo curriculum, and publishes it. Re-running it does not replace live content. The smoke test and the Playwright journey need these demo accounts. Delete the staging database when you are finished with it.
 
 ## 5. Check the client address (`req.ip`)
 
