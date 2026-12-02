@@ -1,6 +1,6 @@
 # Database ERD
 
-Generated from `prisma/schema.prisma` (43 tables). The schema is the source of truth.
+Generated from `prisma/schema.prisma` (49 tables). The schema is the source of truth.
 
 - `erd.svg`: relationships (open in a browser and zoom).
 - `erd.mmd`: full diagram with every column (Mermaid source).
@@ -17,7 +17,7 @@ Generated from `prisma/schema.prisma` (43 tables). The schema is the source of t
 | `questions.answer_key` | Server only. Never selected for learner responses. |
 | Partial unique index: one open attempt per learner and activity | Stops parallel requests bypassing the retake limit. |
 
-**Still missing** (add with the ticket that needs it): assignments (JQ-703), notifications (JQ-708), parental consent (JQ-805), content reports (JQ-806).
+**Still missing** (add with the ticket that needs it): assignments (JQ-703), parental consent and retention (JQ-805). Added since the first version: `password_reset_tokens`, `notifications`, `notification_preferences`, `content_reports`, `practical_evidence`, `media_assets`.
 
 ## Relationships
 
@@ -70,4 +70,14 @@ erDiagram
     users ||--o{ ai_reviews : "reviewerId"
     ai_models ||--o{ ai_usage_logs : "modelId"
     users ||--o{ audit_logs : "actorId"
+    users ||--o{ password_reset_tokens : "userId"
+    users ||--o{ notifications : "userId"
+    users ||--o| notification_preferences : "userId"
+    users ||--o{ content_reports : "reporterId"
+    users ||--o{ content_reports : "moderatedById"
+    users ||--o{ practical_evidence : "learnerId"
+    users ||--o{ practical_evidence : "teacherId"
+    learning_outcomes ||--o{ practical_evidence : "outcomeId"
+    users ||--o{ media_assets : "uploadedById"
+    media_assets ||--o{ questions : "mediaAssetId"
 ```

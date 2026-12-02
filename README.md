@@ -71,9 +71,11 @@ Unfinished API routes that have been stubbed return `501` with a ticket ID. Unfi
 |---|---|
 | `pnpm dev` | Run web and API |
 | `pnpm lint` / `pnpm typecheck` | Code checks |
+| `pnpm db:bootstrap` | Reference data and the first administrator, without demo data. Needs `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_PASSWORD` (see `docs/deployment/DEPLOYMENT.md`) |
 | `pnpm test` | Unit and integration tests. Needs a migrated, seeded **development** database; it adds test users to it |
-| `pnpm test:e2e` | Browser test. Needs a **freshly** migrated and seeded database. First run: `pnpm exec playwright install chromium` |
+| `pnpm test:e2e` | Browser test. Needs a **freshly** migrated and seeded database. First run: `pnpm exec playwright install chromium`. Set `E2E_BASE_URL` to test a deployed site instead |
 | `pnpm build` | Production build of the web app |
+| `pnpm staging:smoke <url>` | HTTP checks against a deployed site (see `docs/deployment/DEPLOYMENT.md`) |
 | `pnpm db:migrate:dev --name x` | Create a migration after editing the schema |
 
 > **Migration warning:** the first migration has a hand-written partial index, `assessment_attempts_one_open`. Read every new migration before committing it and remove any `DROP INDEX` for it. A test checks that it exists.
@@ -86,6 +88,7 @@ apps/web        React + TypeScript + Tailwind
 packages/       shared-types, validation (Zod)
 prisma/         the only schema, migrations, seed and demo content
 e2e/            Playwright
+scripts/        Node scripts (staging smoke test, GitHub issue import)
 docs/           architecture, API, database, security, ADRs, backlog, team allocation, status
 ```
 
@@ -104,7 +107,7 @@ If `pnpm db:migrate` reports that tables already exist, you are reusing a databa
 
 ## Before real use
 
-At minimum: every P0 ticket in `docs/BACKLOG.md`, especially JQ-209 (verified content), JQ-610 and JQ-612 (AI safety and privacy), JQ-805 (child data protection) and JQ-110 (production setup; the demo seed refuses to run in production).
+At minimum: every P0 ticket in `docs/BACKLOG.md`, especially JQ-209 (verified content), JQ-610 and JQ-612 (AI safety and privacy), JQ-805 (child data protection) and JQ-110 (production setup: use `pnpm db:bootstrap`; the demo seed refuses to run in production).
 
 ## Team
 

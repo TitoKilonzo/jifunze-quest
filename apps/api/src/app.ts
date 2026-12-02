@@ -72,6 +72,10 @@ export function createApp() {
   admin.use("/ai", aiAdminRoutes);
   admin.use("/content-reports", contentReportAdminRoutes);
   admin.use("/media", mediaAdminRoutes);
+  // JQ-801: lets an administrator confirm that TRUST_PROXY gives the real client address.
+  admin.get("/diagnostics/request-ip", (req, res) => {
+    res.json({ ip: req.ip ?? null, trustProxy: env.TRUST_PROXY, forwardedFor: req.get("x-forwarded-for") ?? null });
+  });
   admin.use(userAdminRoutes);
   admin.use(analyticsAdminRoutes);
 

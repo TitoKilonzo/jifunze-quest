@@ -13,6 +13,13 @@ export default tseslint.config(
     },
   },
   { files: ["apps/web/**/*.tsx", "apps/web/**/*.ts"], plugins: { "react-hooks": hooks }, rules: hooks.configs.recommended.rules },
+  // Node scripts (no TypeScript, no bundler).
+  {
+    files: ["scripts/**/*.mjs"],
+    languageOptions: {
+      globals: { process: "readonly", console: "readonly", fetch: "readonly", URL: "readonly", Headers: "readonly", AbortSignal: "readonly", setTimeout: "readonly" },
+    },
+  },
   // Tests read loosely typed HTTP responses.
   { files: ["**/tests/**", "e2e/**"], rules: { "@typescript-eslint/no-explicit-any": "off" } },
 );

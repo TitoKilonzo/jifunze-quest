@@ -166,6 +166,16 @@ paths:
           "201": { description: "Account created; password hash and temporary password are not returned" },
           "403": { description: "Administrator role required" },
         }
+  /admin/diagnostics/request-ip:
+    get:
+      {
+        summary: "ADMIN: the client address this API sees, for checking TRUST_PROXY (JQ-801)",
+        responses:
+          {
+            "200": { description: "ip, trustProxy (number of trusted proxy hops) and the request's x-forwarded-for header" },
+            "403": { description: "Administrator role required" },
+          },
+      }
   /admin/media/uploads:
     post:
       summary: Create private media metadata with checked type, size, and accessibility text
