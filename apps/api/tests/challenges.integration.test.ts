@@ -4,7 +4,7 @@
  */
 import { randomBytes } from "node:crypto";
 import request from "supertest";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
 import { prisma } from "../src/infrastructure/database/prisma";
 import { hashPassword } from "../src/modules/auth/auth.service";
@@ -53,6 +53,16 @@ beforeAll(async () => {
   teacher = await signIn("teacher@jifunze.test");
   otherTeacher = await signIn(`ch-t-${run}@jifunze.test`);
   learner = await signIn("learner@jifunze.test");
+});
+
+// Remove what this file created, so a leftover active challenge cannot pay XP in other test files.
+afterAll(async () => {
+  const mine = { title: `Challenge ${run}` };
+  await prisma.challengeCompletion.deleteMany({ where: { challenge: mine } });
+  await prisma.challenge.deleteMany({ where: mine });
+  await prisma.xpTransaction.deleteMany({
+    where: { sourceType: "CHALLENGE", learner: { email: "learner@jifunze.test" } },
+  });
 });
 
 describe("classroom challenges (JQ-508)", () => {

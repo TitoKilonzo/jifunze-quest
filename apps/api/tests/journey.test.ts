@@ -436,7 +436,15 @@ describe("Release 1 learner journey", () => {
 
     const again = await signIn(`l1-${run}@jifunze.test`);
     report = (await again.get("/learner/progress")).body;
-    expect(report.totalXp).toBe(matching.xpReward + quiz.xpReward);
+    // Activity XP is exactly the two activities. Quest rewards (JQ-505) are extra XP on top, so the
+    // total must equal everything the learner was paid, not just the activities.
+    const paid = (sourceType?: string) =>
+      prisma.xpTransaction.aggregate({
+        where: { learnerId: learner.id, ...(sourceType ? { sourceType } : {}) },
+        _sum: { points: true },
+      });
+    expect((await paid("ACTIVITY"))._sum.points).toBe(matching.xpReward + quiz.xpReward);
+    expect(report.totalXp).toBe((await paid())._sum.points);
     expect(report.lessons[0].status).toBe("COMPLETED");
     expect(report.badges.map((b: any) => b.code).sort()).toEqual(["FIRST_QUEST", "PERFECT_SCORE"]);
     expect(report.mastery[0]).toMatchObject({ evidenceCount: 2, level: "NOT_ENOUGH_EVIDENCE" });
