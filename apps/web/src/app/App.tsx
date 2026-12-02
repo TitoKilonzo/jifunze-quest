@@ -2,7 +2,7 @@ import { Link, Navigate, Route, Routes } from "react-router-dom";
 import { RoleLayout } from "../layouts/RoleLayout";
 import { ChangePassword, ForgotPassword, ResetPassword, SignIn, SignUp } from "../features/auth/SignIn";
 import { LearnerDashboard, LearnerProgress } from "../features/learner/Dashboard";
-import { LearnerSubject, LearnerSubjects } from "../features/learner/Subjects";
+import { LearnerQuests } from "../features/learner/Quests";
 import { LessonPlayer } from "../features/lessons/LessonPlayer";
 import { LearnerReportPage, TeacherDashboard } from "../features/teacher/Dashboard";
 import { ClassReports } from "../features/teacher/ClassReports";
@@ -72,9 +72,10 @@ export function App() {
         <Route path="subjects" element={<LearnerSubjects />} />
         <Route path="subjects/:areaId" element={<LearnerSubject />} />
         <Route path="progress" element={<LearnerProgress />} />
+        <Route path="quests" element={<LearnerQuests />} />
         <Route path="notifications" element={<Notifications />} />
         {stubs([
-          ["quests", "Quests", "JQ-505", "AI & Gamification"],
+          ["subjects", "Subjects", "JQ-702", "Frontend"],
           ["practice", "Practice", "JQ-310", "Curriculum"],
           ["achievements", "Achievements", "JQ-506", "AI & Gamification"],
         ])}
