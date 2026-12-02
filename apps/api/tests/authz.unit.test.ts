@@ -1,0 +1,143 @@
+import request from "supertest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Role } from "@jq/shared-types";
+import { hashToken, SESSION_COOKIE } from "../src/middleware/auth";
+
+const sessions = new Map<
+  string,
+  {
+    sessionId: string;
+    userId: string;
+    displayName: string;
+    roles: Role[];
+    csrfToken: string;
+    mustChangePassword: boolean;
+  }
+>();
+
+vi.mock("../src/modules/auth/auth.service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/modules/auth/auth.service")>();
+  return {
+    ...actual,
+    findSession: vi.fn(async (tokenHash: string) => sessions.get(tokenHash) ?? null),
+  };
+});
+
+import { createApp } from "../src/app";
+
+const app = createApp();
+
+function registerSession(token: string, roles: Role[], mustChangePassword = false) {
+  const csrfToken = `csrf-${token}`;
+  sessions.set(hashToken(token), {
+    sessionId: `sess-${token}`,
+    userId: `user-${token}`,
+    displayName: `Test ${roles[0]}`,
+    roles,
+    csrfToken,
+    mustChangePassword,
+  });
+  return { cookie: `${SESSION_COOKIE}=${token}`, csrfToken };
+}
+
+describe("JQ-802 endpoint authorisation, CSRF, and origin checks", () => {
+  beforeEach(() => {
+    sessions.clear();
+  });
+
+  it("rejects unauthenticated requests across protected endpoints with 401", async () => {
+    const endpoints: Array<{ method: "get" | "post" | "patch"; path: string }> = [
+      { method: "get", path: "/api/v1/learner/assignments" },
+      { method: "get", path: "/api/v1/teacher/assignments" },
+      { method: "post", path: "/api/v1/teacher/assignments" },
+      { method: "get", path: "/api/v1/teacher/learners/l1/retakes" },
+      { method: "post", path: "/api/v1/teacher/learners/l1/retakes" },
+      { method: "get", path: "/api/v1/teacher/challenges" },
+      { method: "get", path: "/api/v1/parent/children" },
+      { method: "get", path: "/api/v1/notifications" },
+      { method: "post", path: "/api/v1/reports" },
+      { method: "get", path: "/api/v1/admin/users" },
+      { method: "post", path: "/api/v1/admin/media/uploads" },
+    ];
+
+    for (const ep of endpoints) {
+      const res = await request(app)[ep.method](ep.path).send({});
+      expect(res.status, `${ep.method.toUpperCase()} ${ep.path}`).toBe(401);
+    }
+  });
+
+  it("rejects mutating requests from untrusted origins with 403 BAD_ORIGIN", async () => {
+    const res = await request(app)
+      .post("/api/v1/auth/sign-in")
+      .set("Origin", "https://evil.example")
+      .send({ identifier: "learner@jifunze.test", password: "ChangeMe!123" });
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe("BAD_ORIGIN");
+  });
+
+  it("rejects mutating requests without a valid CSRF token", async () => {
+    const teacher = registerSession("t-csrf", ["TEACHER"]);
+    const res = await request(app)
+      .post("/api/v1/teacher/assignments")
+      .set("Cookie", teacher.cookie)
+      .send({});
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe("CSRF");
+  });
+
+  it("blocks accounts with temporary passwords from portal endpoints", async () => {
+    const temp = registerSession("t-temp", ["TEACHER"], true);
+    const res = await request(app).get("/api/v1/teacher/assignments").set("Cookie", temp.cookie);
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe("PASSWORD_CHANGE_REQUIRED");
+  });
+
+  it("enforces strict role isolation across learner, teacher, parent, and admin routes", async () => {
+    const learner = registerSession("l-1", ["LEARNER"]);
+    const teacher = registerSession("t-1", ["TEACHER"]);
+    const parent = registerSession("p-1", ["PARENT"]);
+
+    // Learner cannot access teacher, parent, or admin endpoints
+    expect((await request(app).get("/api/v1/teacher/assignments").set("Cookie", learner.cookie)).status).toBe(403);
+    expect(
+      (
+        await request(app)
+          .post("/api/v1/teacher/learners/u1/retakes")
+          .set("Cookie", learner.cookie)
+          .set("x-csrf-token", learner.csrfToken)
+          .send({})
+      ).status,
+    ).toBe(403);
+    expect((await request(app).get("/api/v1/parent/children").set("Cookie", learner.cookie)).status).toBe(403);
+    expect((await request(app).get("/api/v1/admin/users").set("Cookie", learner.cookie)).status).toBe(403);
+
+    // Teacher cannot access learner or admin endpoints
+    expect((await request(app).get("/api/v1/learner/assignments").set("Cookie", teacher.cookie)).status).toBe(403);
+    expect(
+      (
+        await request(app)
+          .post("/api/v1/admin/media/uploads")
+          .set("Cookie", teacher.cookie)
+          .set("x-csrf-token", teacher.csrfToken)
+          .send({})
+      ).status,
+    ).toBe(403);
+
+    // Parent cannot access teacher assignment creation or admin endpoints
+    expect((await request(app).get("/api/v1/teacher/assignments").set("Cookie", parent.cookie)).status).toBe(403);
+    expect((await request(app).get("/api/v1/admin/users").set("Cookie", parent.cookie)).status).toBe(403);
+  });
+
+  it("validates payloads before touching downstream services", async () => {
+    const teacher = registerSession("t-val", ["TEACHER"]);
+    const badAssignment = await request(app)
+      .post("/api/v1/teacher/assignments")
+      .set("Cookie", teacher.cookie)
+      .set("x-csrf-token", teacher.csrfToken)
+      .send({ classroomId: "", title: "x" });
+    expect(badAssignment.status).toBe(400);
+
+    const badSignIn = await request(app).post("/api/v1/auth/sign-in").send({ password: "short" });
+    expect(badSignIn.status).toBe(400);
+  });
+});

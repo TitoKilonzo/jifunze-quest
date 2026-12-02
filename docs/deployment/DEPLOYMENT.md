@@ -118,20 +118,40 @@ The seed creates the same reference data, four demo accounts and the demo curric
 - Migrations only move forward and run at start. Old code can meet a newer schema after a rollback, so do not ship a destructive migration (a dropped or renamed column) in the same release as the code that stops using it.
 - Always read new migrations before committing; the partial index `assessment_attempts_one_open` must survive (a test checks it).
 
-## 8. JQ-801 acceptance checklist
+## 8. Database backup and restore drill (JQ-807)
+
+Run `scripts/db-backup-restore.sh` against a **throwaway target database** (never restore over production) once a staging/PostgreSQL instance is provisioned:
+
+```bash
+chmod +x scripts/db-backup-restore.sh
+SOURCE_DATABASE_URL="<source-postgres-url>" TARGET_DATABASE_URL="<scratch-postgres-url>" ./scripts/db-backup-restore.sh
+```
+
+What the drill verifies:
+1. `pg_dump --format=custom` creates a portable binary dump and records backup duration and file size.
+2. `pg_restore --clean --if-exists` restores into a clean target database and records restore duration.
+3. Confirms the partial index `assessment_attempts_one_open` survives restore (`pg_indexes` count = 1).
+4. Checks non-zero row counts on `users`, `curriculum_versions`, and `assignments`.
+
+| Drill date | Operator | Source env | Target env | Backup time | Restore time | Partial index verified | Notes |
+|---|---|---|---|---|---|---|---|
+| _Pending live DB_ | — | Staging | Scratch | — | — | Pending | Script ready in `scripts/db-backup-restore.sh` |
+
+## 9. JQ-801 acceptance checklist
 
 - [ ] Render service and database created from `render.yaml`; health check green.
 - [ ] `WEB_ORIGIN` set; sign-in works from the browser.
 - [ ] Demo data loaded with a strong `SEED_PASSWORD`.
-- [ ] `pnpm staging:smoke ... --expect-ip ...` passes and the verified `TRUST_PROXY` is recorded in section 1.
+- [ ] `npm run staging:smoke -- https://<staging-host> --expect-ip <address>` passes and the verified `TRUST_PROXY` is recorded in section 1.
 - [ ] Release 1 Playwright journey passes against staging.
 - [ ] Layout B only: Vercel rewrite works and cookies and sign-out behave.
+- [ ] Timed backup and restore drill (`JQ-807`) executed and recorded in section 8.
 - [ ] Anything that differed from this document is fixed here.
 
 ## Notes
 
 - The API runs TypeScript with `tsx` (a runtime dependency); there is no separate API compile step.
-- Backup and restore is a separate ticket (JQ-807) and needs a running staging first.
+- Backup and restore drill (`JQ-807`) script and checklist are ready in `scripts/db-backup-restore.sh`; executing and timing the drill requires a live staging/target PostgreSQL instance.
 - Not covered here: custom domains, monitoring and alerting (JQ-111), and any CD pipeline. `.github/workflows/ci.yml` only verifies; it does not deploy.
 
 ## Logs and monitoring

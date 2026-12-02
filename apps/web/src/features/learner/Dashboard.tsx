@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
-import type { CurriculumGrade, LearnerReport, QuestSummary } from "@jq/shared-types";
+import type { CurriculumGrade, LearnerAssignment, LearnerReport, QuestSummary } from "@jq/shared-types";
+import { ErrorNote, Loading, Title } from "@jq/ui";
 import { useApi } from "../../hooks/useApi";
-import { ErrorNote, Loading, Title } from "../../components/ui";
 import { ReportView } from "../../components/ReportView";
 import { useAuth } from "../auth/AuthContext";
 
@@ -10,6 +10,7 @@ export function LearnerDashboard() {
   const { data, error } = useApi<{ grades: CurriculumGrade[] }>("/learner/curriculum");
   const { data: report, error: reportError } = useApi<LearnerReport>("/learner/progress");
   const { data: questData, error: questError } = useApi<{ quests: QuestSummary[] }>("/learner/quests");
+  const { data: assignmentData } = useApi<{ assignments: LearnerAssignment[] }>("/learner/assignments");
   if (error) return <ErrorNote message={error} />;
   if (!data) return <Loading />;
 
@@ -29,6 +30,7 @@ export function LearnerDashboard() {
   const learningAreaCount = data.grades.reduce((count, grade) => count + grade.learningAreas.length, 0);
   const completedLessons = report?.lessons.filter((lesson) => lesson.status === "COMPLETED").length ?? 0;
   const activeQuest = questData?.quests.find((quest) => quest.status === "ASSIGNED");
+  const openAssignments = (assignmentData?.assignments ?? []).filter((a) => a.status !== "COMPLETED").slice(0, 2);
 
   return (
     <div className="learner-dashboard">
@@ -203,10 +205,25 @@ export function LearnerDashboard() {
             <span className="learner-rail-illustration" aria-hidden="true">
               ◷
             </span>
-            <h2>Upcoming classes</h2>
-            <p>Class schedules are not available yet. Your published lessons are ready whenever you are.</p>
-            <Link to="/learner/subjects">
-              Browse lessons <span aria-hidden="true">→</span>
+            <h2>Assignments</h2>
+            {openAssignments.length > 0 ? (
+              <ul className="space-y-2 text-sm">
+                {openAssignments.map((a) => (
+                  <li key={a.id}>
+                    <Link className="font-semibold underline" to={`/learner/lessons/${a.lessonId}`}>
+                      {a.title}
+                    </Link>{" "}
+                    <span>
+                      ({a.status === "OVERDUE" ? "Past due" : "Due"} {new Date(a.dueAt).toLocaleDateString()})
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>Classroom assignments from your teacher appear here. Your published lessons are ready whenever you are.</p>
+            )}
+            <Link to="/learner/assignments">
+              View assignments <span aria-hidden="true">→</span>
             </Link>
           </section>
 

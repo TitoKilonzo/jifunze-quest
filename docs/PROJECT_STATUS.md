@@ -16,15 +16,15 @@
 | 10 | Build curriculum engine | Partial |
 | 11 | Build lesson engine | Partial |
 | 12 | Build question engine | Partial |
-| 13 | Build assessment engine | Partial |
-| 14 | Build learner dashboard | Partial |
+| 13 | Build assessment engine | Partial (includes JQ-409 retake grants & practical evidence) |
+| 14 | Build learner dashboard | **Done** (JQ-702, JQ-703 learner assignments) |
 | 15 | Build XP ledger | **Done** (see JQ-211) |
 | 16 | Build badges and quests | Partial: badges only |
 | 17 | Build mastery tracking | Partial |
 | 18 | Integrate multiple AI providers | Partial: interface and mock only |
 | 19 | Implement AI content review | Partial: API only |
-| 20 | Build teacher and parent portals | Partial |
-| 21 | Complete automated tests | Partial |
+| 20 | Build teacher and parent portals | Partial (classrooms, assignments, retakes, class reports, parent view done) |
+| 21 | Complete automated tests | Partial (unit + endpoint authz tests complete; DB integration tests await live PostgreSQL) |
 | 22 | Verify security and child protection | To do |
 | 23 | Deploy staging application | In progress: config, runbook and smoke test ready (JQ-801); not yet deployed |
 | 24 | Conduct end-to-end demonstration | To do (team) |

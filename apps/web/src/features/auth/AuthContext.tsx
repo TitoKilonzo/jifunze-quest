@@ -46,8 +46,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value: Auth = {
     user,
     ready,
-    signIn: async (email, password) =>
-      apply(await api<Session>("/auth/sign-in", { method: "POST", body: { email, password } })),
+    signIn: async (identifier, password) =>
+      apply(await api<Session>("/auth/sign-in", { method: "POST", body: { identifier, password } })),
     signUp: async (displayName, email, password) => {
       await api<{ message: string }>("/auth/register", {
         method: "POST",

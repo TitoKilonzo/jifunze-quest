@@ -13,14 +13,18 @@ export const hashPassword = (p: string) => hash(p);
 // Verified against when the email is unknown, so both cases take similar time.
 const dummyHash = hash("not-a-real-password");
 
-export async function login(email: string, password: string) {
+export async function login(identifier: string, password: string) {
+  const normalized = identifier.trim();
+  const where = normalized.includes("@")
+    ? { email: normalized.toLowerCase() }
+    : { schoolIssuedId: normalized.toUpperCase() };
   const user = await prisma.user.findUnique({
-    where: { email: email.toLowerCase() },
+    where,
     include: { roles: { include: { role: true } } },
   });
   const ok = await verify(user?.passwordHash ?? (await dummyHash), password);
   if (!user || !ok || user.status !== "ACTIVE") {
-    throw new AppError(401, "BAD_CREDENTIALS", "Email or password is incorrect");
+    throw new AppError(401, "BAD_CREDENTIALS", "Email/school ID or password is incorrect");
   }
   const token = randomBytes(32).toString("base64url");
   const csrfToken = randomBytes(24).toString("base64url");
@@ -76,7 +80,7 @@ export async function requestPasswordReset(email: string) {
     where: { email: email.toLowerCase() },
     select: { id: true, email: true, status: true },
   });
-  if (!user || user.status !== "ACTIVE") return;
+  if (!user || user.status !== "ACTIVE" || !user.email) return;
 
   const token = randomBytes(32).toString("base64url");
   const tokenHash = hashToken(token);
@@ -89,7 +93,8 @@ export async function requestPasswordReset(email: string) {
   });
 
   // Keep SMTP latency out of the response so it cannot signal whether the account exists.
-  void sendPasswordResetEmail(user.email, token).catch((error: unknown) => {
+  const recipient = user.email;
+  void sendPasswordResetEmail(recipient, token).catch((error: unknown) => {
     logger.error("Password-reset email delivery failed", { error: serializeError(error) });
   });
 }

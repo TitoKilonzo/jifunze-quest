@@ -27,7 +27,15 @@ declare global {
 export const checkOrigin: RequestHandler = (req, _res, next) => {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
   const origin = req.get("origin");
-  if (origin && !webOrigins.includes(origin)) {
+  if (!origin) return next();
+  const host = req.get("host");
+  let sameHost = false;
+  try {
+    sameHost = Boolean(host && new URL(origin).host === host);
+  } catch {
+    sameHost = false;
+  }
+  if (!sameHost && !webOrigins.includes(origin)) {
     throw new AppError(403, "BAD_ORIGIN", "Request origin is not allowed");
   }
   next();

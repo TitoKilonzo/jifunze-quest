@@ -7,6 +7,7 @@ import { MockProvider } from "../src/infrastructure/ai-providers/mock";
 import type { AIProvider } from "../src/infrastructure/ai-providers/types";
 import {
   adminUserCreateSchema,
+  assignmentCreateSchema,
   changePasswordSchema,
   classroomCreateSchema,
   classroomEnrollmentSchema,
@@ -14,10 +15,12 @@ import {
   contentReportSchema,
   curriculumImportSchema,
   forgotPasswordSchema,
+  loginSchema,
   mediaUploadSchema,
   notificationPreferenceSchema,
   registerSchema,
   resetPasswordSchema,
+  retakeGrantSchema,
   schoolCreateSchema,
 } from "@jq/validation";
 import { parseWebOrigins } from "../src/config/web-origins";
@@ -68,6 +71,72 @@ describe("school management validation", () => {
     expect(classroomEnrollmentSchema.parse({ email: " LEARNER@example.com ", memberType: "LEARNER" }).email).toBe(
       "learner@example.com",
     );
+    expect(
+      classroomEnrollmentSchema.parse({ schoolIssuedId: " jq-g1-009 ", memberType: "LEARNER" }).schoolIssuedId,
+    ).toBe("JQ-G1-009");
+    expect(classroomEnrollmentSchema.safeParse({ memberType: "LEARNER" }).success).toBe(false);
+  });
+});
+
+describe("learner ID sign-in, assignments, and retake validation", () => {
+  it("accepts school-issued IDs for learners without email and identifier login", () => {
+    expect(
+      adminUserCreateSchema.parse({
+        displayName: "Wanjiku Pupil",
+        schoolIssuedId: " jq-g1-002 ",
+        role: "LEARNER",
+        temporaryPassword: "A secure temporary password",
+      }),
+    ).toMatchObject({ schoolIssuedId: "JQ-G1-002", role: "LEARNER" });
+
+    expect(
+      adminUserCreateSchema.safeParse({
+        displayName: "Teacher No Email",
+        schoolIssuedId: "JQ-T-001",
+        role: "TEACHER",
+        temporaryPassword: "A secure temporary password",
+      }).success,
+    ).toBe(false);
+
+    expect(loginSchema.parse({ identifier: " jq-g1-001 ", password: "ChangeMe!123" }).identifier).toBe("jq-g1-001");
+    expect(loginSchema.parse({ email: " learner@jifunze.test ", password: "ChangeMe!123" }).email).toBe(
+      "learner@jifunze.test",
+    );
+    expect(loginSchema.safeParse({ password: "ChangeMe!123" }).success).toBe(false);
+  });
+
+  it("validates classroom assignments and extra retake grants", () => {
+    expect(
+      assignmentCreateSchema.parse({
+        classroomId: "class-1",
+        activityId: "act-1",
+        title: "Week 1 Addition",
+        dueAt: "2026-12-10T10:00:00.000Z",
+      }),
+    ).toMatchObject({ classroomId: "class-1", activityId: "act-1", title: "Week 1 Addition" });
+    expect(
+      assignmentCreateSchema.safeParse({
+        classroomId: "class-1",
+        activityId: "act-1",
+        title: "A",
+        dueAt: "not-a-date",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      retakeGrantSchema.parse({
+        activityId: "act-1",
+        extraTries: 2,
+        reason: "Practised after class",
+      }),
+    ).toMatchObject({ activityId: "act-1", extraTries: 2 });
+    expect(
+      retakeGrantSchema.safeParse({
+        activityId: "act-1",
+        extraTries: 10,
+        reason: "Too many",
+      }).success,
+    ).toBe(false);
   });
 });
 

@@ -1,6 +1,5 @@
 import { Router } from "express";
-import { z } from "zod";
-import { curriculumImportSchema, lessonReviewSchema } from "@jq/validation";
+import { curriculumImportSchema } from "@jq/validation";
 import { todo } from "../../shared/todo";
 import * as curriculum from "./curriculum.service";
 
@@ -20,11 +19,4 @@ curriculumAdminRoutes.post(
   "/competencies",
   todo("JQ-206", "Curriculum", "Manage competencies and values and map them to outcomes"),
 );
-curriculumAdminRoutes.get("/lessons", async (req, res) => {
-  const { versionId } = z.object({ versionId: z.string().trim().min(1).max(64).optional() }).parse(req.query);
-  res.json({ lessons: await curriculum.listLessonsForReview(versionId) });
-});
-curriculumAdminRoutes.post("/lessons/:id/review", async (req, res) => {
-  const input = lessonReviewSchema.parse(req.body);
-  res.json({ review: await curriculum.reviewLesson(String(req.params.id), req.auth!.userId, input) });
-});
+curriculumAdminRoutes.post("/lessons/:id/review", todo("JQ-208", "Curriculum", "Per-lesson content approval workflow"));
