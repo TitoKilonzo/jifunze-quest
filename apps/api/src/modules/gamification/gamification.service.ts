@@ -1,4 +1,5 @@
 import { prisma, type Tx } from "../../infrastructure/database/prisma";
+import { evaluateQuest, type LearnerStats } from "./quests";
 
 /** Only the server calls this, and only after server-side grading. */
 export async function rewardPassedActivity(
@@ -42,3 +43,72 @@ export async function gamificationSummary(learnerId: string) {
     badges: badges.map((b) => ({ code: b.badge.code, name: b.badge.name, awardedAt: b.awardedAt })),
   };
 }
+
+async function learnerStats(tx: Tx, learnerId: string): Promise<LearnerStats> {
+  const [passed, lessons, xp] = await Promise.all([
+    tx.assessmentAttempt.findMany({
+      where: { learnerId, result: { is: { passed: true } } },
+      select: { activityId: true },
+      distinct: ["activityId"],
+    }),
+    tx.lessonProgress.count({ where: { learnerId, completionStatus: "COMPLETED" } }),
+    // Quest rewards are left out so finishing one quest can never help finish another.
+    tx.xpTransaction.aggregate({ where: { learnerId, sourceType: { not: "QUEST" } }, _sum: { points: true } }),
+  ]);
+  return { passedActivities: passed.length, completedLessons: lessons, xpEarned: xp._sum.points ?? 0 };
+}
+
+/**
+ * Works out every quest for this learner on the server: assigns any quest not yet assigned,
+ * marks newly met quests COMPLETED (once), and pays the optional XP reward (once).
+ * Safe to call repeatedly and from parallel requests.
+ */
+export async function syncQuests(tx: Tx, learnerId: string) {
+  const quests = await tx.quest.findMany({ orderBy: { title: "asc" } });
+  if (!quests.length) return { quests: [], newlyCompleted: [] as string[] };
+  await tx.questAssignment.createMany({
+    data: quests.map((q) => ({ questId: q.id, learnerId })),
+    skipDuplicates: true,
+  });
+  const [stats, assignments] = await Promise.all([
+    learnerStats(tx, learnerId),
+    tx.questAssignment.findMany({ where: { learnerId } }),
+  ]);
+  const status = new Map(assignments.map((a) => [a.questId, a.status]));
+
+  const out = [];
+  const newlyCompleted: string[] = [];
+  for (const q of quests) {
+    const progress = evaluateQuest(q.criteria, stats);
+    if (!progress) continue; // unreadable rule: hide it rather than guess
+    let current = status.get(q.id) ?? "ASSIGNED";
+    if (progress.complete && current === "ASSIGNED") {
+      // The status guard makes completion happen once even if two requests race.
+      const done = await tx.questAssignment.updateMany({
+        where: { questId: q.id, learnerId, status: "ASSIGNED" },
+        data: { status: "COMPLETED" },
+      });
+      current = "COMPLETED";
+      if (done.count) {
+        newlyCompleted.push(q.title);
+        if (progress.rewardXp > 0) {
+          await tx.xpTransaction.createMany({
+            data: [{ learnerId, sourceType: "QUEST", sourceId: q.id, points: progress.rewardXp }],
+            skipDuplicates: true,
+          });
+        }
+      }
+    }
+    out.push({
+      id: q.id,
+      title: q.title,
+      description: q.description,
+      status: current,
+      progress: { current: progress.current, target: progress.target, percent: progress.percent },
+      rewardXp: progress.rewardXp,
+    });
+  }
+  return { quests: out, newlyCompleted };
+}
+
+export const listQuests = (learnerId: string) => prisma.$transaction((tx) => syncQuests(tx, learnerId));
