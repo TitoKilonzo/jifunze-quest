@@ -22,9 +22,11 @@ export function Notifications() {
   const [inAppEnabled, setInAppEnabled] = useState<boolean | null>(null);
   const [message, setMessage] = useState("");
 
+  const serverInAppEnabled = data?.inAppEnabled;
+
   useEffect(() => {
-    if (data) setInAppEnabled(data.inAppEnabled);
-  }, [data?.inAppEnabled]);
+    if (serverInAppEnabled !== undefined) setInAppEnabled(serverInAppEnabled);
+  }, [serverInAppEnabled]);
 
   async function savePreference() {
     if (inAppEnabled === null) return;
