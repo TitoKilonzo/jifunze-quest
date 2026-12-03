@@ -37,6 +37,7 @@ let activityId = "";
 let learnerId = "";
 let erasableUserId = "";
 let contactMessageId = "";
+let retakeFixtureAttemptId = "";
 
 beforeAll(async () => {
   classroomId = (await prisma.classroom.findFirstOrThrow({ where: { name: "Grade 1 Blue" } })).id;
@@ -76,6 +77,9 @@ beforeAll(async () => {
 afterAll(async () => {
   await prisma.assignment.deleteMany({ where: { title: { startsWith: `Assign ${run}` } } });
   await prisma.retakeGrant.deleteMany({ where: { reason: { startsWith: `Grant ${run}` } } });
+  if (retakeFixtureAttemptId) {
+    await prisma.assessmentAttempt.deleteMany({ where: { id: retakeFixtureAttemptId } });
+  }
   await prisma.user.deleteMany({ where: { schoolIssuedId: `JQ-TST-${run.toUpperCase()}` } });
   await prisma.user.deleteMany({ where: { email: `tk-other-${run}@jifunze.test` } });
   if (erasableUserId) {
@@ -144,6 +148,21 @@ describe("JQ-703 classroom assignments", () => {
 
 describe("JQ-409 retake grants preserving attempt history", () => {
   it("lets an assigned teacher grant extra tries without deleting attempts and blocks unassigned teachers", async () => {
+    const lastAttempt = await prisma.assessmentAttempt.findFirst({
+      where: { learnerId, activityId },
+      orderBy: { attemptNumber: "desc" },
+      select: { attemptNumber: true },
+    });
+    const fixtureAttempt = await prisma.assessmentAttempt.create({
+      data: {
+        learnerId,
+        activityId,
+        attemptNumber: (lastAttempt?.attemptNumber ?? 0) + 1,
+        status: "IN_PROGRESS",
+      },
+    });
+    retakeFixtureAttemptId = fixtureAttempt.id;
+
     const before = await teacher.get(`/teacher/learners/${learnerId}/retakes`);
     expect(before.status).toBe(200);
     const initialItem = before.body.retakes.find((r: { activityId: string }) => r.activityId === activityId);
