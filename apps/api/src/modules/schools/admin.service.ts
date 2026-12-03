@@ -11,7 +11,10 @@ export function listSchools() {
         include: {
           members: {
             orderBy: { memberType: "asc" },
-            include: { user: { select: { id: true, displayName: true } } },
+            select: {
+              memberType: true,
+              user: { select: { id: true, displayName: true } },
+            },
           },
         },
       },
