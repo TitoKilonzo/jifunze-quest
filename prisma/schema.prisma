@@ -6,7 +6,6 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 enum UserStatus {
@@ -167,6 +166,7 @@ model User {
   practicalEvidenceReceived PracticalEvidence[]     @relation("evidence_learner")
   uploadedMedia             MediaAsset[]
   reviewedContactMessages   ContactMessage[]        @relation("contact_reviewer")
+  lessonReviews             LessonReview[]
 
   @@map("users")
 }
@@ -407,6 +407,7 @@ model Lesson {
   outcome    LearningOutcome  @relation(fields: [outcomeId], references: [id], onDelete: Cascade)
   activities Activity[]
   progress   LessonProgress[]
+  reviews    LessonReview[]
 
   @@index([outcomeId])
   @@map("lessons")
@@ -537,6 +538,20 @@ model LessonProgress {
 
   @@id([learnerId, lessonId])
   @@map("lesson_progress")
+}
+
+model LessonReview {
+  id         String         @id @default(cuid())
+  lessonId   String         @map("lesson_id")
+  reviewerId String         @map("reviewer_id")
+  decision   ReviewDecision
+  notes      String?
+  createdAt  DateTime       @default(now()) @map("created_at")
+  lesson     Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  reviewer   User           @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([lessonId, createdAt])
+  @@map("lesson_reviews")
 }
 
 // ---------- Gamification and progress ----------

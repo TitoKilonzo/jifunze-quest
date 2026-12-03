@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
-import type { CurriculumImport } from "@jq/validation";
+import type { CurriculumImport, LessonReviewInput } from "@jq/validation";
 import type { PublicOutline } from "@jq/shared-types";
 import { prisma } from "../../infrastructure/database/prisma";
 import { AppError, notFound } from "../../shared/errors";
+import { unapprovedLessonCount } from "./lesson-approval";
 
 const opaqueKey = () => randomBytes(6).toString("base64url");
 
@@ -184,6 +185,13 @@ export async function publishVersion(id: string, actorId: string) {
     const v = await tx.curriculumVersion.findUnique({ where: { id } });
     if (!v) throw notFound("Curriculum version");
     if (v.status !== "DRAFT") throw new AppError(409, "NOT_DRAFT", "Only a draft version can be published");
+    const lessons = await tx.lesson.findMany({
+      where: { outcome: { subStrand: { strand: { learningArea: { grade: { curriculumVersionId: id } } } } } },
+      select: { reviews: { orderBy: { createdAt: "desc" }, take: 1, select: { decision: true } } },
+    });
+    if (unapprovedLessonCount(lessons.map((lesson) => ({ latestDecision: lesson.reviews[0]?.decision ?? null }))) > 0) {
+      throw new AppError(409, "LESSONS_NOT_APPROVED", "Every lesson must be approved before publishing");
+    }
     await tx.curriculumVersion.updateMany({ where: { status: "PUBLISHED" }, data: { status: "ARCHIVED" } });
     await tx.lesson.updateMany({
       where: { outcome: { subStrand: { strand: { learningArea: { grade: { curriculumVersionId: id } } } } } },
@@ -200,6 +208,143 @@ export async function publishVersion(id: string, actorId: string) {
 
 export const listVersions = () =>
   prisma.curriculumVersion.findMany({ orderBy: [{ name: "asc" }, { version: "desc" }] });
+
+export async function listDraftLessons(versionId?: string) {
+  const lessons = await prisma.lesson.findMany({
+    where: {
+      status: "DRAFT",
+      outcome: {
+        subStrand: {
+          strand: {
+            learningArea: {
+              grade: {
+                curriculumVersion: {
+                  status: "DRAFT",
+                  ...(versionId ? { id: versionId } : {}),
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    orderBy: [{ title: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      title: true,
+      content: true,
+      outcome: {
+        select: {
+          code: true,
+          description: true,
+          subStrand: {
+            select: {
+              title: true,
+              strand: {
+                select: {
+                  title: true,
+                  learningArea: {
+                    select: {
+                      name: true,
+                      grade: {
+                        select: {
+                          level: true,
+                          curriculumVersion: { select: { name: true, version: true } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      activities: { select: { id: true } },
+      reviews: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: {
+          decision: true,
+          notes: true,
+          createdAt: true,
+          reviewer: { select: { displayName: true } },
+        },
+      },
+    },
+  });
+
+  return lessons.map((lesson) => {
+    const { outcome } = lesson;
+    const { subStrand } = outcome;
+    const { strand } = subStrand;
+    const { learningArea } = strand;
+    const latestReview = lesson.reviews[0];
+    return {
+      id: lesson.id,
+      title: lesson.title,
+      content: lesson.content,
+      version: learningArea.grade.curriculumVersion,
+      gradeLevel: learningArea.grade.level,
+      learningArea: learningArea.name,
+      strand: strand.title,
+      subStrand: subStrand.title,
+      outcome: { code: outcome.code, description: outcome.description },
+      activityCount: lesson.activities.length,
+      latestReview: latestReview
+        ? {
+            decision: latestReview.decision,
+            notes: latestReview.notes,
+            createdAt: latestReview.createdAt.toISOString(),
+            reviewer: latestReview.reviewer,
+          }
+        : null,
+    };
+  });
+}
+
+export async function reviewLesson(id: string, reviewerId: string, input: LessonReviewInput) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('curriculum-publish'))`;
+    const lesson = await tx.lesson.findUnique({
+      where: { id },
+      select: {
+        status: true,
+        outcome: {
+          select: {
+            subStrand: {
+              select: {
+                strand: {
+                  select: {
+                    learningArea: {
+                      select: {
+                        grade: { select: { curriculumVersion: { select: { status: true } } } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!lesson) throw notFound("Lesson");
+    if (
+      lesson.status !== "DRAFT" ||
+      lesson.outcome.subStrand.strand.learningArea.grade.curriculumVersion.status !== "DRAFT"
+    ) {
+      throw new AppError(409, "LESSON_NOT_REVIEWABLE", "Only draft lessons can be reviewed");
+    }
+
+    const review = await tx.lessonReview.create({
+      data: { lessonId: id, reviewerId, decision: input.decision, notes: input.notes },
+      include: { reviewer: { select: { displayName: true } } },
+    });
+    await tx.auditLog.create({ data: { actorId: reviewerId, action: "CURRICULUM_LESSON_REVIEW", target: id } });
+    return review;
+  });
+}
 
 /** Published curriculum tree, limited to the given grade levels. */
 export const publishedTree = (levels: number[]) =>

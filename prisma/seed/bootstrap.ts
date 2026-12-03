@@ -3,13 +3,17 @@
  * Safe to run more than once. See docs/deployment/DEPLOYMENT.md, "Bootstrap a real database".
  *
  *   BOOTSTRAP_ADMIN_EMAIL=you@school.example BOOTSTRAP_ADMIN_NAME="Your Name" \
- *   BOOTSTRAP_ADMIN_PASSWORD=<one-time password> pnpm db:bootstrap
+ *   BOOTSTRAP_ADMIN_PASSWORD=<one-time password> npm run db:bootstrap
  */
-import { prisma } from "../../apps/api/src/infrastructure/database/prisma";
+import { isDatabaseMock, prisma } from "../../apps/api/src/infrastructure/database/prisma";
 import { hashPassword } from "../../apps/api/src/modules/auth/auth.service";
 import { readBootstrapInput, runBootstrap } from "./bootstrap-core";
 
 async function main() {
+  if (isDatabaseMock) {
+    throw new Error("Cannot bootstrap without a reachable PostgreSQL database. Set DATABASE_URL and check the database connection.");
+  }
+
   const input = readBootstrapInput(process.env);
   if (!input.ok) {
     console.error("Bootstrap not run:\n- " + input.errors.join("\n- "));

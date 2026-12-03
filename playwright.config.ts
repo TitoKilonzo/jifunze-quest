@@ -11,8 +11,17 @@ export default defineConfig({
     ? {}
     : {
         webServer: [
-          { command: "pnpm --filter @jq/api start", url: "http://localhost:4000/api/v1/health", reuseExistingServer: !process.env.CI },
-          { command: "pnpm --filter @jq/web dev", url: "http://localhost:5173", reuseExistingServer: !process.env.CI },
+          {
+            command: "npm run start --workspace=apps/api",
+            url: "http://localhost:4000/api/v1/health",
+            env: { PORT: "4000" },
+            reuseExistingServer: !process.env.CI,
+          },
+          {
+            command: "npm run dev:e2e --workspace=apps/web",
+            url: "http://localhost:5173",
+            reuseExistingServer: !process.env.CI,
+          },
         ],
       }),
 });

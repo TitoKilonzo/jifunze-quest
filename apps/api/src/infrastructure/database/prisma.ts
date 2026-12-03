@@ -6,6 +6,8 @@ import { logger } from "../logging/logger";
 
 export type Tx = Prisma.TransactionClient;
 
+let databaseConnectionError: string | undefined;
+
 function createMockPrisma(): PrismaClient {
   logger.warn("Database not connected — using in-memory mock");
   const demoGrades = [
@@ -83,11 +85,12 @@ function createMockPrisma(): PrismaClient {
 }
 
 async function isDatabaseReachable(connectionString: string): Promise<boolean> {
-  const pool = new Pool({ connectionString, connectionTimeoutMillis: 1500 });
+  const pool = new Pool({ connectionString, connectionTimeoutMillis: 5000 });
   try {
     await pool.query("SELECT 1");
     return true;
-  } catch {
+  } catch (error) {
+    databaseConnectionError = error instanceof Error ? error.message : String(error);
     return false;
   } finally {
     await pool.end().catch(() => undefined);
@@ -95,18 +98,24 @@ async function isDatabaseReachable(connectionString: string): Promise<boolean> {
 }
 
 let prisma: PrismaClient;
+let isDatabaseMock: boolean;
 if (!env.DATABASE_URL) {
+  isDatabaseMock = true;
   prisma = createMockPrisma();
 } else if (env.NODE_ENV === "development" && !(await isDatabaseReachable(env.DATABASE_URL))) {
+  isDatabaseMock = true;
   prisma = createMockPrisma();
 } else {
   try {
     prisma = new PrismaClient({
       adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
     });
-  } catch {
+    isDatabaseMock = false;
+  } catch (error) {
+    databaseConnectionError = error instanceof Error ? error.message : String(error);
+    isDatabaseMock = true;
     prisma = createMockPrisma();
   }
 }
 
-export { prisma };
+export { databaseConnectionError, isDatabaseMock, prisma };

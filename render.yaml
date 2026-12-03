@@ -11,7 +11,7 @@ services:
     name: jifunze-quest
     runtime: node
     plan: free # free services sleep when idle; use a paid plan to keep it awake
-    buildCommand: npm install && npm run db:generate && npm run build --workspace=apps/web
+    buildCommand: npm ci && npm run db:generate && npm run build --workspace=apps/web
     # Migrations run on every start (safe: prisma migrate deploy only applies pending ones).
     startCommand: npm run db:migrate && npm run start --workspace=apps/api
     healthCheckPath: /api/v1/health

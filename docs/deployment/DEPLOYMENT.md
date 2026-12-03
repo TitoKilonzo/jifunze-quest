@@ -26,7 +26,7 @@ Staging is a **throwaway** environment. Use demo data only. Never load real chil
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | optional | Enables password-reset email. `SMTP_USER` and `SMTP_PASS` go together. The reset link uses the first origin in `WEB_ORIGIN`. Never commit credentials. |
 | `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` | optional | Private media. Keep public bucket access disabled. `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` go together. |
 
-`.env.example` lists every variable with local defaults.
+For local development, store database credentials in the ignored root `.env` file. Do not copy local defaults into deployment settings; configure production values in the hosting provider as described above.
 
 ## 3. First deploy
 
