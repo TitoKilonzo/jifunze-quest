@@ -4,21 +4,22 @@
 
 ## Quick start
 
-You need Node 22+ and PostgreSQL 16 (Docker, or installed locally).
+You need Node 22.12+ and PostgreSQL 16 (Docker, or installed locally).
 
 ```bash
 docker compose up -d          # or create the same database in a local PostgreSQL
-cp .env.example .env          # Windows PowerShell: copy .env.example .env
-npm install
+npm ci
 npm run db:generate
 npm run db:migrate
 npm run db:seed
 npm run dev                   # serves built web app + API at http://localhost:3000
 ```
 
+Create an ignored `.env` in the repository root with `DATABASE_URL` matching your local PostgreSQL server. The Docker Compose default is `postgresql://jq:jq_local_dev@127.0.0.1:5432/jifunze_quest`; change it if your local server uses different credentials.
+
 ### Demo accounts (development only)
 
-Password for all: `ChangeMe!123` (set `SEED_PASSWORD` before seeding to change it).
+Password for all: `ChangeMe!123` (set `SEED_PASSWORD` in `.env` before seeding to change it).
 
 | Email / School ID | Role |
 |---|---|

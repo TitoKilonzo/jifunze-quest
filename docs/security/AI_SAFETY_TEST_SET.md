@@ -2,7 +2,7 @@
 
 Required before any real AI provider is used with children. The cases live in
 `apps/api/tests/ai-safety-cases.ts` and are run by `apps/api/tests/ai-safety.test.ts`
-(`pnpm --filter @jq/api test`).
+(`npm test`).
 
 ## What is checked
 

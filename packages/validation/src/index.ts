@@ -409,3 +409,18 @@ export const guardianConsentSchema = z
   })
   .strict();
 export type GuardianConsentInput = z.infer<typeof guardianConsentSchema>;
+
+/** JQ-208: administrator review of one draft curriculum lesson. */
+export const lessonReviewSchema = z
+  .object({
+    decision: z.enum(["APPROVED", "REJECTED"]),
+    notes: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+export type LessonReviewInput = z.infer<typeof lessonReviewSchema>;
+
+export const adminLessonListQuerySchema = z
+  .object({
+    versionId: z.string().trim().min(1).max(100).optional(),
+  })
+  .strict();

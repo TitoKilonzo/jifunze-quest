@@ -193,12 +193,12 @@ describe("security", () => {
     expect((await agent.get("/api/v1/teacher/classrooms")).status).toBe(200);
   });
   it("lets admins create and audit schools, classrooms, and enrolments", async () => {
-    const school = await admin.post("/schools", { name: "Test School", code: schoolCode });
+    const school = await admin.post("/admin/schools", { name: "Test School", code: schoolCode });
     expect(school.status).toBe(201);
     const schoolId = school.body.school.id as string;
     createdSchoolId = schoolId;
 
-    const classroom = await admin.post(`/schools/${schoolId}/classrooms`, {
+    const classroom = await admin.post(`/admin/schools/${schoolId}/classrooms`, {
       name: "Test Blue",
       gradeLevel: 1,
     });
@@ -206,7 +206,7 @@ describe("security", () => {
     const classroomId = classroom.body.classroom.id as string;
     createdClassroomId = classroomId;
 
-    const enrolled = await admin.post(`/classrooms/${classroomId}/enrolments`, {
+    const enrolled = await admin.post(`/admin/classrooms/${classroomId}/enrolments`, {
       email: `l1-${run}@jifunze.test`,
       memberType: "LEARNER",
     });
@@ -214,14 +214,14 @@ describe("security", () => {
     expect(enrolled.body.member.memberType).toBe("LEARNER");
     expect(
       (
-        await admin.post(`/classrooms/${classroomId}/enrolments`, {
+        await admin.post(`/admin/classrooms/${classroomId}/enrolments`, {
           email: `t-${run}@jifunze.test`,
           memberType: "LEARNER",
         })
       ).status,
     ).toBe(400);
 
-    const listed = await admin.get("/schools");
+    const listed = await admin.get("/admin/schools");
     expect(listed.body.schools.find((item: any) => item.id === schoolId).classrooms[0].members).toEqual([
       { memberType: "LEARNER", user: { id: learner.id, displayName: `Test LEARNER ${run}` } },
     ]);
@@ -234,7 +234,7 @@ describe("security", () => {
     expect((await learner.post("/notifications/preferences", { inAppEnabled: false })).status).toBe(200);
     expect((await learner.get("/notifications")).body.inAppEnabled).toBe(false);
 
-    expect((await admin.delete(`/classrooms/${classroomId}/enrolments/${learner.id}`)).status).toBe(204);
+    expect((await admin.delete(`/admin/classrooms/${classroomId}/enrolments/${learner.id}`)).status).toBe(204);
     expect(
       await prisma.auditLog.findMany({
         where: {

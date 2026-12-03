@@ -1,12 +1,23 @@
 import { readFileSync } from "node:fs";
 import { curriculumImportSchema } from "../../packages/validation/src/index";
-import { prisma } from "../../apps/api/src/infrastructure/database/prisma";
+import { databaseConnectionError, isDatabaseMock, prisma } from "../../apps/api/src/infrastructure/database/prisma";
 import { hashPassword } from "../../apps/api/src/modules/auth/auth.service";
 import { importCurriculum, publishVersion } from "../../apps/api/src/modules/curriculum/curriculum.service";
 import { ensureReferenceData } from "./reference-data";
 
 if (process.env.NODE_ENV === "production") throw new Error("The demo seed must never run in production.");
 const password = process.env.SEED_PASSWORD || "ChangeMe!123";
+
+if (isDatabaseMock) {
+  const reason = !process.env.DATABASE_URL?.trim()
+    ? "DATABASE_URL is not set."
+    : databaseConnectionError
+      ? `PostgreSQL reported: ${databaseConnectionError}`
+      : "The configured PostgreSQL connection could not be established.";
+  throw new Error(
+    `Cannot seed without a reachable PostgreSQL database. ${reason} Verify the credentials in .env and ensure they match the running PostgreSQL server.`,
+  );
+}
 
 async function user(
   email: string,
@@ -73,9 +84,26 @@ async function main() {
   if ((await prisma.curriculumVersion.count()) === 0) {
     const data = curriculumImportSchema.parse(JSON.parse(readFileSync(new URL("./content/grade1-demo.json", import.meta.url), "utf8")));
     const version = await importCurriculum(data, admin.id);
+    const lessons = await prisma.lesson.findMany({
+      where: { outcome: { subStrand: { strand: { learningArea: { grade: { curriculumVersionId: version.id } } } } } },
+      select: { id: true },
+    });
+    await prisma.lessonReview.createMany({
+      data: lessons.map(({ id }) => ({
+        lessonId: id,
+        reviewerId: admin.id,
+        decision: "APPROVED",
+        notes: "Pre-approved demo curriculum",
+      })),
+    });
     await publishVersion(version.id, admin.id);
   }
   console.log("Seed complete. Demo accounts: admin@, teacher@, learner@, parent@jifunze.test (see README).");
 }
 
-main().finally(() => prisma.$disconnect());
+main()
+  .catch((error: unknown) => {
+    console.error(`Seed failed: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());
