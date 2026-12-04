@@ -19,7 +19,13 @@ const DAY_MS = 86_400_000;
  * it if the provider fails so a failed request does not use up a child's turns.
  */
 export async function reserveTutorSlot(
-  input: { learnerId: string; modelId: string; promptVersion: string },
+  input: {
+    learnerId: string;
+    modelId: string;
+    promptVersion: string;
+    requestType?: "TUTOR" | "TEACHER_ASSISTANT";
+    limitMessage?: string;
+  },
   limits: AiLimits,
 ): Promise<string> {
   return prisma.$transaction(async (tx) => {
@@ -31,13 +37,17 @@ export async function reserveTutorSlot(
       tx.aiGeneration.count({ where: { createdAt: { gte: since } } }),
     ]);
     if (isOverLimit({ mine, all: tutorAll + generations }, limits)) {
-      throw new AppError(429, "AI_LIMIT", "The helper has reached today's limit. Please ask your teacher.");
+      throw new AppError(
+        429,
+        "AI_LIMIT",
+        input.limitMessage ?? "The helper has reached today's limit. Please ask your teacher.",
+      );
     }
     const slot = await tx.aiInteraction.create({
       data: {
         learnerId: input.learnerId,
         modelId: input.modelId,
-        requestType: "TUTOR",
+        requestType: input.requestType ?? "TUTOR",
         promptVersion: input.promptVersion,
       },
       select: { id: true },

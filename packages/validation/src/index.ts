@@ -167,6 +167,9 @@ export type SubmittedResponse = z.infer<typeof submitAttemptSchema>["responses"]
 
 export const tutorSchema = z.object({ question: z.string().trim().min(2).max(300) });
 export const generateSchema = z.object({ outcomeId: id });
+export const teacherAssistantSchema = z
+  .object({ request: z.string().trim().min(3).max(500), lessonId: id.optional() })
+  .strict();
 export const summarizeSchema = z.object({ lessonId: id });
 export const reviewSchema = z.object({ decision: z.enum(["APPROVED", "REJECTED"]) });
 
@@ -383,13 +386,7 @@ export type LeaderboardPreferenceInput = z.infer<typeof leaderboardPreferenceSch
 /** JQ-710: public contact form submission with honeypot spam guard. */
 export const contactMessageSchema = z
   .object({
-    senderRole: z.enum([
-      "Learner (with a parent or teacher)",
-      "Teacher",
-      "Parent",
-      "School administrator",
-      "Other",
-    ]),
+    senderRole: z.enum(["Learner (with a parent or teacher)", "Teacher", "Parent", "School administrator", "Other"]),
     topic: z.enum([
       "General question",
       "Signing in",

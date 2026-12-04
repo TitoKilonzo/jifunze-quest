@@ -55,6 +55,9 @@ const TeacherLiveQuiz = lazy(() =>
 const ClassReports = lazy(() =>
   import("../features/teacher/ClassReports").then((m) => ({ default: m.ClassReports })),
 );
+const TeacherAssistant = lazy(() =>
+  import("../features/teacher/Assistant").then((m) => ({ default: m.TeacherAssistant })),
+);
 const ParentDashboard = lazy(() =>
   import("../features/parent/Dashboard").then((m) => ({ default: m.ParentDashboard })),
 );
@@ -153,6 +156,7 @@ export function App() {
                 ["/teacher/reports", "Reports"],
                 ["/teacher/challenges", "Challenges"],
                 ["/teacher/live-game", "Live game"],
+                ["/teacher/assistant", "Assistant"],
                 ["/teacher/notifications", "Notifications"],
               ]}
             />
@@ -164,6 +168,7 @@ export function App() {
           <Route path="reports" element={<ClassReports />} />
           <Route path="challenges" element={<TeacherChallenges />} />
           <Route path="live-game" element={<TeacherLiveQuiz />} />
+          <Route path="assistant" element={<TeacherAssistant />} />
           <Route path="notifications" element={<Notifications />} />
           {stubs([
             ["classrooms", "Classroom management", "JQ-701", "Backend"],

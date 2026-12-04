@@ -570,6 +570,13 @@ paths:
       }
   /teacher/classrooms:
     get: { summary: "TEACHER: own classrooms", responses: { "200": { description: "classrooms" } } }
+  /teacher/assistant:
+    post:
+      {
+        summary: "TEACHER: ask the AI assistant for lesson or activity ideas. Body { request, lessonId? }. Names of learners in the teacher's classrooms, emails and phone numbers are removed before anything is sent. The answer is not stored",
+        parameters: [{ $ref: "#/components/parameters/csrf" }],
+        responses: { "200": { description: "{ reply, provider }" }, "400": { description: "Bad input or nothing left to ask after removal" }, "404": { description: "Lesson not found" }, "422": { description: "Answer failed the safety check" }, "429": { description: "Daily AI limit reached" }, "503": { description: "No AI provider available" } },
+      }
   /teacher/challenges:
     post:
       {
