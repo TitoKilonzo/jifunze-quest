@@ -171,6 +171,7 @@ export const teacherAssistantSchema = z
   .object({ request: z.string().trim().min(3).max(500), lessonId: id.optional() })
   .strict();
 export const summarizeSchema = z.object({ lessonId: id });
+export const publishDraftsSchema = z.object({ version: z.string().trim().min(1).max(40) }).strict();
 export const reviewSchema = z.object({ decision: z.enum(["APPROVED", "REJECTED"]) });
 
 // ---------- Curriculum import ----------
