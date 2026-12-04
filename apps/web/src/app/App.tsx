@@ -21,6 +21,9 @@ const LearnerAchievements = lazy(() =>
 const LearnerChallenges = lazy(() =>
   import("../features/learner/Challenges").then((m) => ({ default: m.LearnerChallenges })),
 );
+const LearnerLiveQuiz = lazy(() =>
+  import("../features/learner/LiveQuiz").then((m) => ({ default: m.LearnerLiveQuiz })),
+);
 const LearnerAssignments = lazy(() =>
   import("../features/learner/Assignments").then((m) => ({ default: m.LearnerAssignments })),
 );
@@ -45,6 +48,9 @@ const TeacherAssignments = lazy(() =>
 );
 const TeacherChallenges = lazy(() =>
   import("../features/teacher/Challenges").then((m) => ({ default: m.TeacherChallenges })),
+);
+const TeacherLiveQuiz = lazy(() =>
+  import("../features/teacher/LiveQuiz").then((m) => ({ default: m.TeacherLiveQuiz })),
 );
 const ClassReports = lazy(() =>
   import("../features/teacher/ClassReports").then((m) => ({ default: m.ClassReports })),
@@ -114,6 +120,7 @@ export function App() {
                 ["/learner/quests", "Quests"],
                 ["/learner/achievements", "Achievements"],
                 ["/learner/challenges", "Challenges"],
+                ["/learner/live-game", "Live game"],
                 ["/learner/leaderboard", "Leaderboard"],
                 ["/learner/notifications", "Notifications"],
               ]}
@@ -129,6 +136,7 @@ export function App() {
           <Route path="quests" element={<LearnerQuests />} />
           <Route path="achievements" element={<LearnerAchievements />} />
           <Route path="challenges" element={<LearnerChallenges />} />
+          <Route path="live-game" element={<LearnerLiveQuiz />} />
           <Route path="leaderboard" element={<LearnerLeaderboard />} />
           <Route path="notifications" element={<Notifications />} />
           {stubs([["practice", "Practice", "JQ-310", "Curriculum"]])}
@@ -144,6 +152,7 @@ export function App() {
                 ["/teacher/assignments", "Assignments"],
                 ["/teacher/reports", "Reports"],
                 ["/teacher/challenges", "Challenges"],
+                ["/teacher/live-game", "Live game"],
                 ["/teacher/notifications", "Notifications"],
               ]}
             />
@@ -154,6 +163,7 @@ export function App() {
           <Route path="assignments" element={<TeacherAssignments />} />
           <Route path="reports" element={<ClassReports />} />
           <Route path="challenges" element={<TeacherChallenges />} />
+          <Route path="live-game" element={<TeacherLiveQuiz />} />
           <Route path="notifications" element={<Notifications />} />
           {stubs([
             ["classrooms", "Classroom management", "JQ-701", "Backend"],

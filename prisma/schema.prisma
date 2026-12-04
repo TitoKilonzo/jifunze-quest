@@ -97,6 +97,12 @@ enum QuestStatus {
   COMPLETED
 }
 
+enum LiveQuizStatus {
+  LOBBY
+  ACTIVE
+  FINISHED
+}
+
 enum ReportContentType {
   LESSON
   ACTIVITY
@@ -143,6 +149,8 @@ model User {
   classrooms                ClassroomMember[]
   challengesCreated         Challenge[]             @relation("challenge_creator")
   challengeCompletions      ChallengeCompletion[]   @relation("challenge_completion_learner")
+  liveQuizzesCreated        LiveQuiz[]              @relation("live_quiz_creator")
+  liveQuizParticipations    LiveQuizParticipant[]
   assignmentsCreated        Assignment[]            @relation("assignment_creator")
   retakesReceived           RetakeGrant[]           @relation("retake_learner")
   retakesGranted            RetakeGrant[]           @relation("retake_teacher")
@@ -244,6 +252,7 @@ model Classroom {
   school      School            @relation(fields: [schoolId], references: [id])
   members     ClassroomMember[]
   challenges  Challenge[]
+  liveQuizzes LiveQuiz[]
   assignments Assignment[]
 
   @@unique([schoolId, name])
@@ -427,6 +436,7 @@ model Activity {
   attempts     AssessmentAttempt[]
   assignments  Assignment[]
   retakeGrants RetakeGrant[]
+  liveQuizzes  LiveQuiz[]
 
   @@index([lessonId])
   @@index([stableKey])
@@ -607,6 +617,39 @@ model ChallengeCompletion {
   @@id([challengeId, learnerId])
   @@index([learnerId])
   @@map("challenge_completions")
+}
+
+/// Teacher-led, classroom-scoped practice games. Scores do not grant XP or mastery.
+model LiveQuiz {
+  id           String                @id @default(cuid())
+  classroomId  String                @map("classroom_id")
+  activityId   String                @map("activity_id")
+  createdById  String                @map("created_by_id")
+  status       LiveQuizStatus        @default(LOBBY)
+  createdAt    DateTime              @default(now()) @map("created_at")
+  startedAt    DateTime?             @map("started_at")
+  endedAt      DateTime?             @map("ended_at")
+  classroom    Classroom             @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  activity     Activity              @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  createdBy    User                  @relation("live_quiz_creator", fields: [createdById], references: [id], onDelete: Restrict)
+  participants LiveQuizParticipant[]
+
+  @@index([classroomId, status, createdAt])
+  @@map("live_quizzes")
+}
+
+model LiveQuizParticipant {
+  quizId      String    @map("quiz_id")
+  learnerId   String    @map("learner_id")
+  joinedAt    DateTime  @default(now()) @map("joined_at")
+  submittedAt DateTime? @map("submitted_at")
+  score       Int?
+  quiz        LiveQuiz  @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  learner     User      @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+
+  @@id([quizId, learnerId])
+  @@index([learnerId])
+  @@map("live_quiz_participants")
 }
 
 /// JQ-703: teacher-assigned classroom activity with a due date.

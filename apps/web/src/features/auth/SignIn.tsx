@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button, ErrorNote, Field } from "@jq/ui";
 import { api } from "../../services/api";
 import { homeFor, useAuth } from "./AuthContext";
@@ -65,8 +65,14 @@ function AuthPanel({ title, intro, children }: { title: string; intro: string; c
 
 export function SignIn() {
   const { user, signIn } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const [registeredIdentifier] = useState(() => {
+    const state: unknown = location.state;
+    if (typeof state !== "object" || state === null || !("identifier" in state)) return "";
+    return typeof state.identifier === "string" ? state.identifier : "";
+  });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const accountCreated = searchParams.get("registered") === "1";
@@ -93,7 +99,7 @@ export function SignIn() {
       <form onSubmit={submit} className="space-y-4">
         {accountCreated && (
           <p className="rounded-xl bg-glacier-soft p-3 text-sm" role="status">
-            Account created. Sign in to continue.
+            Your account has been created. Sign in with your registered email and password.
           </p>
         )}
         {passwordReset && (
@@ -104,9 +110,10 @@ export function SignIn() {
         {error && <ErrorNote message={error} />}
         <label className="block space-y-1.5 font-semibold">
           <span>Email or school ID</span>
-          <Field name="identifier" type="text" autoComplete="username" required />
+          <Field name="identifier" type="text" autoComplete="username" defaultValue={registeredIdentifier} required />
           <span className="block text-xs font-normal">
-            Adults sign in with email. Young learners can use their school-issued ID (for example JQ-G1-001).
+            Adults: enter the email address registered to your account. Learners: enter the school-issued ID provided by
+            your school.
           </span>
         </label>
         <label className="block space-y-1.5 font-semibold">
@@ -142,8 +149,9 @@ export function SignUp() {
     setBusy(true);
     setError("");
     try {
-      await signUp(String(form.get("displayName")), String(form.get("email")), String(form.get("password")));
-      navigate("/auth/sign-in?registered=1", { replace: true });
+      const email = String(form.get("email")).trim().toLowerCase();
+      await signUp(String(form.get("displayName")), email, String(form.get("password")));
+      navigate("/auth/sign-in?registered=1", { replace: true, state: { identifier: email } });
     } catch (err) {
       setError((err as Error).message);
     } finally {

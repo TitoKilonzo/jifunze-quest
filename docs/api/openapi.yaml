@@ -481,6 +481,47 @@ paths:
         summary: "LEARNER: challenges set for the learner's classrooms, with server-calculated progress. Completes a met challenge once while it is running and pays its XP once",
         responses: { "200": { description: "{ challenges: [{ id, title, description, startsAt, endsAt, state, completed, completedAt, progress, rewardXp }], newlyCompleted }" } },
       }
+  /learner/live-quizzes:
+    get:
+      {
+        summary: "LEARNER: open games for enrolled classrooms and pseudonymous results for games joined in the past seven days",
+        responses: { "200": { description: "Open games and whether the learner has joined" } },
+      }
+  /learner/live-quizzes/{id}:
+    get:
+      {
+        summary: "LEARNER: joined game state and safe question content; final pseudonymous results after finish",
+        parameters: [{ $ref: "#/components/parameters/id" }],
+        responses:
+          {
+            "200": { description: "Game state; question answer keys are never returned" },
+            "404": { description: "Not enrolled or not joined" },
+          },
+      }
+  /learner/live-quizzes/{id}/join:
+    post:
+      {
+        summary: "LEARNER: join a game lobby for an enrolled classroom",
+        parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }],
+        responses:
+          {
+            "200": { description: "Joined" },
+            "404": { description: "Not enrolled" },
+            "409": { description: "Game has started or finished" },
+          },
+      }
+  /learner/live-quizzes/{id}/submit:
+    post:
+      {
+        summary: "LEARNER: submit one complete set of game answers for server-side scoring; no XP or mastery changes",
+        parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }],
+        responses:
+          {
+            "200": { description: "Game score and duplicate-submit status" },
+            "400": { description: "Invalid answers" },
+            "404": { description: "Not a participant" },
+          },
+      }
   /learner/quests:
     get:
       {
@@ -535,6 +576,44 @@ paths:
         summary: "TEACHER: set a challenge for a classroom they teach. Body { classroomId, title, description, criteria, rewardXp, startsAt, endsAt }",
         parameters: [{ $ref: "#/components/parameters/csrf" }],
         responses: { "201": { description: "challenge" }, "400": { description: "Bad input or dates" }, "404": { description: "Not your classroom" } },
+      }
+  /teacher/live-quizzes:
+    get:
+      {
+        summary: "TEACHER: open games for classrooms they teach and games finished in the past seven days",
+        responses: { "200": { description: "Open games and participant counts" } },
+      }
+    post:
+      {
+        summary: "TEACHER: create a practice game from a published activity matching the classroom grade",
+        parameters: [{ $ref: "#/components/parameters/csrf" }],
+        responses:
+          {
+            "201": { description: "Game lobby" },
+            "404": { description: "Not your classroom or not a published activity for its grade" },
+          },
+      }
+  /teacher/live-quizzes/{id}:
+    get:
+      {
+        summary: "TEACHER: live game status and final pseudonymous scores for a classroom they teach",
+        parameters: [{ $ref: "#/components/parameters/id" }],
+        responses: { "200": { description: "Game state and results" }, "404": { description: "Not your classroom" } },
+      }
+  /teacher/live-quizzes/{id}/start:
+    post:
+      {
+        summary: "TEACHER: start a lobby after at least one learner has joined",
+        parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }],
+        responses:
+          { "200": { description: "Game started" }, "409": { description: "No players or invalid game state" } },
+      }
+  /teacher/live-quizzes/{id}/finish:
+    post:
+      {
+        summary: "TEACHER: finish or cancel a classroom game and reveal final scores",
+        parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }],
+        responses: { "200": { description: "Game finished" } },
       }
   /teacher/classrooms/{classroomId}/challenges:
     get:

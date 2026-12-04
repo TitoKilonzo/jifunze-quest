@@ -12,6 +12,27 @@ const schema = z
     SESSION_HOURS: z.coerce.number().default(8),
     AI_ROUTE_TUTOR: z.string().default("mock"),
     AI_ROUTE_GENERATION: z.string().default("mock"),
+    AI_PROVIDER_A_NAME: z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .regex(/^[a-z0-9._-]+$/i)
+      .default("a"),
+    AI_PROVIDER_B_NAME: z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .regex(/^[a-z0-9._-]+$/i)
+      .default("b"),
+    AI_PROVIDER_C_NAME: z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .regex(/^[a-z0-9._-]+$/i)
+      .default("c"),
     AI_DAILY_LIMIT_PER_USER: z.coerce.number().default(20),
     AI_DAILY_LIMIT_PLATFORM: z.coerce.number().default(500),
     /** JQ-611: US$ per 1M tokens, keyed "provider/model". See modules/ai/pricing.ts. */

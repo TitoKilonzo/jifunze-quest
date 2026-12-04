@@ -322,6 +322,15 @@ export const challengeCreateSchema = z
   });
 export type ChallengeCreateInput = z.infer<typeof challengeCreateSchema>;
 
+/** Teacher starts a practice-only live quiz for one published activity in their classroom grade. */
+export const liveQuizCreateSchema = z
+  .object({
+    classroomId: z.string().trim().min(1).max(100),
+    activityId: z.string().trim().min(1).max(100),
+  })
+  .strict();
+export type LiveQuizCreateInput = z.infer<typeof liveQuizCreateSchema>;
+
 /** JQ-703: teacher classroom assignment input. */
 export const assignmentCreateSchema = z
   .object({

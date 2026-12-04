@@ -1,9 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { scoreActivity, scoreQuestion, type ScorableQuestion } from "../src/modules/assessments/scoring";
-import { calculateMastery, MASTERED_THRESHOLD, MIN_EVIDENCE, PROFICIENT_THRESHOLD } from "../src/modules/progress/mastery";
+import {
+  calculateMastery,
+  MASTERED_THRESHOLD,
+  MIN_EVIDENCE,
+  PROFICIENT_THRESHOLD,
+} from "../src/modules/progress/mastery";
 import { withFallback } from "../src/modules/ai/orchestrator";
 import { redact, asksForPersonalInfo } from "../src/modules/ai/safety";
 import { MockProvider } from "../src/infrastructure/ai-providers/mock";
+import { OpenAICompatibleProvider } from "../src/infrastructure/ai-providers/openai-compatible";
+import { buildRegistry } from "../src/infrastructure/ai-providers/registry";
 import type { AIProvider } from "../src/infrastructure/ai-providers/types";
 import {
   adminUserCreateSchema,
@@ -21,6 +28,7 @@ import {
   guardianConsentSchema,
   leaderboardPreferenceSchema,
   loginSchema,
+  liveQuizCreateSchema,
   mediaUploadSchema,
   notificationPreferenceSchema,
   registerSchema,
@@ -142,6 +150,19 @@ describe("learner ID sign-in, assignments, and retake validation", () => {
         extraTries: 10,
         reason: "Too many",
       }).success,
+    ).toBe(false);
+  });
+});
+
+describe("live classroom quiz validation", () => {
+  it("accepts only a classroom and published activity reference", () => {
+    expect(liveQuizCreateSchema.parse({ classroomId: "class-1", activityId: "activity-1" })).toEqual({
+      classroomId: "class-1",
+      activityId: "activity-1",
+    });
+    expect(liveQuizCreateSchema.safeParse({ classroomId: "class-1" }).success).toBe(false);
+    expect(
+      liveQuizCreateSchema.safeParse({ classroomId: "class-1", activityId: "activity-1", rewardXp: 100 }).success,
     ).toBe(false);
   });
 });
@@ -484,5 +505,56 @@ describe("AI", () => {
     const out = redact("I am Amani, call 0712 345 678 or a@b.co", ["Amani Demo"]);
     expect(out).not.toMatch(/Amani|0712|a@b/);
     expect(asksForPersonalInfo("What is your phone number?")).toBe(true);
+  });
+
+  it("labels configured provider slots with their vendor for usage reporting", () => {
+    const registry = buildRegistry({
+      AI_PROVIDER_A_NAME: "groq",
+      AI_PROVIDER_A_BASE_URL: "https://api.groq.com/openai/v1",
+      AI_PROVIDER_A_API_KEY: "test-key",
+      AI_PROVIDER_A_MODEL: "openai/gpt-oss-120b",
+    });
+    expect(registry.get("a")).toMatchObject({ name: "groq", model: "openai/gpt-oss-120b" });
+  });
+
+  it("uses the OpenAI-compatible Groq chat endpoint and maps its usage response", async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      expect(String(url)).toBe("https://api.groq.com/openai/v1/chat/completions");
+      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer local-test-key");
+      expect(JSON.parse(String(init?.body))).toMatchObject({
+        model: "openai/gpt-oss-120b",
+        messages: [
+          { role: "system", content: "Be helpful." },
+          { role: "user", content: "Reply with OK." },
+        ],
+      });
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: "OK" } }],
+          usage: { prompt_tokens: 4, completion_tokens: 1 },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const provider = new OpenAICompatibleProvider(
+        "groq",
+        "https://api.groq.com/openai/v1/",
+        "local-test-key",
+        "openai/gpt-oss-120b",
+      );
+      await expect(
+        provider.generateText({ systemPrompt: "Be helpful.", userPrompt: "Reply with OK." }),
+      ).resolves.toMatchObject({
+        content: "OK",
+        provider: "groq",
+        model: "openai/gpt-oss-120b",
+        usage: { inputTokens: 4, outputTokens: 1 },
+      });
+      expect(fetchMock).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

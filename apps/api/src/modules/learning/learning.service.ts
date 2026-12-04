@@ -32,7 +32,7 @@ function shuffle<T>(items: T[]): T[] {
   return a;
 }
 
-async function mediaView(asset: {
+export async function mediaView(asset: {
   mediaType: "IMAGE" | "AUDIO";
   contentType: string;
   altText: string | null;

@@ -10,7 +10,10 @@ export function buildRegistry(source: NodeJS.ProcessEnv = process.env): Map<stri
   for (const slot of ["a", "b", "c"]) {
     const p = `AI_PROVIDER_${slot.toUpperCase()}_`;
     const [url, key, model] = [source[`${p}BASE_URL`], source[`${p}API_KEY`], source[`${p}MODEL`]];
-    if (url && key && model) registry.set(slot, new OpenAICompatibleProvider(slot, url, key, model));
+    if (url && key && model) {
+      const name = source[`${p}NAME`] || slot;
+      registry.set(slot, new OpenAICompatibleProvider(name, url, key, model));
+    }
   }
   return registry;
 }
