@@ -42,6 +42,8 @@ export interface SubmitResult {
   questions: { questionId: string; correct: boolean }[];
   xpAwarded: number;
   newBadges: string[];
+  newQuests: string[];
+  newChallenges: string[];
   duplicate: boolean;
 }
 export interface LearnerReport {

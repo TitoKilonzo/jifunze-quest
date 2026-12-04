@@ -69,6 +69,16 @@ export function ActivityCard({ activity, onDone }: { activity: ActivityView; onD
               ★ New badge: {b}
             </p>
           ))}
+          {result.newQuests.map((quest) => (
+            <p key={quest} className="font-bold">
+              ✦ Quest complete: {quest}
+            </p>
+          ))}
+          {result.newChallenges.map((challenge) => (
+            <p key={challenge} className="font-bold">
+              ★ Class challenge complete: {challenge}
+            </p>
+          ))}
         </div>
       )}
       {attemptId ? (

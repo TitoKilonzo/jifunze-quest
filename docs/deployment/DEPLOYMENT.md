@@ -75,7 +75,7 @@ If the command says an administrator already exists, nothing was created; use th
 The demo seed refuses `NODE_ENV=production`, so seed from your own machine against the **throwaway** staging database:
 
 1. Copy the database's **external** connection string from the Render dashboard. If the connection is refused, try adding `?sslmode=require` (not yet tried here).
-2. Choose a strong `SEED_PASSWORD`. Do not use the default `ChangeMe!123` on a public host.
+2. Choose a strong, private `SEED_PASSWORD`. Never use the shared demo password on a public host.
 3. Run from the repository root (leave `NODE_ENV` unset):
 
    ```bash

@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-const password = process.env.SEED_PASSWORD || "ChangeMe!123";
+const password = process.env.SEED_PASSWORD || "Jifunze@123";
 
 // JQ-704 / JQ-705. Read-only: does not use up the demo learner's tries.
 test("teacher sees a class report for their own classroom only", async ({ page }) => {
   await page.goto("/auth/sign-in");
-  await page.getByLabel("Email").fill("teacher@jifunze.test");
+  await page.getByLabel("Email").fill("teacher@jifunze.ac.ke");
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/dashboard");

@@ -33,7 +33,9 @@ describe("bootstrap input", () => {
   it("rejects a short password, the demo password and demo addresses", () => {
     expect(readBootstrapInput({ ...validEnv, BOOTSTRAP_ADMIN_PASSWORD: "short" }).ok).toBe(false);
     expect(readBootstrapInput({ ...validEnv, BOOTSTRAP_ADMIN_PASSWORD: "ChangeMe!123" }).ok).toBe(false);
+    expect(readBootstrapInput({ ...validEnv, BOOTSTRAP_ADMIN_PASSWORD: "Jifunze@123" }).ok).toBe(false);
     expect(readBootstrapInput({ ...validEnv, BOOTSTRAP_ADMIN_EMAIL: "admin@jifunze.test" }).ok).toBe(false);
+    expect(readBootstrapInput({ ...validEnv, BOOTSTRAP_ADMIN_EMAIL: "admin@jifunze.ac.ke" }).ok).toBe(false);
   });
 });
 

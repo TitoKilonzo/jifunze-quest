@@ -78,7 +78,7 @@ describe("JQ-802 endpoint authorisation, CSRF, and origin checks", () => {
     const res = await request(app)
       .post("/api/v1/auth/sign-in")
       .set("Origin", "https://evil.example")
-      .send({ identifier: "learner@jifunze.test", password: "ChangeMe!123" });
+      .send({ identifier: "learner@jifunze.ac.ke", password: "Jifunze@123" });
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe("BAD_ORIGIN");
   });

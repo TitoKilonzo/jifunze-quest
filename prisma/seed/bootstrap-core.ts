@@ -2,9 +2,18 @@ import { adminUserCreateSchema } from "../../packages/validation/src/index";
 import type { Tx } from "../../apps/api/src/infrastructure/database/prisma";
 import { ensureReferenceData } from "./reference-data";
 
-/** The demo seed's password and address domain. Never valid for a real administrator. */
-const DEMO_PASSWORD = "ChangeMe!123";
-const DEMO_EMAIL_DOMAIN = "@jifunze.test";
+/** Demo credentials are never valid for a real administrator. */
+const DEMO_PASSWORDS = new Set(["ChangeMe!123", "Jifunze@123"]);
+const DEMO_EMAILS = new Set([
+  "admin@jifunze.ac.ke",
+  "teacher@jifunze.ac.ke",
+  "learner@jifunze.ac.ke",
+  "parent@jifunze.ac.ke",
+  "admin@jifunze.test",
+  "teacher@jifunze.test",
+  "learner@jifunze.test",
+  "parent@jifunze.test",
+]);
 
 export type BootstrapInput = { email: string; displayName: string; temporaryPassword: string };
 export type BootstrapAccount = { email: string; displayName: string; passwordHash: string };
@@ -36,8 +45,8 @@ export function readBootstrapInput(env: Env): Parsed {
   if (!normalizedEmail) {
     return { ok: false, errors: ["BOOTSTRAP_ADMIN_EMAIL is required"] };
   }
-  if (normalizedEmail.endsWith(DEMO_EMAIL_DOMAIN)) errors.push(`Use a real address, not a ${DEMO_EMAIL_DOMAIN} demo address`);
-  if (parsed.data.temporaryPassword === DEMO_PASSWORD) errors.push("Do not use the demo password");
+  if (DEMO_EMAILS.has(normalizedEmail)) errors.push("Do not use a demo account email");
+  if (DEMO_PASSWORDS.has(parsed.data.temporaryPassword)) errors.push("Do not use a demo password");
   if (errors.length) return { ok: false, errors };
   return { ok: true, value: { email: normalizedEmail, displayName: parsed.data.displayName, temporaryPassword: parsed.data.temporaryPassword } };
 }
