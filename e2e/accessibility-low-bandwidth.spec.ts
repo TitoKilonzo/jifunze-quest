@@ -64,9 +64,13 @@ test("learner portal supports skip link and renders assignments under slow-netwo
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/learner/assignments", { waitUntil: "domcontentloaded" });
 
+  // The app loads in pieces, so wait until the page layout (and its skip link) exists.
+  // Pressing Tab before that moves focus before the skip link is on the page.
+  const skipLink = page.getByRole("link", { name: "Skip to content" });
+  await expect(skipLink).toBeAttached();
+
   // Skip link should become focusable with keyboard Tab
   await page.keyboard.press("Tab");
-  const skipLink = page.getByRole("link", { name: "Skip to content" });
   await expect(skipLink).toBeFocused();
 
   await expect(page.getByRole("heading", { name: "Number bonds 1 to 10" })).toBeVisible();
