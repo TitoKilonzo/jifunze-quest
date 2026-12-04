@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import type { RetakeGrantInput, SubmittedResponse } from "@jq/validation";
-import type { LearnerRetakeSummary, SubmitResult } from "@jq/shared-types";
+import type { AttemptResultView, LearnerRetakeSummary, SubmitResult } from "@jq/shared-types";
 import { prisma, type Tx } from "../../infrastructure/database/prisma";
 import { AppError, notFound } from "../../shared/errors";
 import { visibleLessonFilter } from "../learning/learning.service";
@@ -128,6 +128,14 @@ export async function submitAttempt(
     // JQ-508: a passed activity may finish a classroom challenge.
     const newChallenges = passed ? (await syncChallenges(tx, learnerId)).newlyCompleted : [];
 
+    await createUserNotification(
+      tx,
+      learnerId,
+      passed ? `Passed: ${attempt.activity.title}` : `Quiz graded: ${attempt.activity.title}`,
+      `You scored ${score}% on "${attempt.activity.title}".`,
+      { type: "RESULT_READY", source: "system" },
+    );
+
     return {
       score,
       passed,
@@ -140,6 +148,63 @@ export async function submitAttempt(
       duplicate: false,
     };
   });
+}
+
+/** K-01: lets a learner review their graded attempt answers without ever exposing answer keys. */
+export async function getAttemptResult(attemptId: string, learnerId: string): Promise<AttemptResultView> {
+  const attempt = await prisma.assessmentAttempt.findFirst({
+    where: { id: attemptId, learnerId },
+    select: {
+      id: true,
+      attemptNumber: true,
+      status: true,
+      submittedAt: true,
+      activity: { select: { id: true, title: true } },
+      result: { select: { score: true, passed: true, feedback: true } },
+      responses: {
+        select: {
+          questionId: true,
+          response: true,
+          isCorrect: true,
+          question: {
+            select: {
+              content: true,
+              questionType: true,
+              position: true,
+              options: {
+                orderBy: { position: "asc" },
+                select: { key: true, side: true, content: true },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!attempt || attempt.status !== "GRADED" || !attempt.result || !attempt.submittedAt) {
+    throw notFound("Graded attempt");
+  }
+
+  const sortedResponses = [...attempt.responses].sort((a, b) => a.question.position - b.question.position);
+
+  return {
+    attemptId: attempt.id,
+    attemptNumber: attempt.attemptNumber,
+    activityId: attempt.activity.id,
+    activityTitle: attempt.activity.title,
+    score: attempt.result.score,
+    passed: attempt.result.passed,
+    feedback: attempt.result.feedback,
+    submittedAt: attempt.submittedAt.toISOString(),
+    questions: sortedResponses.map((r) => ({
+      questionId: r.questionId,
+      content: r.question.content,
+      questionType: r.question.questionType,
+      options: r.question.options,
+      response: r.response,
+      isCorrect: r.isCorrect,
+    })),
+  };
 }
 
 /** JQ-409: teacher view of a learner's attempts and granted extra tries per activity. */

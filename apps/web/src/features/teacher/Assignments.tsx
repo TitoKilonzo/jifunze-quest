@@ -1,6 +1,17 @@
 import { useState, type FormEvent } from "react";
-import type { AssignableActivity, TeacherAssignment } from "@jq/shared-types";
-import { Button, Card, CardHead, EmptyNote, ErrorNote, Field, Loading, SelectField, Title } from "@jq/ui";
+import type { AssignableActivity, PaginationMeta, TeacherAssignment } from "@jq/shared-types";
+import {
+  Button,
+  Card,
+  CardHead,
+  EmptyNote,
+  ErrorNote,
+  Field,
+  Loading,
+  Pagination,
+  SelectField,
+  Title,
+} from "../../components/ui";
 import { useApi } from "../../hooks/useApi";
 import { api } from "../../services/api";
 
@@ -10,16 +21,19 @@ interface Classroom {
   gradeLevel: number;
 }
 
-/** JQ-703: teacher assigns published activities to their own classrooms. */
+/** JQ-703 / B-07: teacher assigns published activities to their own classrooms. */
 export function TeacherAssignments() {
+  const [page, setPage] = useState(1);
   const {
     data: classData,
     error: classError,
     reload: reloadClasses,
-  } = useApi<{ classrooms: Classroom[] }>("/teacher/classrooms");
-  const { data, error, reload } = useApi<{ assignments: TeacherAssignment[]; activities: AssignableActivity[] }>(
-    "/teacher/assignments",
-  );
+  } = useApi<{ classrooms: Classroom[] }>("/teacher/classrooms?pageSize=50");
+  const { data, error, reload } = useApi<{
+    assignments: TeacherAssignment[];
+    activities: AssignableActivity[];
+    pagination?: PaginationMeta;
+  }>(`/teacher/assignments?page=${page}&pageSize=10`);
 
   const [classroomId, setClassroomId] = useState("");
   const [activityId, setActivityId] = useState("");
@@ -209,6 +223,14 @@ export function TeacherAssignments() {
               </p>
             </Card>
           ))}
+          {data.pagination && (
+            <Pagination
+              page={data.pagination.page}
+              totalPages={data.pagination.totalPages}
+              total={data.pagination.total}
+              onPageChange={setPage}
+            />
+          )}
         </div>
       )}
     </div>

@@ -1,14 +1,23 @@
-import type { AssignmentCreateInput } from "@jq/validation";
-import type { AssignableActivity, LearnerAssignment, TeacherAssignment } from "@jq/shared-types";
+import type { Prisma } from "@prisma/client";
+import type { AssignmentCreateInput, ListPaginationQuery } from "@jq/validation";
+import type { AssignableActivity, LearnerAssignment, PaginationMeta, TeacherAssignment } from "@jq/shared-types";
 import { prisma } from "../../infrastructure/database/prisma";
 import { notFound } from "../../shared/errors";
 import { createUserNotification } from "../notifications/notifications.service";
 
-/** JQ-703: list teacher's classroom assignments and assignable published activities. */
-export async function listTeacherAssignments(teacherId: string): Promise<{
+/** JQ-703 / B-07: list teacher's classroom assignments (paginated) and assignable published activities. */
+export async function listTeacherAssignments(
+  teacherId: string,
+  query: Partial<ListPaginationQuery> = {},
+): Promise<{
   assignments: TeacherAssignment[];
   activities: AssignableActivity[];
+  pagination: PaginationMeta;
 }> {
+  const page = query.page ?? 1;
+  const pageSize = query.pageSize ?? 20;
+  const skip = (page - 1) * pageSize;
+
   const classrooms = await prisma.classroom.findMany({
     where: { members: { some: { userId: teacherId, memberType: "TEACHER" } } },
     select: {
@@ -19,15 +28,36 @@ export async function listTeacherAssignments(teacherId: string): Promise<{
     },
     orderBy: { name: "asc" },
   });
-  if (!classrooms.length) return { assignments: [], activities: [] };
+  if (!classrooms.length) {
+    return {
+      assignments: [],
+      activities: [],
+      pagination: { total: 0, page, pageSize, totalPages: 1 },
+    };
+  }
 
   const classroomIds = classrooms.map((c) => c.id);
   const gradeLevels = [...new Set(classrooms.map((c) => c.gradeLevel))];
+  const where: Prisma.AssignmentWhereInput = {
+    classroomId: { in: classroomIds },
+    ...(query.q
+      ? {
+          OR: [
+            { title: { contains: query.q, mode: "insensitive" } },
+            { classroom: { name: { contains: query.q, mode: "insensitive" } } },
+            { activity: { title: { contains: query.q, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
 
-  const [rows, publishedActivities] = await Promise.all([
+  const [total, rows, publishedActivities] = await Promise.all([
+    prisma.assignment.count({ where }),
     prisma.assignment.findMany({
-      where: { classroomId: { in: classroomIds } },
+      where,
       orderBy: [{ dueAt: "asc" }, { createdAt: "desc" }],
+      skip,
+      take: pageSize,
       include: {
         classroom: { select: { id: true, name: true, gradeLevel: true } },
         activity: { select: { id: true, title: true, lesson: { select: { id: true, title: true } } } },
@@ -133,6 +163,12 @@ export async function listTeacherAssignments(teacherId: string): Promise<{
       gradeLevel: a.lesson.outcome.subStrand.strand.learningArea.grade.level,
       subjectName: a.lesson.outcome.subStrand.strand.learningArea.name,
     })),
+    pagination: {
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    },
   };
 }
 
@@ -190,6 +226,7 @@ export async function createAssignment(teacherId: string, input: AssignmentCreat
         member.userId,
         "New classroom assignment",
         `${classroom.name}: "${input.title}" is due ${input.dueAt.toISOString().slice(0, 10)}.`,
+        { type: "ASSIGNMENT", source: "teacher" },
       );
     }
     await tx.auditLog.create({
@@ -199,23 +236,57 @@ export async function createAssignment(teacherId: string, input: AssignmentCreat
   });
 }
 
-/** JQ-703: learner views assignments for their enrolled classrooms. */
-export async function listLearnerAssignments(learnerId: string): Promise<LearnerAssignment[]> {
+/** JQ-703 / B-07: learner views assignments for their enrolled classrooms (paginated). */
+export async function listLearnerAssignments(
+  learnerId: string,
+  query: Partial<ListPaginationQuery> = {},
+): Promise<{ assignments: LearnerAssignment[]; pagination: PaginationMeta }> {
+  const page = query.page ?? 1;
+  const pageSize = query.pageSize ?? 20;
+  const skip = (page - 1) * pageSize;
+
   const memberships = await prisma.classroomMember.findMany({
     where: { userId: learnerId, memberType: "LEARNER" },
     select: { classroomId: true },
   });
-  if (!memberships.length) return [];
+  if (!memberships.length) {
+    return {
+      assignments: [],
+      pagination: { total: 0, page, pageSize, totalPages: 1 },
+    };
+  }
 
-  const assignments = await prisma.assignment.findMany({
-    where: { classroomId: { in: memberships.map((m) => m.classroomId) } },
-    orderBy: [{ dueAt: "asc" }, { createdAt: "desc" }],
-    include: {
-      classroom: { select: { name: true } },
-      activity: { select: { id: true, title: true, lesson: { select: { id: true, title: true } } } },
-    },
-  });
-  if (!assignments.length) return [];
+  const where: Prisma.AssignmentWhereInput = {
+    classroomId: { in: memberships.map((m) => m.classroomId) },
+    ...(query.q
+      ? {
+          OR: [
+            { title: { contains: query.q, mode: "insensitive" } },
+            { activity: { title: { contains: query.q, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
+
+  const [total, assignments] = await Promise.all([
+    prisma.assignment.count({ where }),
+    prisma.assignment.findMany({
+      where,
+      orderBy: [{ dueAt: "asc" }, { createdAt: "desc" }],
+      skip,
+      take: pageSize,
+      include: {
+        classroom: { select: { name: true } },
+        activity: { select: { id: true, title: true, lesson: { select: { id: true, title: true } } } },
+      },
+    }),
+  ]);
+  if (!assignments.length) {
+    return {
+      assignments: [],
+      pagination: { total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
+    };
+  }
 
   const activityIds = [...new Set(assignments.map((a) => a.activityId))];
   const attempts = await prisma.assessmentAttempt.findMany({
@@ -237,21 +308,29 @@ export async function listLearnerAssignments(learnerId: string): Promise<Learner
   }
 
   const now = new Date();
-  return assignments.map((a) => {
-    const perf = bestByActivity.get(a.activityId);
-    const status = perf?.passed ? "COMPLETED" : a.dueAt < now ? "OVERDUE" : "DUE";
-    return {
-      id: a.id,
-      classroomName: a.classroom.name,
-      title: a.title,
-      instructions: a.instructions,
-      dueAt: a.dueAt.toISOString(),
-      activityId: a.activityId,
-      activityTitle: a.activity.title,
-      lessonId: a.activity.lesson.id,
-      lessonTitle: a.activity.lesson.title,
-      status,
-      bestScore: perf?.bestScore ?? null,
-    };
-  });
+  return {
+    assignments: assignments.map((a) => {
+      const perf = bestByActivity.get(a.activityId);
+      const status = perf?.passed ? "COMPLETED" : a.dueAt < now ? "OVERDUE" : "DUE";
+      return {
+        id: a.id,
+        classroomName: a.classroom.name,
+        title: a.title,
+        instructions: a.instructions,
+        dueAt: a.dueAt.toISOString(),
+        activityId: a.activityId,
+        activityTitle: a.activity.title,
+        lessonId: a.activity.lesson.id,
+        lessonTitle: a.activity.lesson.title,
+        status,
+        bestScore: perf?.bestScore ?? null,
+      };
+    }),
+    pagination: {
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    },
+  };
 }

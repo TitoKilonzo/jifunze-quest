@@ -1,6 +1,6 @@
 import type { AchievementSummary } from "@jq/shared-types";
 import { useApi } from "../../hooks/useApi";
-import { ErrorNote, Loading, Title } from "../../components/ui";
+import { BackButton, ErrorNote, Loading, Title } from "../../components/ui";
 
 /** JQ-506: shows badges. What is earned is decided on the server; nothing here can change it. */
 export function LearnerAchievements() {
@@ -9,7 +9,8 @@ export function LearnerAchievements() {
   if (!data) return <Loading />;
   const earned = data.achievements.filter((a) => a.earned);
   return (
-    <>
+    <div className="space-y-4">
+      <BackButton fallbackTo="/learner/dashboard" />
       <Title>My achievements</Title>
       {!data.achievements.length && <p>No badges yet. Check back soon!</p>}
       {!!data.achievements.length && (
@@ -34,6 +35,6 @@ export function LearnerAchievements() {
           </article>
         ))}
       </div>
-    </>
+    </div>
   );
 }

@@ -48,6 +48,7 @@ describe("JQ-802 endpoint authorisation, CSRF, and origin checks", () => {
   it("rejects unauthenticated requests across protected endpoints with 401", async () => {
     const endpoints: Array<{ method: "get" | "post" | "put" | "patch"; path: string }> = [
       { method: "get", path: "/api/v1/learner/assignments" },
+      { method: "get", path: "/api/v1/learner/attempts/a1/result" },
       { method: "get", path: "/api/v1/learner/leaderboard" },
       { method: "put", path: "/api/v1/learner/leaderboard/preference" },
       { method: "get", path: "/api/v1/teacher/assignments" },
@@ -61,11 +62,16 @@ describe("JQ-802 endpoint authorisation, CSRF, and origin checks", () => {
       { method: "get", path: "/api/v1/notifications" },
       { method: "post", path: "/api/v1/reports" },
       { method: "get", path: "/api/v1/admin/users" },
+      { method: "patch", path: "/api/v1/admin/users/u1/status" },
       { method: "post", path: "/api/v1/admin/users/u1/erase" },
+      { method: "get", path: "/api/v1/admin/erasure-requests" },
+      { method: "post", path: "/api/v1/admin/erasure-requests/e1/review" },
       { method: "post", path: "/api/v1/admin/retention/purge" },
       { method: "get", path: "/api/v1/admin/contact-messages" },
       { method: "patch", path: "/api/v1/admin/contact-messages/c1" },
+      { method: "get", path: "/api/v1/admin/media" },
       { method: "post", path: "/api/v1/admin/media/uploads" },
+      { method: "get", path: "/api/v1/admin/curriculum/lessons" },
     ];
 
     for (const ep of endpoints) {
@@ -119,6 +125,8 @@ describe("JQ-802 endpoint authorisation, CSRF, and origin checks", () => {
     ).toBe(403);
     expect((await request(app).get("/api/v1/parent/children").set("Cookie", learner.cookie)).status).toBe(403);
     expect((await request(app).get("/api/v1/admin/users").set("Cookie", learner.cookie)).status).toBe(403);
+    expect((await request(app).get("/api/v1/admin/erasure-requests").set("Cookie", learner.cookie)).status).toBe(403);
+    expect((await request(app).get("/api/v1/admin/curriculum/lessons").set("Cookie", learner.cookie)).status).toBe(403);
     expect((await request(app).get("/api/v1/admin/contact-messages").set("Cookie", learner.cookie)).status).toBe(403);
     expect(
       (
@@ -189,16 +197,16 @@ describe("JQ-802 endpoint authorisation, CSRF, and origin checks", () => {
     expect(badSignIn.status).toBe(400);
 
     const spamContact = await request(app).post("/api/v1/public/contact").send({
-      senderRole: "Teacher",
-      topic: "General question",
+      name: "Teacher Demo",
+      phone: "+254712345678",
       message: "Automated spam payload test message.",
       website: "https://bot.example",
     });
     expect(spamContact.status).toBe(400);
 
     const shortContact = await request(app).post("/api/v1/public/contact").send({
-      senderRole: "Teacher",
-      topic: "General question",
+      name: "Teacher Demo",
+      phone: "+254712345678",
       message: "Hi",
     });
     expect(shortContact.status).toBe(400);

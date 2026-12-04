@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Button, ErrorNote, Field, Loading, SelectField, Title } from "@jq/ui";
+import type { PaginationMeta } from "@jq/shared-types";
+import { Button, ErrorNote, Field, Loading, Pagination, SelectField, Title } from "../../components/ui";
 import { useApi } from "../../hooks/useApi";
 import { api } from "../../services/api";
 
@@ -18,7 +19,16 @@ interface School {
 }
 
 export function AdminSchools() {
-  const { data, error, reload } = useApi<{ schools: School[] }>("/admin/schools");
+  const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const params = new URLSearchParams({ page: String(page), pageSize: "10" });
+  if (searchQuery) params.set("q", searchQuery);
+
+  const { data, error, reload } = useApi<{ schools: School[]; pagination?: PaginationMeta }>(
+    `/admin/schools?${params.toString()}`,
+  );
   const [message, setMessage] = useState("");
 
   async function run(work: () => Promise<unknown>, done: string) {
@@ -29,6 +39,12 @@ export function AdminSchools() {
     } catch (e) {
       setMessage((e as Error).message);
     }
+  }
+
+  function applySearch(e: FormEvent) {
+    e.preventDefault();
+    setPage(1);
+    setSearchQuery(searchInput.trim());
   }
 
   function createSchool(e: FormEvent<HTMLFormElement>) {
@@ -94,11 +110,26 @@ export function AdminSchools() {
         </label>
         <button className="btn self-end">Create school</button>
       </form>
+
+      <form onSubmit={applySearch} className="card flex flex-wrap items-end gap-3">
+        <label className="block min-w-52 flex-1 space-y-1 text-sm font-semibold">
+          <span>Search schools by name or code</span>
+          <Field
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search schools…"
+            maxLength={100}
+          />
+        </label>
+        <Button type="submit">Search</Button>
+      </form>
+
       {message && (
         <p role="status" className="card">
           {message}
         </p>
       )}
+      {!data.schools.length && <p className="card">No matching schools found.</p>}
       {data.schools.map((school) => (
         <section key={school.id} className="card space-y-3">
           <h2 className="card-head font-bold">
@@ -134,7 +165,7 @@ export function AdminSchools() {
                     </span>
                     <button
                       type="button"
-                      className="font-semibold underline"
+                      className="inline-flex min-h-12 items-center font-semibold underline"
                       onClick={() => {
                         if (!window.confirm(`Remove ${user.displayName} from ${classroom.name}?`)) return;
                         void run(
@@ -172,6 +203,14 @@ export function AdminSchools() {
           ))}
         </section>
       ))}
+      {data.pagination && (
+        <Pagination
+          page={data.pagination.page}
+          totalPages={data.pagination.totalPages}
+          total={data.pagination.total}
+          onPageChange={setPage}
+        />
+      )}
     </div>
   );
 }

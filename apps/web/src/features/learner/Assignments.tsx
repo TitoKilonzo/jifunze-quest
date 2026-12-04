@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import type { LearnerAssignment } from "@jq/shared-types";
-import { Card, CardHead, EmptyNote, ErrorNote, Loading, Title } from "@jq/ui";
+import type { LearnerAssignment, PaginationMeta } from "@jq/shared-types";
+import { BackButton, Card, CardHead, EmptyNote, ErrorNote, Loading, Pagination, Title } from "../../components/ui";
 import { useApi } from "../../hooks/useApi";
 
 const statusLabels: Record<LearnerAssignment["status"], string> = {
@@ -9,14 +10,18 @@ const statusLabels: Record<LearnerAssignment["status"], string> = {
   OVERDUE: "Past due",
 };
 
-/** JQ-703: learner view of classroom assignments set by their teachers. */
+/** JQ-703 / B-07: paginated learner view of classroom assignments set by their teachers. */
 export function LearnerAssignments() {
-  const { data, error, reload } = useApi<{ assignments: LearnerAssignment[] }>("/learner/assignments");
+  const [page, setPage] = useState(1);
+  const { data, error, reload } = useApi<{ assignments: LearnerAssignment[]; pagination?: PaginationMeta }>(
+    `/learner/assignments?page=${page}&pageSize=10`,
+  );
   if (error) return <ErrorNote message={error} onRetry={reload} />;
   if (!data) return <Loading />;
 
   return (
     <div className="space-y-4">
+      <BackButton fallbackTo="/learner/dashboard" />
       <Title>Assignments</Title>
       {!data.assignments.length ? (
         <EmptyNote title="No assignments yet">
@@ -32,9 +37,9 @@ export function LearnerAssignments() {
                   <span
                     className={`rounded-lg px-2 py-0.5 text-xs font-bold ${
                       a.status === "COMPLETED"
-                        ? "bg-surface text-ink"
+                        ? "bg-leaf/15 text-leaf"
                         : a.status === "OVERDUE"
-                          ? "bg-racing text-white"
+                          ? "bg-crimson text-white"
                           : "bg-glacier-soft text-ink"
                     }`}
                   >
@@ -58,6 +63,14 @@ export function LearnerAssignments() {
             </Card>
           ))}
         </div>
+      )}
+      {data.pagination && (
+        <Pagination
+          page={data.pagination.page}
+          totalPages={data.pagination.totalPages}
+          total={data.pagination.total}
+          onPageChange={setPage}
+        />
       )}
     </div>
   );

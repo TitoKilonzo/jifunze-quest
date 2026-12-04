@@ -46,6 +46,7 @@ const schema = z
     SMTP_USER: z.string().default(""),
     SMTP_PASS: z.string().default(""),
     SMTP_FROM: z.union([z.string().email(), z.literal("no-reply@localhost")]).default("no-reply@localhost"),
+    ADMIN_CONTACT_EMAIL: z.union([z.string().email(), z.literal("")]).default(""),
     S3_BUCKET: z.string().default(""),
     S3_REGION: z.string().default("us-east-1"),
     S3_ENDPOINT: z.union([z.string().url(), z.literal("")]).default(""),

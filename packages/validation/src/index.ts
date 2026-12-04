@@ -105,7 +105,16 @@ export const classroomEnrollmentSchema = z
     path: ["email"],
   });
 export type ClassroomEnrollmentInput = z.infer<typeof classroomEnrollmentSchema>;
-export const notificationPreferenceSchema = z.object({ inAppEnabled: z.boolean() }).strict();
+export const notificationPreferenceSchema = z
+  .object({
+    inAppEnabled: z.boolean(),
+    emailEnabled: z.boolean().optional(),
+    assignmentAlerts: z.boolean().optional(),
+    resultAlerts: z.boolean().optional(),
+    erasureAlerts: z.boolean().optional(),
+  })
+  .strict();
+export type NotificationPreferenceInput = z.infer<typeof notificationPreferenceSchema>;
 export const contentReportSchema = z
   .object({
     contentType: z.enum(["LESSON", "ACTIVITY", "QUESTION"]),
@@ -167,11 +176,7 @@ export type SubmittedResponse = z.infer<typeof submitAttemptSchema>["responses"]
 
 export const tutorSchema = z.object({ question: z.string().trim().min(2).max(300) });
 export const generateSchema = z.object({ outcomeId: id });
-export const teacherAssistantSchema = z
-  .object({ request: z.string().trim().min(3).max(500), lessonId: id.optional() })
-  .strict();
 export const summarizeSchema = z.object({ lessonId: id });
-export const publishDraftsSchema = z.object({ version: z.string().trim().min(1).max(40) }).strict();
 export const reviewSchema = z.object({ decision: z.enum(["APPROVED", "REJECTED"]) });
 
 // ---------- Curriculum import ----------
@@ -326,15 +331,6 @@ export const challengeCreateSchema = z
   });
 export type ChallengeCreateInput = z.infer<typeof challengeCreateSchema>;
 
-/** Teacher starts a practice-only live quiz for one published activity in their classroom grade. */
-export const liveQuizCreateSchema = z
-  .object({
-    classroomId: z.string().trim().min(1).max(100),
-    activityId: z.string().trim().min(1).max(100),
-  })
-  .strict();
-export type LiveQuizCreateInput = z.infer<typeof liveQuizCreateSchema>;
-
 /** JQ-703: teacher classroom assignment input. */
 export const assignmentCreateSchema = z
   .object({
@@ -384,18 +380,16 @@ export const leaderboardPreferenceSchema = z
   .strict();
 export type LeaderboardPreferenceInput = z.infer<typeof leaderboardPreferenceSchema>;
 
-/** JQ-710: public contact form submission with honeypot spam guard. */
+/** B-02 / T-10: simplified public contact submission (Name, Phone, Message + honeypot). */
 export const contactMessageSchema = z
   .object({
-    senderRole: z.enum(["Learner (with a parent or teacher)", "Teacher", "Parent", "School administrator", "Other"]),
-    topic: z.enum([
-      "General question",
-      "Signing in",
-      "Lessons and subjects",
-      "Privacy and safety",
-      "Report a problem",
-      "School partnership",
-    ]),
+    name: z.string().trim().min(2).max(100),
+    phone: z
+      .string()
+      .trim()
+      .min(7)
+      .max(25)
+      .regex(/^[+0-9()\s-]+$/, "Enter a valid phone number"),
     message: z.string().trim().min(10).max(1000),
     website: z.string().max(0, "Invalid submission").optional(),
   })
@@ -408,26 +402,70 @@ export const contactMessageStatusSchema = z
   })
   .strict();
 
-/** JQ-805: guardian consent recording. */
+/** B-06 / JQ-805: append-only guardian consent recording with granular scope & policy version. */
 export const guardianConsentSchema = z
   .object({
     consentGranted: z.boolean(),
+    purposes: z.array(z.string().trim().min(2).max(80)).min(1).max(10).optional(),
+    policyVersion: z.string().trim().min(1).max(32).optional(),
     consentNote: z.string().trim().max(300).optional(),
   })
   .strict();
 export type GuardianConsentInput = z.infer<typeof guardianConsentSchema>;
 
-/** JQ-208: administrator review of one draft curriculum lesson. */
+/** B-03 / T-05: admin review action for child data erasure requests. */
+export const erasureReviewSchema = z
+  .object({
+    status: z.enum(["APPROVED", "REJECTED", "COMPLETED"]),
+    reason: z.string().trim().max(500).optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.status === "REJECTED" && (!data.reason || data.reason.trim().length < 3)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Provide a short reason when rejecting an erasure request",
+        path: ["reason"],
+      });
+    }
+  });
+export type ErasureReviewInput = z.infer<typeof erasureReviewSchema>;
+
+/** B-04 / T-06: user activation/deactivation and curriculum lifecycle schemas. */
+export const userStatusUpdateSchema = z
+  .object({
+    status: z.enum(["ACTIVE", "DISABLED"]),
+  })
+  .strict();
+
 export const lessonReviewSchema = z
   .object({
     decision: z.enum(["APPROVED", "REJECTED"]),
-    notes: z.string().trim().max(1000).optional(),
+    reviewNote: z.string().trim().max(500).optional(),
   })
   .strict();
 export type LessonReviewInput = z.infer<typeof lessonReviewSchema>;
 
-export const adminLessonListQuerySchema = z
+export const curriculumDraftEditSchema = z
   .object({
-    versionId: z.string().trim().min(1).max(100).optional(),
+    title: z.string().trim().min(2).max(160),
+    content: z.string().trim().min(10).max(20000),
   })
   .strict();
+
+export const curriculumCloneSchema = z
+  .object({
+    version: z.string().trim().min(1).max(40),
+    sourceNote: z.string().trim().min(3).max(500).optional(),
+  })
+  .strict();
+
+/** B-07 / T-01: shared list pagination & search query. */
+export const listPaginationQuerySchema = z
+  .object({
+    q: z.string().trim().max(100).optional(),
+    page: z.coerce.number().int().min(1).max(1000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(50).default(20),
+  })
+  .strict();
+export type ListPaginationQuery = z.infer<typeof listPaginationQuerySchema>;

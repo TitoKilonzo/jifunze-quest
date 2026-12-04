@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { leaderboardPreferenceSchema, submitAttemptSchema, tutorSchema } from "@jq/validation";
+import { leaderboardPreferenceSchema, listPaginationQuerySchema, submitAttemptSchema, tutorSchema } from "@jq/validation";
 import { requireAuth, requirePasswordChanged, requireRole } from "../../middleware/auth";
 import { publishedTree } from "../curriculum/curriculum.service";
 import { learnerGradeLevels } from "../schools/schools.service";
-import { startAttempt, submitAttempt } from "../assessments/assessment.service";
+import { getAttemptResult, startAttempt, submitAttempt } from "../assessments/assessment.service";
 import { getLearnerReport } from "../progress/progress.service";
 import { askTutor } from "../ai/ai.service";
 import { listAchievements, listQuests } from "../gamification/gamification.service";
@@ -31,6 +31,9 @@ learnerRoutes.post("/attempts/:id/submit", async (req, res) => {
   const { responses } = submitAttemptSchema.parse(req.body);
   res.json(await submitAttempt(String(req.params.id), req.auth!.userId, responses));
 });
+learnerRoutes.get("/attempts/:id/result", async (req, res) => {
+  res.json({ attempt: await getAttemptResult(String(req.params.id), req.auth!.userId) });
+});
 learnerRoutes.get("/progress", async (req, res) => {
   res.json(await getLearnerReport(req.auth!.userId));
 });
@@ -45,7 +48,8 @@ learnerRoutes.get("/challenges", async (req, res) => {
   res.json(await listLearnerChallenges(req.auth!.userId));
 });
 learnerRoutes.get("/assignments", async (req, res) => {
-  res.json({ assignments: await listLearnerAssignments(req.auth!.userId) });
+  const query = listPaginationQuerySchema.parse(req.query);
+  res.json(await listLearnerAssignments(req.auth!.userId, query));
 });
 learnerRoutes.get("/quests", async (req, res) => {
   res.json(await listQuests(req.auth!.userId));
