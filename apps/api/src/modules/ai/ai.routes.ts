@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
-import { generateSchema, reviewSchema, summarizeSchema } from "@jq/validation";
+import { generateSchema, publishDraftsSchema, reviewSchema, summarizeSchema } from "@jq/validation";
 import * as ai from "./ai.service";
+import * as publish from "./ai-publish.service";
 
 /** Mounted under /admin/ai, which already requires the ADMIN role. */
 export const aiAdminRoutes = Router();
@@ -10,7 +11,14 @@ aiAdminRoutes.get("/usage", async (req, res) => {
   res.json(await ai.aiUsageReport(days));
 });
 aiAdminRoutes.get("/generations", async (_req, res) => {
-  res.json({ generations: await ai.listGenerations() });
+  res.json({ generations: await publish.generationsView() });
+});
+aiAdminRoutes.get("/targets", async (_req, res) => {
+  res.json(await publish.generationTargets());
+});
+aiAdminRoutes.post("/publish", async (req, res) => {
+  const { version } = publishDraftsSchema.parse(req.body);
+  res.status(201).json(await publish.publishApprovedDrafts(version, req.auth!.userId));
 });
 aiAdminRoutes.post("/generations", async (req, res) => {
   const { outcomeId } = generateSchema.parse(req.body);

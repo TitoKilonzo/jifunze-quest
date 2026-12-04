@@ -6,7 +6,7 @@ import { importCurriculum, publishVersion } from "../../apps/api/src/modules/cur
 import { ensureReferenceData } from "./reference-data";
 
 if (process.env.NODE_ENV === "production") throw new Error("The demo seed must never run in production.");
-const password = process.env.SEED_PASSWORD || "ChangeMe!123";
+const password = process.env.SEED_PASSWORD || "Jifunze@123";
 
 if (isDatabaseMock) {
   const reason = !process.env.DATABASE_URL?.trim()
@@ -26,14 +26,26 @@ async function user(
   schoolIssuedId?: string,
 ) {
   const r = await prisma.role.upsert({ where: { name: role }, create: { name: role }, update: {} });
+  const passwordHash = await hashPassword(password);
+  const legacyEmail = email.replace("@jifunze.ac.ke", "@jifunze.test");
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (!existing) {
+    const legacyUser = await prisma.user.findUnique({ where: { email: legacyEmail } });
+    if (legacyUser) {
+      return prisma.user.update({
+        where: { id: legacyUser.id },
+        data: { email, passwordHash, ...(schoolIssuedId ? { schoolIssuedId } : {}) },
+      });
+    }
+  }
   return prisma.user.upsert({
     where: { email },
-    update: schoolIssuedId ? { schoolIssuedId } : {},
+    update: { passwordHash, ...(schoolIssuedId ? { schoolIssuedId } : {}) },
     create: {
       email,
       schoolIssuedId,
       displayName,
-      passwordHash: await hashPassword(password),
+      passwordHash,
       roles: { create: { roleId: r.id } },
     },
   });
@@ -41,10 +53,10 @@ async function user(
 
 async function main() {
   await ensureReferenceData(prisma);
-  const admin = await user("admin@jifunze.test", "Demo Admin", "ADMIN");
-  const teacher = await user("teacher@jifunze.test", "Demo Teacher", "TEACHER");
-  const learner = await user("learner@jifunze.test", "Amani Demo", "LEARNER", "JQ-G1-001");
-  const parent = await user("parent@jifunze.test", "Demo Parent", "PARENT");
+  const admin = await user("admin@jifunze.ac.ke", "Demo Admin", "ADMIN");
+  const teacher = await user("teacher@jifunze.ac.ke", "Demo Teacher", "TEACHER");
+  const learner = await user("learner@jifunze.ac.ke", "Amani Demo", "LEARNER", "JQ-G1-001");
+  const parent = await user("parent@jifunze.ac.ke", "Demo Parent", "PARENT");
 
   const school = await prisma.school.upsert({ where: { code: "DEMO" }, create: { code: "DEMO", name: "Demo Primary School" }, update: {} });
   const classroom = await prisma.classroom.upsert({
@@ -98,7 +110,7 @@ async function main() {
     });
     await publishVersion(version.id, admin.id);
   }
-  console.log("Seed complete. Demo accounts: admin@, teacher@, learner@, parent@jifunze.test (see README).");
+  console.log("Seed complete. Demo accounts: admin@, teacher@, learner@, parent@jifunze.ac.ke (see README).");
 }
 
 main()

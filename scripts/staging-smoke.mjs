@@ -8,7 +8,7 @@
  * then only reads data. Opening a lesson marks it "started" for the demo learner.
  * It does NOT complete the learner journey: run the Playwright test for that (see DEPLOYMENT.md).
  *
- * Environment: SMOKE_PASSWORD (default SEED_PASSWORD, then ChangeMe!123).
+ * Environment: SMOKE_PASSWORD (default SEED_PASSWORD, then Jifunze@123).
  * Exit code 0 only when every check passes.
  */
 
@@ -24,7 +24,7 @@ if (!baseUrl) {
 }
 const expectIp = flag("--expect-ip");
 const origin = new URL(baseUrl).origin;
-const password = process.env.SMOKE_PASSWORD || process.env.SEED_PASSWORD || "ChangeMe!123";
+const password = process.env.SMOKE_PASSWORD || process.env.SEED_PASSWORD || "Jifunze@123";
 
 let failures = 0;
 const pass = (name, note = "") => console.log(`PASS  ${name}${note ? `  (${note})` : ""}`);
@@ -122,11 +122,11 @@ async function main() {
   check("Learner data needs a session", anon.status === 401, `HTTP ${anon.status}`);
 
   // 4. Origin check.
-  const evil = await call("POST", "/auth/sign-in", { sendOrigin: "https://evil.example", body: { email: "learner@jifunze.test", password } });
+  const evil = await call("POST", "/auth/sign-in", { sendOrigin: "https://evil.example", body: { email: "learner@jifunze.ac.ke", password } });
   check("Sign-in from another origin is refused", evil.status === 403 && evil.json?.error?.code === "BAD_ORIGIN", `HTTP ${evil.status}`);
 
   // 5. Learner.
-  const learner = await signIn("learner@jifunze.test");
+  const learner = await signIn("learner@jifunze.ac.ke");
   check("Demo learner can sign in", learner.res.status === 200 && Boolean(learner.cookie) && Boolean(learner.csrf), `HTTP ${learner.res.status}; is the demo seed loaded?`);
   if (!learner.cookie) return;
   check("Session cookie is HttpOnly", /;\s*HttpOnly/i.test(learner.raw));
@@ -149,7 +149,7 @@ async function main() {
   check("A learner cannot reach admin routes", crossRole.status === 403, `HTTP ${crossRole.status}`);
 
   // 6. Teacher.
-  const teacher = await signIn("teacher@jifunze.test");
+  const teacher = await signIn("teacher@jifunze.ac.ke");
   check("Demo teacher can sign in", teacher.res.status === 200 && Boolean(teacher.cookie), `HTTP ${teacher.res.status}`);
   if (teacher.cookie) {
     const rooms = await call("GET", "/teacher/classrooms", { cookie: teacher.cookie });
@@ -157,7 +157,7 @@ async function main() {
   }
 
   // 7. Admin and client address.
-  const admin = await signIn("admin@jifunze.test");
+  const admin = await signIn("admin@jifunze.ac.ke");
   check("Demo admin can sign in", admin.res.status === 200 && Boolean(admin.cookie), `HTTP ${admin.res.status}`);
   if (!admin.cookie) return;
   const versions = await call("GET", "/admin/curriculum/versions", { cookie: admin.cookie });

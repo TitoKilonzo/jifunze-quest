@@ -54,7 +54,7 @@ Includes the 35 tracked observations (`P-01`..`P-04`, `B-01`..`B-08`, `C-01`..`C
 
 - **P-01 [P1] Media storage is not configured on Render**
   - **Status:** Confirmed
-  - **Steps to reproduce:** Sign in as `admin@jifunze.test` on live (`https://jifunze-quest.onrender.com`) -> `POST /api/v1/admin/media/uploads` (or use Admin > Media Library).
+  - **Steps to reproduce:** Sign in as `admin@jifunze.ac.ke` on live (`https://jifunze-quest.onrender.com`) -> `POST /api/v1/admin/media/uploads` (or use Admin > Media Library).
   - **Expected:** Presigned upload URL returned and upload/read/delete supported.
   - **Actual:** Live returns `503 {"error":{"code":"MEDIA_STORAGE_UNAVAILABLE","message":"Media storage is not configured"}}`.
   - **Owner:** Tito Kinyambu (`M3`, Backend/storage — `JQ-305`) + Delmus Ogora (`M1`, Lead/Render deploy — `JQ-801`); Reviewer: `M1`/`M3`
@@ -229,7 +229,7 @@ Includes the 35 tracked observations (`P-01`..`P-04`, `B-01`..`B-08`, `C-01`..`C
 - **K-01 [P0] Learner dashboard: after a quiz, "View answers" returns "Something went wrong"**
   - **Status:** Confirmed (root cause identified on live & local code)
   - **Steps to reproduce:**
-    1. Sign in as `learner@jifunze.test` on live (`https://jifunze-quest.onrender.com`).
+    1. Sign in as `learner@jifunze.ac.ke` on live (`https://jifunze-quest.onrender.com`).
     2. Fetch `/api/v1/learner/progress` -> get an `attemptId` (`cmx6chifj00034rhgx3m4f4h9`).
     3. Request `GET /api/v1/learner/attempts/cmx6chifj00034rhgx3m4f4h9/result` (or click "View answers" in the UI when present).
   - **Expected:** Learner sees their submitted attempt answers/feedback (`200`), or no broken button is rendered.

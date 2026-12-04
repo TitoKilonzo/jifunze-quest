@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-const password = process.env.SEED_PASSWORD || "ChangeMe!123";
+const password = process.env.SEED_PASSWORD || "Jifunze@123";
 
 // JQ-702: phone width, keyboard only. Read-only, so it does not use up the demo learner's tries.
 test.use({ viewport: { width: 360, height: 740 } });
 
 test("learner browses subjects at 360px and opens a lesson by keyboard", async ({ page }) => {
   await page.goto("/auth/sign-in");
-  await page.getByLabel("Email").fill("learner@jifunze.test");
+  await page.getByLabel("Email").fill("learner@jifunze.ac.ke");
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/dashboard");

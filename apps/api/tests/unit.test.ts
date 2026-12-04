@@ -112,11 +112,11 @@ describe("learner ID sign-in, assignments, and retake validation", () => {
       }).success,
     ).toBe(false);
 
-    expect(loginSchema.parse({ identifier: " jq-g1-001 ", password: "ChangeMe!123" }).identifier).toBe("jq-g1-001");
-    expect(loginSchema.parse({ email: " learner@jifunze.test ", password: "ChangeMe!123" }).email).toBe(
-      "learner@jifunze.test",
+    expect(loginSchema.parse({ identifier: " jq-g1-001 ", password: "Jifunze@123" }).identifier).toBe("jq-g1-001");
+    expect(loginSchema.parse({ email: " learner@jifunze.ac.ke ", password: "Jifunze@123" }).email).toBe(
+      "learner@jifunze.ac.ke",
     );
-    expect(loginSchema.safeParse({ password: "ChangeMe!123" }).success).toBe(false);
+    expect(loginSchema.safeParse({ password: "Jifunze@123" }).success).toBe(false);
   });
 
   it("validates classroom assignments and extra retake grants", () => {

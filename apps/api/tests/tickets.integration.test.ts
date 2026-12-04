@@ -11,7 +11,7 @@ import { prisma } from "../src/infrastructure/database/prisma";
 import { hashPassword } from "../src/modules/auth/auth.service";
 
 const app = createApp();
-const password = process.env.SEED_PASSWORD || "ChangeMe!123";
+const password = process.env.SEED_PASSWORD || "Jifunze@123";
 const run = randomBytes(4).toString("hex");
 
 async function signIn(identifier: string, secret = password) {
@@ -43,7 +43,7 @@ beforeAll(async () => {
   classroomId = (await prisma.classroom.findFirstOrThrow({ where: { name: "Grade 1 Blue" } })).id;
   const activity = await prisma.activity.findFirstOrThrow({ where: { lesson: { status: "PUBLISHED" } } });
   activityId = activity.id;
-  const demoLearner = await prisma.user.findUniqueOrThrow({ where: { email: "learner@jifunze.test" } });
+  const demoLearner = await prisma.user.findUniqueOrThrow({ where: { email: "learner@jifunze.ac.ke" } });
   learnerId = demoLearner.id;
 
   const teacherRole = await prisma.role.findUniqueOrThrow({ where: { name: "TEACHER" } });
@@ -67,11 +67,11 @@ beforeAll(async () => {
   });
   erasableUserId = erasable.id;
 
-  teacher = await signIn("teacher@jifunze.test");
+  teacher = await signIn("teacher@jifunze.ac.ke");
   otherTeacher = await signIn(`tk-other-${run}@jifunze.test`);
-  learner = await signIn("learner@jifunze.test");
-  admin = await signIn("admin@jifunze.test");
-  parent = await signIn("parent@jifunze.test");
+  learner = await signIn("learner@jifunze.ac.ke");
+  admin = await signIn("admin@jifunze.ac.ke");
+  parent = await signIn("parent@jifunze.ac.ke");
 });
 
 afterAll(async () => {
@@ -89,7 +89,7 @@ afterAll(async () => {
     await prisma.contactMessage.deleteMany({ where: { id: contactMessageId } });
   }
   await prisma.user.updateMany({
-    where: { email: "learner@jifunze.test" },
+    where: { email: "learner@jifunze.ac.ke" },
     data: { leaderboardOptIn: false, leaderboardAlias: null },
   });
   await prisma.$disconnect();
@@ -213,7 +213,7 @@ describe("Lead governance & identity integration (JQ-107, JQ-509, JQ-710, JQ-805
     expect(board.status).toBe(200);
     expect(board.body.optedIn).toBe(true);
     const serialized = JSON.stringify(board.body.entries);
-    expect(serialized).not.toContain("learner@jifunze.test");
+    expect(serialized).not.toContain("learner@jifunze.ac.ke");
     expect(serialized).not.toContain("score");
   });
 

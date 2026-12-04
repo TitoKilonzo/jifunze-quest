@@ -9,7 +9,7 @@ import { createApp } from "../src/app";
 import { prisma } from "../src/infrastructure/database/prisma";
 
 const app = createApp();
-const password = process.env.SEED_PASSWORD || "ChangeMe!123";
+const password = process.env.SEED_PASSWORD || "Jifunze@123";
 
 async function signIn(email: string) {
   const agent = request.agent(app);
@@ -24,9 +24,9 @@ let learner: Awaited<ReturnType<typeof signIn>>;
 let teacherId = "";
 
 beforeAll(async () => {
-  teacherId = (await prisma.user.findUniqueOrThrow({ where: { email: "teacher@jifunze.test" } })).id;
-  teacher = await signIn("teacher@jifunze.test");
-  learner = await signIn("learner@jifunze.test");
+  teacherId = (await prisma.user.findUniqueOrThrow({ where: { email: "teacher@jifunze.ac.ke" } })).id;
+  teacher = await signIn("teacher@jifunze.ac.ke");
+  learner = await signIn("learner@jifunze.ac.ke");
 });
 
 // Remove the assistant turns this file used, so they cannot affect daily-limit counts in other files.

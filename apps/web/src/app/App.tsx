@@ -64,6 +64,12 @@ const ParentDashboard = lazy(() =>
 const AdminCurriculum = lazy(() =>
   import("../features/admin/Curriculum").then((m) => ({ default: m.AdminCurriculum })),
 );
+const AdminContentApproval = lazy(() =>
+  import("../features/admin/ContentApproval").then((m) => ({ default: m.AdminContentApproval })),
+);
+const AdminAiManagement = lazy(() =>
+  import("../features/admin/AiManagement").then((m) => ({ default: m.AdminAiManagement })),
+);
 const AdminSchools = lazy(() => import("../features/admin/Schools").then((m) => ({ default: m.AdminSchools })));
 const AdminUsers = lazy(() => import("../features/admin/Users").then((m) => ({ default: m.AdminUsers })));
 const ContentReports = lazy(() =>
@@ -201,6 +207,7 @@ export function App() {
               role="ADMIN"
               links={[
                 ["/admin/curriculum", "Curriculum"],
+                ["/admin/content", "Content approval"],
                 ["/admin/media", "Media library"],
                 ["/admin/users", "Users"],
                 ["/admin/notifications", "Notifications"],
@@ -213,14 +220,14 @@ export function App() {
         >
           <Route path="dashboard" element={<AdminCurriculum />} />
           <Route path="curriculum" element={<AdminCurriculum />} />
+          <Route path="content" element={<AdminContentApproval />} />
+          <Route path="ai-management" element={<AdminAiManagement />} />
           <Route path="media" element={<AdminMediaLibrary />} />
           <Route path="schools" element={<AdminSchools />} />
           <Route path="users" element={<AdminUsers />} />
           <Route path="notifications" element={<Notifications />} />
           <Route path="reports" element={<ContentReports />} />
           {stubs([
-            ["content", "Content approval", "JQ-208", "Curriculum"],
-            ["ai-management", "AI management", "JQ-609", "AI & Gamification"],
             ["analytics", "Analytics", "JQ-707", "QA & DevOps"],
           ])}
         </Route>

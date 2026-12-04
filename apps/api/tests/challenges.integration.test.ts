@@ -10,7 +10,7 @@ import { prisma } from "../src/infrastructure/database/prisma";
 import { hashPassword } from "../src/modules/auth/auth.service";
 
 const app = createApp();
-const password = process.env.SEED_PASSWORD || "ChangeMe!123";
+const password = process.env.SEED_PASSWORD || "Jifunze@123";
 const run = randomBytes(4).toString("hex");
 
 async function signIn(email: string) {
@@ -50,9 +50,9 @@ beforeAll(async () => {
       roles: { create: { roleId: role.id } },
     },
   }); // teaches no classroom
-  teacher = await signIn("teacher@jifunze.test");
+  teacher = await signIn("teacher@jifunze.ac.ke");
   otherTeacher = await signIn(`ch-t-${run}@jifunze.test`);
-  learner = await signIn("learner@jifunze.test");
+  learner = await signIn("learner@jifunze.ac.ke");
 });
 
 // Remove what this file created, so a leftover active challenge cannot pay XP in other test files.
@@ -61,7 +61,7 @@ afterAll(async () => {
   await prisma.challengeCompletion.deleteMany({ where: { challenge: mine } });
   await prisma.challenge.deleteMany({ where: mine });
   await prisma.xpTransaction.deleteMany({
-    where: { sourceType: "CHALLENGE", learner: { email: "learner@jifunze.test" } },
+    where: { sourceType: "CHALLENGE", learner: { email: "learner@jifunze.ac.ke" } },
   });
 });
 

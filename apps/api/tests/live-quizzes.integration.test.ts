@@ -6,7 +6,7 @@ import { prisma } from "../src/infrastructure/database/prisma";
 import { hashPassword } from "../src/modules/auth/auth.service";
 
 const app = createApp();
-const password = process.env.SEED_PASSWORD || "ChangeMe!123";
+const password = process.env.SEED_PASSWORD || "Jifunze@123";
 const run = randomBytes(4).toString("hex");
 
 async function signIn(email: string) {
@@ -30,7 +30,7 @@ let correctResponses: { questionId: string; answer: object }[] = [];
 
 beforeAll(async () => {
   const classroom = await prisma.classroom.findFirstOrThrow({
-    where: { members: { some: { user: { email: "teacher@jifunze.test" }, memberType: "TEACHER" } } },
+    where: { members: { some: { user: { email: "teacher@jifunze.ac.ke" }, memberType: "TEACHER" } } },
     select: { id: true, gradeLevel: true },
   });
   classroomId = classroom.id;
@@ -72,9 +72,9 @@ beforeAll(async () => {
       roles: { create: { roleId: role.id } },
     },
   });
-  teacher = await signIn("teacher@jifunze.test");
+  teacher = await signIn("teacher@jifunze.ac.ke");
   otherTeacher = await signIn(`live-quiz-other-${run}@jifunze.test`);
-  learner = await signIn("learner@jifunze.test");
+  learner = await signIn("learner@jifunze.ac.ke");
 });
 
 afterAll(async () => {

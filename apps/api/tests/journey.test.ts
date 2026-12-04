@@ -12,7 +12,7 @@ import { hashToken } from "../src/middleware/auth";
 import { calculateMastery } from "../src/modules/progress/mastery";
 
 const app = createApp();
-const password = process.env.SEED_PASSWORD || "ChangeMe!123";
+const password = process.env.SEED_PASSWORD || "Jifunze@123";
 const run = randomBytes(4).toString("hex");
 
 async function signIn(email: string) {
@@ -78,8 +78,8 @@ beforeAll(async () => {
   other = await signIn(`l2-${run}@jifunze.test`);
   outsider = await signIn(`t-${run}@jifunze.test`);
   stranger = await signIn(`p-${run}@jifunze.test`);
-  teacher = await signIn("teacher@jifunze.test");
-  admin = await signIn("admin@jifunze.test");
+  teacher = await signIn("teacher@jifunze.ac.ke");
+  admin = await signIn("admin@jifunze.ac.ke");
 });
 afterAll(async () => {
   if (createdEvidenceId && createdEvidenceOutcomeId) {
@@ -138,7 +138,7 @@ describe("security", () => {
     expect((await request(app).get("/api/v1/learner/progress")).status).toBe(401);
   });
   it("sets an HTTP-only cookie", async () => {
-    const res = await request(app).post("/api/v1/auth/sign-in").send({ email: "learner@jifunze.test", password });
+    const res = await request(app).post("/api/v1/auth/sign-in").send({ email: "learner@jifunze.ac.ke", password });
     expect(res.headers["set-cookie"]?.[0]).toMatch(/HttpOnly/);
   });
   it("enforces roles", async () => {
@@ -414,6 +414,7 @@ describe("Release 1 learner journey", () => {
     expect(results.filter((r) => !r.body.duplicate)).toHaveLength(1);
     expect(results.every((r) => r.body.score === 100)).toBe(true);
     expect(results.reduce((s, r) => s + r.body.xpAwarded, 0)).toBe(matching.xpReward);
+    expect(results.find((r) => !r.body.duplicate)?.body.newQuests).toContain("First steps");
     expect(await prisma.assessmentResult.count({ where: { attemptId: attempt.id } })).toBe(1);
   });
   it("does not award XP again on a retake, and enforces the retake limit", async () => {

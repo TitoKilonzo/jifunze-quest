@@ -9,7 +9,7 @@ import { createApp } from "../src/app";
 import { prisma } from "../src/infrastructure/database/prisma";
 
 const app = createApp();
-const password = process.env.SEED_PASSWORD || "ChangeMe!123";
+const password = process.env.SEED_PASSWORD || "Jifunze@123";
 const run = randomBytes(4).toString("hex");
 
 async function signIn(email: string) {
@@ -32,9 +32,9 @@ let createdLessonId = "";
 
 beforeAll(async () => {
   previousPublishedVersionId = (await prisma.curriculumVersion.findFirst({ where: { status: "PUBLISHED" } }))?.id;
-  admin = await signIn("admin@jifunze.test");
-  teacher = await signIn("teacher@jifunze.test");
-  learner = await signIn("learner@jifunze.test");
+  admin = await signIn("admin@jifunze.ac.ke");
+  teacher = await signIn("teacher@jifunze.ac.ke");
+  learner = await signIn("learner@jifunze.ac.ke");
 
   const imported = await admin.post("/admin/curriculum/import", {
     name: `Approval Test ${run}`,

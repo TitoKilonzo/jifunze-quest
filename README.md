@@ -19,14 +19,14 @@ Create an ignored `.env` in the repository root with `DATABASE_URL` matching you
 
 ### Demo accounts (development only)
 
-Password for all: `ChangeMe!123` (set `SEED_PASSWORD` in `.env` before seeding to change it).
+Password for all: `Jifunze@123` (set `SEED_PASSWORD` in `.env` before seeding to change it). These shared demo credentials are for isolated development/demo environments only; never use them with real learner data or on a public production system. Re-running the demo seed updates the demo password and renames legacy `@jifunze.test` demo accounts to `@jifunze.ac.ke`.
 
 | Email / School ID | Role |
 |---|---|
-| `admin@jifunze.test` | Administrator |
-| `teacher@jifunze.test` | Teacher of Grade 1 Blue |
-| `learner@jifunze.test` / `JQ-G1-001` | Grade 1 learner |
-| `parent@jifunze.test` | Parent of that learner |
+| `admin@jifunze.ac.ke` | Administrator |
+| `teacher@jifunze.ac.ke` | Teacher of Grade 1 Blue |
+| `learner@jifunze.ac.ke` / `JQ-G1-001` | Grade 1 learner |
+| `parent@jifunze.ac.ke` | Parent of that learner |
 
 ### Public pages (no sign-in)
 
@@ -43,7 +43,7 @@ Password for all: `ChangeMe!123` (set `SEED_PASSWORD` in `.env` before seeding t
 | Sign-in & access | Argon2id, HTTP-only sessions, CSRF, origin check, role & ownership checks, adult registration, password reset, school-ID learner sign-in, admin user creation/search/PII erasure | Lockout policy & penetration review |
 | Curriculum | Validated JSON import, draft/publish/archive, Grades 1-9 structure, cross-version `stableKey` activity identity | Competencies/values editor, per-lesson approval UI, verified KICD Grade 1 content, DB-level immutability |
 | Learning & assessment | Multiple choice, matching, ordering, image & audio questions, private S3 media uploads, server scoring, retake grants, practical evidence, duplicate-safe submit | Practice mode (`JQ-310`), offline PWA plan |
-| Gamification & mastery | Cross-version deduplicated XP, levels, rule-driven badges, quests, classroom challenges, opt-in pseudonymous leaderboard, 3+ evidence mastery rules | Live teacher sign-off on mastery rules (`JQ-507`) |
+| Gamification & mastery | Cross-version deduplicated XP, levels, rule-driven badges, quests, classroom challenges, opt-in pseudonymous leaderboard, 3+ evidence mastery rules; activity results announce newly earned badges, completed quests, and class challenges | Live teacher sign-off on mastery rules (`JQ-507`) |
 | AI | Provider interface, fallback, 3 configurable slots, **mock** tutor, question drafts, lesson summaries, daily usage limits | External AI vendor selection, safety & legal DPO sign-off (`JQ-605`, `JQ-610`, `JQ-612`) |
 | Portals & governance | Learner, Teacher, Parent (consent & erasure requests), and Admin workspaces; assignments, class reports, notifications, content moderation, contact inbox, retention purge | Platform analytics (`JQ-707`), staging deploy (`JQ-801`), backup restore drill (`JQ-807`), UAT walkthrough (`JQ-808`), Kenya DPA legal sign-off (`JQ-805`), ADR team sign-off (`JQ-809`) |
 
