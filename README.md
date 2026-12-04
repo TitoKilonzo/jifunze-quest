@@ -19,7 +19,7 @@ Create an ignored `.env` in the repository root with `DATABASE_URL` matching you
 
 ### Demo accounts (development only)
 
-Password for all: `Jifunze@123` (set `SEED_PASSWORD` in `.env` before seeding to change it). These shared demo credentials are for isolated development/demo environments only; never use them with real learner data or on a public production system. Re-running the demo seed updates the demo password and renames legacy `@jifunze.test` demo accounts to `@jifunze.ac.ke`.
+Password for all: `Jifunze@123` (set `SEED_PASSWORD` in `.env` before seeding to change it). These shared demo credentials are for isolated development/demo environments only; never use them with real learner data or on a public production system. 
 
 For a separate hosted demonstration app and disposable database, follow the [hosted demo setup](./docs/deployment/DEPLOYMENT.md#4c-hosted-public-demo).
 
