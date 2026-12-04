@@ -49,6 +49,8 @@ For a separate hosted demonstration app and disposable database, follow the [hos
 | AI | Provider interface, fallback, 3 configurable slots, **mock** tutor, question drafts, lesson summaries, daily usage limits | External AI vendor selection, safety & legal DPO sign-off (`JQ-605`, `JQ-610`, `JQ-612`) |
 | Portals & governance | Learner, Teacher, Parent (consent & erasure requests), and Admin workspaces; assignments, class reports, notifications, content moderation, contact inbox, retention purge | Platform analytics (`JQ-707`), staging deploy (`JQ-801`), backup restore drill (`JQ-807`), UAT walkthrough (`JQ-808`), Kenya DPA legal sign-off (`JQ-805`), ADR team sign-off (`JQ-809`) |
 
+Notification sources and delivery channels are documented in [docs/NOTIFICATIONS.md](./docs/NOTIFICATIONS.md).
+
 Unfinished API routes that have been stubbed return `501` with a ticket ID. Unfinished screens show the ticket and owner.
 
 ## Commands

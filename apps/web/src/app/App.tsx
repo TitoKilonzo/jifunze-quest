@@ -64,6 +64,9 @@ const AdminContentApproval = lazy(() =>
 );
 const AdminSchools = lazy(() => import("../features/admin/Schools").then((m) => ({ default: m.AdminSchools })));
 const AdminUsers = lazy(() => import("../features/admin/Users").then((m) => ({ default: m.AdminUsers })));
+const AdminAiManagement = lazy(() =>
+  import("../features/admin/AiManagement").then((m) => ({ default: m.AdminAiManagement })),
+);
 const ContentReports = lazy(() =>
   import("../features/admin/ContentReports").then((m) => ({ default: m.ContentReports })),
 );
@@ -214,7 +217,8 @@ export function App() {
         >
           <Route path="dashboard" element={<AdminCurriculum />} />
           <Route path="curriculum" element={<AdminCurriculum />} />
-          <Route path="content" element={<AdminContentApproval />} />`n          <Route path="ai-management" element={<AdminAiManagement />} />
+          <Route path="content" element={<AdminContentApproval />} />
+          <Route path="ai-management" element={<AdminAiManagement />} />
           <Route path="media" element={<AdminMediaLibrary />} />
           <Route path="schools" element={<AdminSchools />} />
           <Route path="users" element={<AdminUsers />} />

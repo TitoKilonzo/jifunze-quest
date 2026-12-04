@@ -50,7 +50,7 @@ export function PublicLayout() {
               <nav
                 id="site-menu"
                 aria-label="Main"
-                className={`${menu ? "flex" : "hidden"} w-full flex-col gap-1 md:flex md:w-auto md:flex-row md:items-center`}
+                className={`${menu ? "ml-auto flex w-3/4 max-w-sm" : "hidden"} flex-col gap-1 md:ml-0 md:flex md:w-auto md:flex-row md:items-center`}
               >
                 <NavLink to="/home" className={link}>
                   Home

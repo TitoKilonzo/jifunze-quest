@@ -317,6 +317,7 @@ export async function grantExtraTries(teacherId: string, learnerId: string, inpu
       learnerId,
       "Extra activity tries granted",
       `Your teacher granted ${input.extraTries} extra ${input.extraTries === 1 ? "try" : "tries"} for "${activity.title}".`,
+      { type: "RESULT_READY", source: "teacher" },
     );
     await tx.auditLog.create({
       data: {

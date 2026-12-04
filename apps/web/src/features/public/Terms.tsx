@@ -5,7 +5,7 @@ export function Terms() {
     <div className="mx-auto max-w-3xl space-y-5 p-4 py-8">
       <div>
         <h1 className="text-3xl font-bold">Terms of Service</h1>
-        <p className="mt-2 text-sm font-semibold">Effective version 2026.12</p>
+        <p className="mt-2 text-sm font-semibold">Draft version 2026.12 · Requires legal review before production use</p>
       </div>
 
       <section className="card space-y-2">
@@ -46,7 +46,7 @@ export function Terms() {
           <h2 className="text-xl font-bold">4. Availability and changes</h2>
         </div>
         <p>
-          We maintain backups, role-based access controls, and data retention rules as described in our{" "}
+          The platform uses role-based access controls and data retention rules as described in our{" "}
           <Link className="underline" to="/privacy">
             Privacy Policy
           </Link>

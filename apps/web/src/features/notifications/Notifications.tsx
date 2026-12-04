@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { PaginationMeta } from "@jq/shared-types";
 import { ErrorNote, Loading, Pagination, Title } from "../../components/ui";
 import { useApi } from "../../hooks/useApi";
@@ -31,6 +31,17 @@ interface NotificationData extends NotificationPrefs {
 export function Notifications() {
   const [page, setPage] = useState(1);
   const { data, error, reload } = useApi<NotificationData>(`/notifications?page=${page}&pageSize=15`);
+  useEffect(() => {
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") reload();
+    };
+    const timer = window.setInterval(refreshWhenVisible, 30_000);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [reload]);
   const [draft, setDraft] = useState<NotificationPrefs | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");

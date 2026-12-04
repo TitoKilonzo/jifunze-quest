@@ -64,10 +64,10 @@ export async function uploadMediaContent(assetId: string, uploadedById: string, 
     throw new AppError(415, "UNSUPPORTED_MEDIA", "The file content does not match the declared media type");
   }
 
-  await uploadPrivateMedia({ objectKey: asset.objectKey, contentType: asset.contentType, bytes });
+  const stored = await uploadPrivateMedia({ objectKey: asset.objectKey, contentType: asset.contentType, bytes });
   return prisma.mediaAsset.update({
     where: { id: asset.id },
-    data: { status: "READY" },
+    data: { status: "READY", sizeBytes: stored.sizeBytes },
     select: {
       id: true,
       mediaType: true,

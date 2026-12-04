@@ -8,7 +8,7 @@ export function Privacy() {
       <div>
         <h1 className="text-3xl font-bold">Privacy Policy</h1>
         <p className="mt-2 text-sm font-semibold">
-          Policy version {PRIVACY_POLICY_VERSION} · Aligned with the Kenya Data Protection Act, 2019
+          Draft version {PRIVACY_POLICY_VERSION} · Requires DPO and legal review before production use
         </p>
       </div>
 
