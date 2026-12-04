@@ -9,6 +9,7 @@
     "seed": "tsx --env-file-if-exists=../../.env ../../prisma/seed/seed.ts",
     "bootstrap": "tsx --env-file-if-exists=../../.env ../../prisma/seed/bootstrap.ts",
     "typecheck": "tsc -p tsconfig.json",
+    "ai:live-check": "tsx --env-file-if-exists=../../.env scripts/ai-live-check.ts",
     "test": "vitest run"
   },
   "dependencies": {
