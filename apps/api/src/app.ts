@@ -19,6 +19,7 @@ import { teacherChallengeRoutes } from "./modules/gamification/challenge.routes"
 import { learnerLiveQuizRoutes, teacherLiveQuizRoutes } from "./modules/gamification/live-quizzes.routes";
 import { curriculumAdminRoutes } from "./modules/curriculum/curriculum.routes";
 import { aiAdminRoutes } from "./modules/ai/ai.routes";
+import { teacherAssistantRoutes } from "./modules/ai/teacher-assistant.routes";
 import { userAdminRoutes } from "./modules/users/users.routes";
 import { analyticsAdminRoutes } from "./modules/analytics/analytics.routes";
 import { notificationRoutes } from "./modules/notifications/notifications.routes";
@@ -109,6 +110,7 @@ export function createApp() {
   v1.use("/teacher", teacherRoutes);
   v1.use("/teacher", teacherChallengeRoutes);
   v1.use("/teacher", teacherLiveQuizRoutes);
+  v1.use("/teacher", teacherAssistantRoutes);
   v1.use("/parent", parentRoutes);
   v1.use("/admin", admin);
   v1.use("/notifications", notificationRoutes);
