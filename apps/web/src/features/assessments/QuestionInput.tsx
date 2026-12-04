@@ -28,6 +28,8 @@ export function QuestionInput({ question, value, onChange }: Props) {
         className="max-h-80 max-w-full rounded-xl object-contain"
         src={question.media.url}
         alt={question.media.altText}
+        loading="lazy"
+        decoding="async"
       />
     ) : question.media?.mediaType === "AUDIO" ? (
       <div className="space-y-2 rounded-xl bg-glacier-soft p-3">
@@ -124,7 +126,7 @@ export function QuestionInput({ question, value, onChange }: Props) {
         {question.options.map((o) => (
           <label
             key={o.key}
-            className="flex min-h-11 items-center gap-3 rounded-xl border border-glacier px-3 has-checked:border-ink has-checked:bg-glacier-soft"
+            className="flex min-h-12 items-center gap-3 rounded-xl border border-glacier px-3 has-checked:border-ink has-checked:bg-glacier-soft"
           >
             <input
               type="radio"

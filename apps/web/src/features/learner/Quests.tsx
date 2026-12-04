@@ -1,6 +1,6 @@
 import type { QuestSummary } from "@jq/shared-types";
 import { useApi } from "../../hooks/useApi";
-import { ErrorNote, Loading, Title } from "../../components/ui";
+import { BackButton, ErrorNote, Loading, Title } from "../../components/ui";
 
 /** JQ-505: shows quests. All progress numbers come from the server; nothing here can change them. */
 export function LearnerQuests() {
@@ -8,7 +8,8 @@ export function LearnerQuests() {
   if (error) return <ErrorNote message={error} />;
   if (!data) return <Loading />;
   return (
-    <>
+    <div className="space-y-4">
+      <BackButton fallbackTo="/learner/dashboard" />
       <Title>My quests</Title>
       {!data.quests.length && <p>No quests yet. Check back soon!</p>}
       <div className="space-y-4">
@@ -26,7 +27,7 @@ export function LearnerQuests() {
               aria-label={`${q.title} progress`}
               className="mt-2 h-3 w-full overflow-hidden rounded-full bg-glacier-soft"
             >
-              <div className="h-full bg-green-600" style={{ width: `${q.progress.percent}%` }} />
+              <div className="h-full bg-leaf" style={{ width: `${q.progress.percent}%` }} />
             </div>
             <p className="mt-1 text-sm">
               {q.progress.current} of {q.progress.target}
@@ -35,6 +36,6 @@ export function LearnerQuests() {
           </article>
         ))}
       </div>
-    </>
+    </div>
   );
 }

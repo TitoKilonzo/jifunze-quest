@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
-import type { MediaUploadInput } from "@jq/validation";
+import type { Prisma } from "@prisma/client";
+import type { ListPaginationQuery, MediaUploadInput } from "@jq/validation";
+import type { AdminMediaItem, PaginationMeta } from "@jq/shared-types";
 import { prisma } from "../../infrastructure/database/prisma";
-import { isObjectStorageConfigured, privateMediaUrl, uploadPrivateMedia } from "../../infrastructure/storage/s3";
+import {
+  deletePrivateMedia,
+  isObjectStorageConfigured,
+  privateMediaUrl,
+  uploadPrivateMedia,
+} from "../../infrastructure/storage/s3";
 import { AppError, notFound } from "../../shared/errors";
 
 export function isValidMediaSignature(contentType: string, bytes: Buffer) {
@@ -76,4 +83,86 @@ export async function uploadMediaContent(assetId: string, uploadedById: string, 
 export async function signedMediaUrl(asset: { objectKey: string; contentType: string; status: string }) {
   if (asset.status !== "READY") throw new AppError(503, "MEDIA_NOT_READY", "Media content is not available");
   return privateMediaUrl({ objectKey: asset.objectKey, contentType: asset.contentType });
+}
+
+/** P-01 / B-04 / B-07: paginated admin media inventory. */
+export async function listMediaAssets(
+  query: Partial<ListPaginationQuery> = {},
+): Promise<{ assets: AdminMediaItem[]; pagination: PaginationMeta; configured: boolean }> {
+  const page = query.page ?? 1;
+  const pageSize = query.pageSize ?? 20;
+  const skip = (page - 1) * pageSize;
+
+  const where: Prisma.MediaAssetWhereInput = query.q
+    ? {
+        OR: [
+          { altText: { contains: query.q, mode: "insensitive" } },
+          { transcript: { contains: query.q, mode: "insensitive" } },
+          { contentType: { contains: query.q, mode: "insensitive" } },
+        ],
+      }
+    : {};
+
+  const [total, rows] = await Promise.all([
+    prisma.mediaAsset.count({ where }),
+    prisma.mediaAsset.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: pageSize,
+      select: {
+        id: true,
+        mediaType: true,
+        contentType: true,
+        sizeBytes: true,
+        altText: true,
+        transcript: true,
+        status: true,
+        createdAt: true,
+        _count: { select: { questions: true } },
+      },
+    }),
+  ]);
+
+  return {
+    assets: rows.map((r) => ({
+      id: r.id,
+      mediaType: r.mediaType,
+      contentType: r.contentType,
+      sizeBytes: r.sizeBytes,
+      altText: r.altText,
+      transcript: r.transcript,
+      status: r.status,
+      createdAt: r.createdAt.toISOString(),
+      questionCount: r._count.questions,
+    })),
+    pagination: {
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    },
+    configured: isObjectStorageConfigured(),
+  };
+}
+
+/** B-04: delete an unused media asset from S3 storage and the database. */
+export async function deleteMediaAsset(assetId: string, actorId: string) {
+  const asset = await prisma.mediaAsset.findUnique({
+    where: { id: assetId },
+    select: { id: true, objectKey: true, _count: { select: { questions: true } } },
+  });
+  if (!asset) throw notFound("Media asset");
+  if (asset._count.questions > 0) {
+    throw new AppError(409, "MEDIA_IN_USE", "Remove this media from curriculum questions before deleting it");
+  }
+
+  await deletePrivateMedia(asset.objectKey);
+  await prisma.$transaction(async (tx) => {
+    await tx.mediaAsset.delete({ where: { id: assetId } });
+    await tx.auditLog.create({
+      data: { actorId, action: "MEDIA_ASSET_DELETED", target: assetId },
+    });
+  });
+  return { deleted: true, id: assetId };
 }

@@ -82,11 +82,54 @@ export const Title = ({ children }: { children: ReactNode }) => (
   <h1 className="mb-4 text-2xl font-bold">{children}</h1>
 );
 
-export const ComingSoon = ({ title, ticket, owner }: { title: string; ticket: string; owner: string }) => (
+export const ComingSoon = ({
+  title,
+}: {
+  title: string;
+  ticket?: string;
+  owner?: string;
+}) => (
   <div className="card border-dashed">
     <Title>{title}</Title>
-    <p>
-      Not built yet. Ticket <strong>{ticket}</strong>, owner: {owner}. See <code>docs/BACKLOG.md</code>.
-    </p>
+    <p>This area is being prepared and will be ready in a future update.</p>
   </div>
 );
+
+export function Pagination({
+  page,
+  totalPages,
+  total,
+  onPageChange,
+}: {
+  page: number;
+  totalPages: number;
+  total: number;
+  onPageChange: (nextPage: number) => void;
+}) {
+  if (totalPages <= 1 && total <= 20) return null;
+  return (
+    <nav className="mt-4 flex flex-wrap items-center justify-between gap-3" aria-label="Pagination">
+      <p className="text-sm font-medium">
+        Page {page} of {totalPages} ({total} {total === 1 ? "item" : "items"})
+      </p>
+      <div className="flex gap-2">
+        <Button
+          type="button"
+          className="border-2 border-ink bg-surface text-ink hover:bg-glacier-soft"
+          disabled={page <= 1}
+          onClick={() => onPageChange(page - 1)}
+        >
+          Previous
+        </Button>
+        <Button
+          type="button"
+          className="border-2 border-ink bg-surface text-ink hover:bg-glacier-soft"
+          disabled={page >= totalPages}
+          onClick={() => onPageChange(page + 1)}
+        >
+          Next
+        </Button>
+      </div>
+    </nav>
+  );
+}

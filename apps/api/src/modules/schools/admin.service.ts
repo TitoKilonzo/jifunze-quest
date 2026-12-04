@@ -1,26 +1,53 @@
-import type { ClassroomCreateInput, ClassroomEnrollmentInput, SchoolCreateInput } from "@jq/validation";
+import type { Prisma } from "@prisma/client";
+import type { ClassroomCreateInput, ClassroomEnrollmentInput, ListPaginationQuery, SchoolCreateInput } from "@jq/validation";
 import { prisma } from "../../infrastructure/database/prisma";
 import { AppError, notFound } from "../../shared/errors";
 import { createUserNotification } from "../notifications/notifications.service";
 
-export function listSchools() {
-  return prisma.school.findMany({
-    include: {
-      classrooms: {
-        orderBy: [{ gradeLevel: "asc" }, { name: "asc" }],
-        include: {
-          members: {
-            orderBy: { memberType: "asc" },
-            select: {
-              memberType: true,
-              user: { select: { id: true, displayName: true } },
+export async function listSchools(query: Partial<ListPaginationQuery> = {}) {
+  const page = query.page ?? 1;
+  const pageSize = query.pageSize ?? 20;
+  const skip = (page - 1) * pageSize;
+
+  const where: Prisma.SchoolWhereInput = query.q
+    ? {
+        OR: [
+          { name: { contains: query.q, mode: "insensitive" } },
+          { code: { contains: query.q, mode: "insensitive" } },
+        ],
+      }
+    : {};
+
+  const [total, schools] = await Promise.all([
+    prisma.school.count({ where }),
+    prisma.school.findMany({
+      where,
+      include: {
+        classrooms: {
+          orderBy: [{ gradeLevel: "asc" }, { name: "asc" }],
+          include: {
+            members: {
+              orderBy: { memberType: "asc" },
+              include: { user: { select: { id: true, displayName: true } } },
             },
           },
         },
       },
+      orderBy: { name: "asc" },
+      skip,
+      take: pageSize,
+    }),
+  ]);
+
+  return {
+    schools,
+    pagination: {
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
     },
-    orderBy: { name: "asc" },
-  });
+  };
 }
 
 export async function createSchool(input: SchoolCreateInput, actorId: string) {
@@ -89,6 +116,7 @@ export async function enrollClassroomMember(classroomId: string, input: Classroo
       user.id,
       "Classroom enrollment",
       `You have been enrolled in ${classroom.name}.`,
+      { type: "CLASSROOM", source: "admin" },
     );
     await tx.auditLog.create({
       data: { actorId, action: "CLASSROOM_MEMBER_ENROLLED", target: `${classroomId}:${user.id}` },

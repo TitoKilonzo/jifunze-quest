@@ -305,11 +305,41 @@ export interface LeaderboardView {
   entries: LeaderboardEntry[];
 }
 
-/** JQ-710: site contact message admin view. */
+/** B-07 / T-01: shared pagination metadata. */
+export interface PaginationMeta {
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+/** K-01: graded attempt answer review payload (never includes unanswered answer keys). */
+export interface AttemptResultView {
+  attemptId: string;
+  attemptNumber: number;
+  activityId: string;
+  activityTitle: string;
+  score: number;
+  passed: boolean;
+  feedback: string;
+  submittedAt: string;
+  questions: {
+    questionId: string;
+    content: string;
+    questionType: string;
+    options: { key: string; side: string | null; content: string }[];
+    response: unknown;
+    isCorrect: boolean;
+  }[];
+}
+
+/** JQ-710 / B-02 / T-10: site contact message admin view. */
 export interface ContactMessageRecord {
   id: string;
-  senderRole: string;
-  topic: string;
+  name: string;
+  phone: string;
+  senderRole?: string | null;
+  topic?: string | null;
   message: string;
   status: "OPEN" | "REVIEWED" | "ARCHIVED";
   retentionExpiresAt: string;
@@ -317,12 +347,76 @@ export interface ContactMessageRecord {
   reviewedAt: string | null;
 }
 
-/** JQ-805: guardian child link with consent state. */
+/** B-06: append-only guardian consent record. */
+export interface ConsentRecordItem {
+  id: string;
+  purpose: string;
+  policyVersion: string;
+  granted: boolean;
+  note: string | null;
+  recordedAt: string;
+}
+
+/** B-03 / T-05: tracked child erasure request. */
+export interface ErasureRequestRecord {
+  id: string;
+  guardianId: string;
+  guardianName: string;
+  guardianEmail: string | null;
+  learnerId: string;
+  learnerName: string;
+  learnerSchoolId: string | null;
+  status: "PENDING" | "APPROVED" | "REJECTED" | "COMPLETED";
+  reason: string | null;
+  reviewedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+/** B-04 / T-06: admin media asset list item. */
+export interface AdminMediaItem {
+  id: string;
+  mediaType: "IMAGE" | "AUDIO";
+  contentType: string;
+  sizeBytes: number;
+  altText: string | null;
+  transcript: string | null;
+  status: "PENDING" | "READY";
+  createdAt: string;
+  questionCount: number;
+}
+
+/** JQ-208 / N-01: admin per-lesson review item. */
+export interface AdminLessonReviewItem {
+  id: string;
+  title: string;
+  content?: string;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  reviewNote: string | null;
+  reviewedAt: string | null;
+  outcomeCode: string;
+  learningArea: string;
+  gradeLevel: number;
+  versionId: string;
+  versionName: string;
+  versionNumber: string;
+  versionStatus: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+}
+
+/** JQ-805 / B-06: guardian child link with consent state & history. */
 export interface GuardianChildSummary {
   relationship: string;
   consentGranted: boolean;
   consentRecordedAt: string | null;
   consentNote: string | null;
+  policyVersion?: string | null;
+  consentHistory?: ConsentRecordItem[];
+  latestErasureRequest?: {
+    id: string;
+    status: "PENDING" | "APPROVED" | "REJECTED" | "COMPLETED";
+    reason: string | null;
+    createdAt: string;
+  } | null;
   learner: {
     id: string;
     displayName: string;

@@ -128,6 +128,13 @@ enum ContactMessageStatus {
   ARCHIVED
 }
 
+enum ErasureStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
 // ---------- Identity and organisation ----------
 model User {
   id                 String     @id @default(cuid())
@@ -175,6 +182,11 @@ model User {
   uploadedMedia             MediaAsset[]
   reviewedContactMessages   ContactMessage[]        @relation("contact_reviewer")
   lessonReviews             LessonReview[]
+  erasureRequestsAsGuardian ErasureRequest[]        @relation("erasure_guardian")
+  erasureRequestsAsLearner  ErasureRequest[]        @relation("erasure_learner")
+  erasureRequestsReviewed   ErasureRequest[]        @relation("erasure_reviewer")
+  consentRecordsAsGuardian  ConsentRecord[]         @relation("consent_guardian")
+  consentRecordsAsLearner   ConsentRecord[]         @relation("consent_learner")
 
   @@map("users")
 }
@@ -413,6 +425,8 @@ model Lesson {
   title      String
   content    String
   status     PublishStatus    @default(DRAFT)
+  reviewNote String?          @map("review_note")
+  reviewedAt DateTime?        @map("reviewed_at")
   outcome    LearningOutcome  @relation(fields: [outcomeId], references: [id], onDelete: Cascade)
   activities Activity[]
   progress   LessonProgress[]
@@ -874,6 +888,9 @@ model AuditLog {
 model Notification {
   id        String    @id @default(cuid())
   userId    String    @map("user_id")
+  type      String    @default("SYSTEM")
+  source    String    @default("system")
+  channel   String    @default("IN_APP")
   title     String
   body      String
   createdAt DateTime  @default(now()) @map("created_at")
@@ -885,10 +902,14 @@ model Notification {
 }
 
 model NotificationPreference {
-  userId       String   @id @map("user_id")
-  inAppEnabled Boolean  @default(true) @map("in_app_enabled")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId           String   @id @map("user_id")
+  inAppEnabled     Boolean  @default(true) @map("in_app_enabled")
+  emailEnabled     Boolean  @default(false) @map("email_enabled")
+  assignmentAlerts Boolean  @default(true) @map("assignment_alerts")
+  resultAlerts     Boolean  @default(true) @map("result_alerts")
+  erasureAlerts    Boolean  @default(true) @map("erasure_alerts")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("notification_preferences")
 }
@@ -913,11 +934,13 @@ model ContentReport {
   @@map("content_reports")
 }
 
-/// JQ-710 / JQ-805: public contact messages stored with an explicit retention expiry.
+/// JQ-710 / JQ-805 / B-02: public contact messages stored with an explicit retention expiry.
 model ContactMessage {
   id                 String               @id @default(cuid())
-  senderRole         String               @map("sender_role")
-  topic              String
+  name               String               @default("")
+  phone              String               @default("")
+  senderRole         String?              @map("sender_role")
+  topic              String?
   message            String
   status             ContactMessageStatus @default(OPEN)
   retentionExpiresAt DateTime             @map("retention_expires_at")
@@ -929,4 +952,42 @@ model ContactMessage {
   @@index([status, createdAt])
   @@index([retentionExpiresAt])
   @@map("contact_messages")
+}
+
+/// B-03 / T-05: tracked child data erasure requests with review workflow.
+model ErasureRequest {
+  id           String        @id @default(cuid())
+  guardianId   String        @map("guardian_id")
+  learnerId    String        @map("learner_id")
+  status       ErasureStatus @default(PENDING)
+  reason       String?
+  reviewedById String?       @map("reviewed_by_id")
+  reviewedAt   DateTime?     @map("reviewed_at")
+  completedAt  DateTime?     @map("completed_at")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  guardian     User          @relation("erasure_guardian", fields: [guardianId], references: [id], onDelete: Cascade)
+  learner      User          @relation("erasure_learner", fields: [learnerId], references: [id], onDelete: Cascade)
+  reviewedBy   User?         @relation("erasure_reviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([learnerId])
+  @@index([guardianId])
+  @@map("erasure_requests")
+}
+
+/// B-06 / T-07: append-only guardian consent history with scope & policy version.
+model ConsentRecord {
+  id            String   @id @default(cuid())
+  guardianId    String   @map("guardian_id")
+  learnerId     String   @map("learner_id")
+  purpose       String
+  policyVersion String   @map("policy_version")
+  granted       Boolean
+  note          String?
+  recordedAt    DateTime @default(now()) @map("recorded_at")
+  guardian      User     @relation("consent_guardian", fields: [guardianId], references: [id], onDelete: Cascade)
+  learner       User     @relation("consent_learner", fields: [learnerId], references: [id], onDelete: Cascade)
+
+  @@index([guardianId, learnerId, recordedAt])
+  @@map("consent_records")
 }

@@ -219,8 +219,8 @@ describe("Lead governance & identity integration (JQ-107, JQ-509, JQ-710, JQ-805
 
   it("stores public contact messages with 90-day expiry and lets admin review them (JQ-710)", async () => {
     const created = await request(app).post("/api/v1/public/contact").send({
-      senderRole: "Teacher",
-      topic: "Lessons and subjects",
+      name: "Teacher Integration",
+      phone: "+254712345678",
       message: `Integration test contact message ${run}`,
       website: "",
     });

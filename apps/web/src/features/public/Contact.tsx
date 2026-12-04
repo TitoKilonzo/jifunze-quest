@@ -1,40 +1,16 @@
 import { useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { api } from "../../services/api";
 
-const ROLES = ["Learner (with a parent or teacher)", "Teacher", "Parent", "School administrator", "Other"];
-const TOPICS = [
-  "General question",
-  "Signing in",
-  "Lessons and subjects",
-  "Privacy and safety",
-  "Report a problem",
-  "School partnership",
-];
-
-/** JQ-710: public contact delivery with rate limit, honeypot spam trap, and 90-day retention. */
+/** JQ-710 / B-02 / T-10: simplified public contact form (Name, Phone, Message + honeypot). */
 export function Contact() {
-  const [params] = useSearchParams();
-  const match = (list: string[], value: string | null) => list.find((x) => x === value) ?? "";
-  const [role, setRole] = useState(match(ROLES, params.get("role")));
-  const [topic, setTopic] = useState(match(TOPICS, params.get("topic")));
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
   const [website, setWebsite] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-
-  const subject = `Jifunze Quest: ${topic}`;
-  const body = `I am: ${role}\n\n${message}`;
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(`${subject}\n\n${body}`);
-      setStatus("Message copied.");
-    } catch {
-      setStatus("Copying did not work. Select your message and copy it yourself.");
-    }
-  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -44,11 +20,13 @@ export function Contact() {
     try {
       const res = await api<{ id: string; retentionExpiresAt: string; message: string }>("/public/contact", {
         method: "POST",
-        body: { senderRole: role, topic, message, website },
+        body: { name, phone, message, website },
       });
+      setName("");
+      setPhone("");
       setMessage("");
       setStatus(
-        `${res.message} Messages are reviewed by administrators and deleted automatically after 90 days.`,
+        `${res.message} Messages are reviewed by administrators and removed automatically after 90 days.`,
       );
     } catch (err) {
       setError((err as Error).message);
@@ -58,12 +36,12 @@ export function Contact() {
   }
 
   return (
-    <div className="mx-auto max-w-xl space-y-4 p-4">
+    <div className="mx-auto max-w-xl space-y-4 p-4 py-8">
       <h1 className="text-3xl font-bold">Contact us</h1>
       <p>
-        You may find your answer in the{" "}
-        <Link className="underline" to="/about#faq">
-          common questions
+        Need a quick answer? Check our{" "}
+        <Link className="underline" to="/faq">
+          frequently asked questions
         </Link>
         .
       </p>
@@ -85,46 +63,48 @@ export function Contact() {
           </label>
         </div>
         <label className="block">
-          <span className="font-semibold">I am a…</span>
-          <select className="field" value={role} onChange={(e) => setRole(e.target.value)} required>
-            <option value="">Choose one…</option>
-            {ROLES.map((r) => (
-              <option key={r}>{r}</option>
-            ))}
-          </select>
+          <span className="font-semibold">Name</span>
+          <input
+            type="text"
+            className="field"
+            minLength={2}
+            maxLength={100}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Your full name"
+            required
+          />
         </label>
         <label className="block">
-          <span className="font-semibold">Topic</span>
-          <select className="field" value={topic} onChange={(e) => setTopic(e.target.value)} required>
-            <option value="">Choose a topic…</option>
-            {TOPICS.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
+          <span className="font-semibold">Phone</span>
+          <input
+            type="tel"
+            className="field"
+            minLength={7}
+            maxLength={25}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="+254 700 000 000"
+            required
+          />
         </label>
         <label className="block">
           <span className="font-semibold">Message</span>
           <textarea
-            className="field py-2"
+            className="field min-h-28 py-2"
             rows={5}
             minLength={10}
             maxLength={1000}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
+            placeholder="How can we help?"
             required
           />
         </label>
-        <p className="text-sm">Do not include a child's name, school, health details or any password.</p>
-        <div className="flex flex-wrap gap-3">
+        <p className="text-sm">Do not include a child&apos;s name, school, health details, or any password.</p>
+        <div>
           <button className="btn" type="submit" disabled={submitting}>
             {submitting ? "Sending…" : "Send message"}
-          </button>
-          <button
-            type="button"
-            className="min-h-11 rounded-xl border-2 border-ink px-5 font-semibold"
-            onClick={() => void copy()}
-          >
-            Copy message
           </button>
         </div>
         {error && (

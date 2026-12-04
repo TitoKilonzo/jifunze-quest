@@ -10,7 +10,14 @@ function logFailure(req: Parameters<ErrorRequestHandler>[1], err: unknown) {
 
 export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   if (err instanceof ZodError) {
-    res.status(400).json({ error: { code: "VALIDATION", message: "Invalid request", details: err.issues } });
+    const firstIssue = err.issues[0]?.message;
+    res.status(400).json({
+      error: {
+        code: "VALIDATION",
+        message: firstIssue ? `Please check your input: ${firstIssue}.` : "Please check your details and try again.",
+        details: err.issues,
+      },
+    });
     return;
   }
   if (err instanceof AppError) {

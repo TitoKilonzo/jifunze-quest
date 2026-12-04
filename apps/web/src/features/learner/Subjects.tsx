@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { CurriculumGrade, LearnerReport } from "@jq/shared-types";
 import { useApi } from "../../hooks/useApi";
-import { ErrorNote, Loading, Title } from "../../components/ui";
+import { BackButton, ErrorNote, Loading, Title } from "../../components/ui";
 
 type LearningArea = CurriculumGrade["learningAreas"][number];
 type LessonState = "completed" | "started" | "new";
@@ -37,7 +37,8 @@ export function LearnerSubjects() {
   const { grades } = curriculum.data;
 
   return (
-    <>
+    <div className="space-y-4">
+      <BackButton fallbackTo="/learner/dashboard" />
       <Title>My subjects</Title>
       {progress.error && <ErrorNote message="Your progress could not be loaded, so lesson status is hidden." />}
       {!grades.length && <p>No published lessons for your grade yet.</p>}
@@ -73,7 +74,7 @@ export function LearnerSubjects() {
           </ul>
         </section>
       ))}
-    </>
+    </div>
   );
 }
 
@@ -87,24 +88,16 @@ export function LearnerSubject() {
   const area = curriculum.data.grades.flatMap((g) => g.learningAreas).find((a) => a.id === areaId);
   if (!area) {
     return (
-      <>
+      <div className="space-y-4">
+        <BackButton fallbackTo="/learner/subjects" label="My subjects" />
         <ErrorNote message="We could not find that subject for your grade." />
-        <p className="mt-4">
-          <Link className="underline" to="/learner/subjects">
-            ← Back to my subjects
-          </Link>
-        </p>
-      </>
+      </div>
     );
   }
 
   return (
-    <>
-      <p className="mb-2">
-        <Link className="inline-flex min-h-11 items-center underline" to="/learner/subjects">
-          ← My subjects
-        </Link>
-      </p>
+    <div className="space-y-4">
+      <BackButton fallbackTo="/learner/subjects" label="My subjects" />
       <Title>{area.name}</Title>
       {progress.error && <ErrorNote message="Your progress could not be loaded, so lesson status is hidden." />}
       {!lessonsOf(area).length && <p>No lessons in this subject yet.</p>}
@@ -136,6 +129,6 @@ export function LearnerSubject() {
           }),
         )}
       </div>
-    </>
+    </div>
   );
 }

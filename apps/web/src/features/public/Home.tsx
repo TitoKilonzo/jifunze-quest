@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { GradeExplorer } from "./GradeExplorer";
 import { PracticeDemo } from "./PracticeDemo";
-import { RoleGuide } from "./RoleGuide";
 
 export function Home() {
   return (
@@ -18,8 +17,8 @@ export function Home() {
               <span>Small quests.</span>
             </h1>
             <p className="home-hero-description">
-              Explore subjects, try a practice round, and celebrate every step forward in a playful learning world
-              designed for curious minds.
+              Explore Grades 1–9 subjects, try a quick practice question, and build steady mastery in a calm,
+              school-safe learning space.
             </p>
             <div className="home-hero-actions">
               <Link className="btn" to="/home#grades">
@@ -41,6 +40,8 @@ export function Home() {
               className="home-hero-image"
               src="/learning-quest-world.svg"
               alt="A 3D learning quest board with an open book, practice card, and star milestones."
+              loading="eager"
+              decoding="async"
             />
             <Link className="home-hero-hotspot home-hero-hotspot--grades" to="/home#grades">
               <span className="home-hero-hotspot-icon" aria-hidden="true">
@@ -70,20 +71,17 @@ export function Home() {
           </div>
         </div>
       </section>
-      <div className="mx-auto grid max-w-5xl items-start gap-4 p-4 md:grid-cols-2">
-        <div className="md:col-span-2">
-          <GradeExplorer />
-        </div>
+      <div className="mx-auto grid max-w-5xl items-start gap-4 p-4">
+        <GradeExplorer />
         <PracticeDemo />
-        <RoleGuide />
-        <p className="md:col-span-2">
+        <p>
           Have a question?{" "}
           <Link className="underline" to="/contact">
             Contact the team
           </Link>{" "}
           or read the{" "}
-          <Link className="underline" to="/about#faq">
-            common questions
+          <Link className="underline" to="/faq">
+            frequently asked questions
           </Link>
           .
         </p>

@@ -23,10 +23,14 @@ import {
   contactMessageStatusSchema,
   contentReportModerationSchema,
   contentReportSchema,
+  curriculumCloneSchema,
   curriculumImportSchema,
+  erasureReviewSchema,
   forgotPasswordSchema,
   guardianConsentSchema,
   leaderboardPreferenceSchema,
+  lessonReviewSchema,
+  listPaginationQuerySchema,
   loginSchema,
   liveQuizCreateSchema,
   mediaUploadSchema,
@@ -35,6 +39,7 @@ import {
   resetPasswordSchema,
   retakeGrantSchema,
   schoolCreateSchema,
+  userStatusUpdateSchema,
 } from "@jq/validation";
 import { parseWebOrigins } from "../src/config/web-origins";
 import { buildStableActivityKey } from "../src/modules/curriculum/curriculum.service";
@@ -168,9 +173,23 @@ describe("live classroom quiz validation", () => {
 });
 
 describe("notification preference validation", () => {
-  it("only accepts an in-app notification toggle", () => {
-    expect(notificationPreferenceSchema.parse({ inAppEnabled: false })).toEqual({ inAppEnabled: false });
-    expect(notificationPreferenceSchema.safeParse({ inAppEnabled: true, emailEnabled: true }).success).toBe(false);
+  it("accepts channel and event alert toggles and rejects unknown fields", () => {
+    expect(
+      notificationPreferenceSchema.parse({
+        inAppEnabled: true,
+        emailEnabled: true,
+        assignmentAlerts: true,
+        resultAlerts: false,
+        erasureAlerts: true,
+      }),
+    ).toEqual({
+      inAppEnabled: true,
+      emailEnabled: true,
+      assignmentAlerts: true,
+      resultAlerts: false,
+      erasureAlerts: true,
+    });
+    expect(notificationPreferenceSchema.safeParse({ inAppEnabled: true, unknownFlag: true }).success).toBe(false);
   });
 });
 
@@ -448,32 +467,61 @@ describe("stable activity identity & governance validation (JQ-107, JQ-211, JQ-5
     expect(leaderboardPreferenceSchema.safeParse({ optedIn: true, alias: "bad@email.com" }).success).toBe(false);
   });
 
-  it("validates public contact submissions and blocks honeypot spam (JQ-710)", () => {
+  it("validates public contact submissions and blocks honeypot spam (JQ-710 / B-02)", () => {
     expect(
       contactMessageSchema.parse({
-        senderRole: "Teacher",
-        topic: "General question",
+        name: "Wanjiku Teacher",
+        phone: "+254 712 345 678",
         message: "How do I link my classroom?",
         website: "",
       }),
-    ).toMatchObject({ senderRole: "Teacher", topic: "General question" });
+    ).toMatchObject({ name: "Wanjiku Teacher", phone: "+254 712 345 678" });
     expect(
       contactMessageSchema.safeParse({
-        senderRole: "Teacher",
-        topic: "General question",
+        name: "Bot",
+        phone: "0712345678",
         message: "Spam link here",
         website: "https://spam.example",
+      }).success,
+    ).toBe(false);
+    expect(
+      contactMessageSchema.safeParse({
+        name: "A",
+        phone: "abc",
+        message: "Short",
       }).success,
     ).toBe(false);
     expect(contactMessageStatusSchema.parse({ status: "REVIEWED" })).toEqual({ status: "REVIEWED" });
   });
 
-  it("validates guardian consent payloads (JQ-805)", () => {
-    expect(guardianConsentSchema.parse({ consentGranted: true, consentNote: "Signed form 1A" })).toEqual({
-      consentGranted: true,
-      consentNote: "Signed form 1A",
-    });
+  it("validates guardian consent, erasure review, user status, lesson approval, and pagination schemas", () => {
+    expect(
+      guardianConsentSchema.parse({
+        consentGranted: true,
+        purposes: ["learning_progress", "assessment_results"],
+        policyVersion: "1.1",
+        consentNote: "Signed form 1A",
+      }),
+    ).toMatchObject({ consentGranted: true, policyVersion: "1.1" });
     expect(guardianConsentSchema.safeParse({ consentGranted: "yes" }).success).toBe(false);
+
+    expect(erasureReviewSchema.safeParse({ status: "APPROVED" }).success).toBe(true);
+    expect(erasureReviewSchema.safeParse({ status: "REJECTED", reason: "No" }).success).toBe(false);
+    expect(erasureReviewSchema.safeParse({ status: "REJECTED", reason: "Guardian identity mismatch" }).success).toBe(
+      true,
+    );
+
+    expect(userStatusUpdateSchema.parse({ status: "DISABLED" })).toEqual({ status: "DISABLED" });
+    expect(lessonReviewSchema.parse({ decision: "APPROVED", reviewNote: "Verified for Grade 1" })).toEqual({
+      decision: "APPROVED",
+      reviewNote: "Verified for Grade 1",
+    });
+    expect(curriculumCloneSchema.parse({ version: "0.2.0" })).toEqual({ version: "0.2.0" });
+    expect(listPaginationQuerySchema.parse({ q: " demo ", page: "2", pageSize: "15" })).toEqual({
+      q: "demo",
+      page: 2,
+      pageSize: 15,
+    });
   });
 });
 
