@@ -570,6 +570,16 @@ paths:
       }
   /teacher/classrooms:
     get: { summary: "TEACHER: own classrooms", responses: { "200": { description: "classrooms" } } }
+  /admin/ai/targets:
+    get:
+      { summary: "ADMIN: outcomes and lessons of the published version, to choose what to draft for", responses: { "200": { description: "{ outcomes: [{ id, code, description, lessons }] }" } } }
+  /admin/ai/publish:
+    post:
+      {
+        summary: "ADMIN: copy the published curriculum into a NEW draft version and add APPROVED question drafts as a practice activity. Body { version }. Learners see nothing until every lesson is approved and the version is published. Mock output and lesson summaries are skipped and listed",
+        parameters: [{ $ref: "#/components/parameters/csrf" }],
+        responses: { "201": { description: "{ version, outcomesChanged, draftsAdded, questionsAdded, skipped }" }, "409": { description: "No published version, version label already used, or nothing to add" } },
+      }
   /teacher/assistant:
     post:
       {

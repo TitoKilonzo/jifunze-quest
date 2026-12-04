@@ -26,7 +26,7 @@ JQ-509,Gamification,Optional leaderboard,AI & Gamification,P2,M,M4,M1,M1,JQ-805,
 JQ-605,Multi-AI,Choose and test two primary AI providers and a fallback,AI & Gamification,P1,L,M4,M5,M5,"JQ-610, JQ-612","Quality, privacy terms, latency and cost are compared in writing; adapters pass a live test.",In progress
 JQ-607,Multi-AI,Lesson summaries,AI & Gamification,P1,M,M4,M5,M1,JQ-605,Saved as draft; needs review.,In progress
 JQ-608,Multi-AI,Teacher assistant,AI & Gamification,P2,M,M4,M5,M6,JQ-605,No identifiable learner data is sent.,In progress
-JQ-609,Multi-AI,AI management and review screen; publish approved drafts,AI & Gamification,P1,L,M4,M5,M5,JQ-208,Only approved drafts enter a new draft curriculum version.,To do
+JQ-609,Multi-AI,AI management and review screen; publish approved drafts,AI & Gamification,P1,L,M4,M5,M5,JQ-208,Only approved drafts enter a new draft curriculum version.,In progress
 JQ-610,Multi-AI,"Moderation, age-appropriateness and prompt-injection testing",AI & Gamification,P0,L,M4,M5,M5,,A documented test set passes. Required before any real AI is used with children.,Done
 JQ-611,Multi-AI,"Hard usage limits, cost estimates and stored prompt versions",AI & Gamification,P1,M,M4,M5,M6,,Parallel requests cannot exceed limits; cost is visible per model.,Done
 JQ-612,Multi-AI,AI data-protection review,Lead,P0,M,M1,M1,M1,,"Provider terms, data location and retention are approved in writing.",In progress
