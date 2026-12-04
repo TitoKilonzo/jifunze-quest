@@ -40,7 +40,7 @@ export async function api<T>(
   return data as T;
 }
 
-export async function uploadFile(path: string, file: File): Promise<void> {
+export async function uploadFile<T>(path: string, file: File): Promise<T> {
   const res = await fetch(`/api/v1${path}`, {
     method: "PUT",
     credentials: "same-origin",
@@ -49,8 +49,7 @@ export async function uploadFile(path: string, file: File): Promise<void> {
   }).catch(() => {
     throw new ApiError(0, "Cannot reach the server. Check your connection.");
   });
-  if (!res.ok) {
-    const data = await res.json().catch(() => null);
-    throw new ApiError(res.status, data?.error?.message ?? "Media upload failed");
-  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, data?.error?.message ?? "Media upload failed");
+  return data as T;
 }

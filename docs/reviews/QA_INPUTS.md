@@ -26,3 +26,15 @@ Feedback items raised during QA review of the current application, mapped to exi
 
 ## 6. Legal Pages
 13. **Standalone Privacy Policy and Terms pages:** Create dedicated pages/routes for **Privacy Policy** and **Terms of Service** (instead of the disclaimer note inside `apps/web/src/features/public/About.tsx`).
+
+## Implementation status
+
+- **1 — Pagination and lazy loading:** Shared pagination is in place for the major list endpoints and screens; routes are lazy-loaded, and lesson media is deferred.
+- **2 — File compression:** Admin images are optimized toward 300 KB in the browser. WAV uploads are gzip-compressed losslessly when smaller; MP3/Ogg are already compressed. Public static assets are already small. Targets are best-effort, not a reason to reject otherwise valid uploads.
+- **3 — Notifications:** Event sources, preferences, inbox polling, and optional SMTP delivery are documented in [NOTIFICATIONS.md](../NOTIFICATIONS.md). The inbox refreshes every 30 seconds while visible and on tab focus.
+- **4–7 — Public navigation:** The mobile menu is 75% width; dropdowns are removed; FAQ is a separate route; audience guidance is on About.
+- **8–11 — Contact:** The form uses Name, Phone, and Message; submissions are stored in the admin inbox and optionally forwarded by SMTP. The mailto and copy-message fallbacks are removed.
+- **12 — Password hashing:** Argon2id remains in place and passwords are hashed before storage. Do not switch to bcrypt without lead/backend approval.
+- **13 — Legal pages:** Privacy Policy and Terms have dedicated routes. Both are explicitly marked as drafts pending DPO/legal review; they are not represented as approved legal advice.
+
+Items that require external action remain open: lead/backend approval of the password-hashing decision, DPO/legal review, and production/staging deployment checks.

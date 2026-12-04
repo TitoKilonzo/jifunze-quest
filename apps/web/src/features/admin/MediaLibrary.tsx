@@ -7,41 +7,61 @@ import { api, uploadFile } from "../../services/api";
 interface MediaAsset {
   id: string;
   mediaType: "IMAGE" | "AUDIO";
+  sizeBytes: number;
 }
 
-/** P-02: downscale oversized uploads to WebP cleanly on client before upload when supported. */
+const IMAGE_TARGET_BYTES = 300_000;
+
+/** P-02: downscale oversized images toward 300 KB before upload when WebP is supported. */
 async function optimizeImageIfNeeded(file: File): Promise<File> {
-  if (!file.type.startsWith("image/") || typeof document === "undefined" || file.size < 350_000) {
+  if (!file.type.startsWith("image/") || typeof document === "undefined" || file.size <= IMAGE_TARGET_BYTES) {
     return file;
   }
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
       URL.revokeObjectURL(url);
-      const maxWidth = 1400;
-      const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+      const maxDimension = Math.max(img.naturalWidth, img.naturalHeight);
+      if (!maxDimension) {
+        resolve(file);
+        return;
+      }
+      const maxSizes = [...new Set([1400, 1200, 1000, 800, 600].map((size) => Math.min(size, maxDimension)))];
       const canvas = document.createElement("canvas");
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
       const ctx = canvas.getContext("2d");
       if (!ctx) {
         resolve(file);
         return;
       }
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob(
-        (blob) => {
-          if (blob && blob.size < file.size) {
-            const base = file.name.replace(/\.[^.]+$/, "");
-            resolve(new File([blob], `${base}.webp`, { type: "image/webp" }));
-          } else {
-            resolve(file);
+      void (async () => {
+        let best = file;
+        const base = file.name.replace(/\.[^.]+$/, "");
+        for (const maxSize of maxSizes) {
+          const scale = maxSize / maxDimension;
+          canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          for (const quality of [0.82, 0.68, 0.58]) {
+            const blob = await new Promise<Blob | null>((toBlobResolve) =>
+              canvas.toBlob(toBlobResolve, "image/webp", quality),
+            );
+            if (!blob) {
+              resolve(best);
+              return;
+            }
+            if (blob.size < best.size) {
+              const extension = blob.type === "image/webp" ? "webp" : "png";
+              best = new File([blob], `${base}.${extension}`, { type: blob.type });
+            }
+            if (blob.size <= IMAGE_TARGET_BYTES) {
+              resolve(best);
+              return;
+            }
           }
-        },
-        "image/webp",
-        0.82,
-      );
+        }
+        resolve(best);
+      })().catch(reject);
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
@@ -103,9 +123,19 @@ export function AdminMediaLibrary() {
         method: "POST",
         body: metadata,
       });
-      await uploadFile(`/admin/media/uploads/${asset.id}/content`, file);
+      const { asset: storedAsset } = await uploadFile<{ asset: MediaAsset }>(
+        `/admin/media/uploads/${asset.id}/content`,
+        file,
+      );
       setAssetId(asset.id);
-      setMessage("Media uploaded. Use this ID as mediaAssetId in a curriculum question.");
+      const storedSizeKb = Math.max(1, Math.round(storedAsset.sizeBytes / 1024));
+      setMessage(
+        `Media uploaded (${storedSizeKb} KB stored). Use this ID as mediaAssetId in a curriculum question.${
+          mediaType === "IMAGE" && storedAsset.sizeBytes > IMAGE_TARGET_BYTES
+            ? " The 300 KB image target could not be reached without more aggressive quality loss."
+            : ""
+        }`,
+      );
       formElement.reset();
       setMediaType("IMAGE");
       reload();
@@ -135,8 +165,8 @@ export function AdminMediaLibrary() {
     <div className="space-y-4">
       <Title>Media library</Title>
       <p className="card">
-        Upload private image or audio content for curriculum questions. Images need descriptive alt text; audio needs a
-        transcript.
+        Upload private image or audio content for curriculum questions. Images are optimized toward 300 KB and need
+        descriptive alt text; audio needs a transcript.
       </p>
 
       {!storageReady && (
@@ -166,7 +196,7 @@ export function AdminMediaLibrary() {
           </select>
         </label>
         <label className="block space-y-1.5 font-semibold">
-          <span>File ({mediaType === "IMAGE" ? "maximum 5 MB" : "maximum 15 MB"})</span>
+          <span>File ({mediaType === "IMAGE" ? "maximum 5 MB; optimized toward 300 KB" : "maximum 15 MB"})</span>
           <input
             className="field"
             name="file"

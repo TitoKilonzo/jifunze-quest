@@ -1,9 +1,20 @@
+import { gzip } from "node:zlib";
+import { promisify } from "node:util";
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env } from "../../config/env";
 import { AppError } from "../../shared/errors";
 
+const gzipAsync = promisify(gzip);
 let client: S3Client | undefined;
+
+export async function compressMediaPayload(contentType: string, bytes: Buffer) {
+  if (contentType !== "audio/wav") return { bytes, contentEncoding: undefined };
+  const compressed = await gzipAsync(bytes);
+  return compressed.byteLength < bytes.byteLength
+    ? { bytes: compressed, contentEncoding: "gzip" as const }
+    : { bytes, contentEncoding: undefined };
+}
 
 export function isObjectStorageConfigured() {
   return Boolean(env.S3_BUCKET && env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY);
@@ -23,15 +34,19 @@ function s3Client() {
 }
 
 export async function uploadPrivateMedia(input: { objectKey: string; contentType: string; bytes: Buffer }) {
-  await s3Client().send(
+  const storage = s3Client();
+  const payload = await compressMediaPayload(input.contentType, input.bytes);
+  await storage.send(
     new PutObjectCommand({
       Bucket: env.S3_BUCKET,
       Key: input.objectKey,
-      Body: input.bytes,
-      ContentLength: input.bytes.byteLength,
+      Body: payload.bytes,
+      ContentLength: payload.bytes.byteLength,
       ContentType: input.contentType,
+      ContentEncoding: payload.contentEncoding,
     }),
   );
+  return { sizeBytes: payload.bytes.byteLength };
 }
 
 export async function deletePrivateMedia(objectKey: string) {
