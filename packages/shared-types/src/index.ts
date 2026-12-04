@@ -143,6 +143,41 @@ export interface ChallengeResults {
   }[];
 }
 
+export type LiveQuizStatus = "LOBBY" | "ACTIVE" | "FINISHED";
+
+export interface LiveQuizListItem {
+  id: string;
+  classroomName: string;
+  activityTitle: string;
+  status: LiveQuizStatus;
+  participantCount: number;
+  joined: boolean;
+}
+
+export interface LiveQuizLeaderboardEntry {
+  rank: number;
+  player: string;
+  score: number;
+  submittedAt: string;
+}
+
+export interface LiveQuizSnapshot {
+  id: string;
+  classroomName: string;
+  activityTitle: string;
+  status: LiveQuizStatus;
+  participantCount: number;
+  submittedCount: number;
+  ownScore: number | null;
+  ownSubmittedAt: string | null;
+  questions?: QuestionView[];
+  leaderboard?: LiveQuizLeaderboardEntry[];
+}
+
+export interface TeacherLiveQuizListItem extends LiveQuizListItem {
+  createdAt: string;
+}
+
 /** JQ-703: classroom assignment types. */
 export interface AssignableActivity {
   id: string;

@@ -24,7 +24,11 @@ export async function login(identifier: string, password: string) {
   });
   const ok = await verify(user?.passwordHash ?? (await dummyHash), password);
   if (!user || !ok || user.status !== "ACTIVE") {
-    throw new AppError(401, "BAD_CREDENTIALS", "Email/school ID or password is incorrect");
+    throw new AppError(
+      401,
+      "BAD_CREDENTIALS",
+      "We couldn't sign you in. Check your email or school ID and password, then try again.",
+    );
   }
   const token = randomBytes(32).toString("base64url");
   const csrfToken = randomBytes(24).toString("base64url");
