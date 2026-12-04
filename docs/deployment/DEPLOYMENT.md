@@ -1,6 +1,6 @@
 # Deployment and staging runbook (JQ-801)
 
-**Status: prepared, not yet deployed.** Nothing here has been run on Render or Vercel. The first deploy is the test of this document: fix the document where it is wrong.
+**Status: deployment instructions.** Verify the current hosting state in the provider dashboard before applying changes.
 
 Staging is a **throwaway** environment. Use demo data only. Never load real children's data (see `README.md`, "Before real use").
 
@@ -83,6 +83,35 @@ The demo seed refuses `NODE_ENV=production`, so seed from your own machine again
    ```
 
 The seed creates the same reference data, four demo accounts and the demo curriculum, and publishes it. Re-running it does not replace live content. The smoke test and the Playwright journey need these demo accounts. Delete the staging database when you are finished with it.
+
+### 4c. Hosted public demo
+
+Keep demonstrations isolated from production. In Render, create a **new Blueprint** from this repository and set its Blueprint file to `render.demo.yaml`. This creates a separate `jifunze-quest-demo` service and `jifunze-quest-demo-db`; do not point it at the production database or load real learner data.
+
+After the service deploys:
+
+1. Set `WEB_ORIGIN` to the new demo service's exact HTTPS origin and redeploy.
+2. From PowerShell in the repository root, seed only the demo database. Paste its **external** database URL at the prompt; do not share or commit that URL.
+
+   ```powershell
+   $env:NODE_ENV = "development"
+   $dbUrl = Read-Host "External DATABASE_URL for the demo database" -AsSecureString
+   $dbCredential = New-Object System.Net.NetworkCredential -ArgumentList "", $dbUrl
+   $env:DATABASE_URL = $dbCredential.Password
+   $demoPassword = Read-Host "Enter the demo password: Jifunze@123" -AsSecureString
+   $passwordCredential = New-Object System.Net.NetworkCredential -ArgumentList "", $demoPassword
+   $env:SEED_PASSWORD = $passwordCredential.Password
+   npm run db:seed
+   $seedExitCode = $LASTEXITCODE
+   Remove-Item Env:NODE_ENV, Env:DATABASE_URL, Env:SEED_PASSWORD -ErrorAction SilentlyContinue
+   Remove-Variable dbUrl, dbCredential, demoPassword, passwordCredential -ErrorAction SilentlyContinue
+   if ($seedExitCode -ne 0) { throw "Demo seeding failed with exit code $seedExitCode" }
+   ```
+
+3. Check the hosted demo with `npm run staging:smoke -- https://<demo-host>`.
+4. Demonstration accounts use the emails in `README.md` and the password `Jifunze@123`. Keep this shared password only on the isolated demo; never use it for production or real learner accounts.
+
+This repository cannot create the Render Blueprint or seed its database automatically. The configured production blueprint remains unchanged, and the demo seed still refuses to run when `NODE_ENV=production`.
 
 ## 5. Check the client address (`req.ip`)
 
