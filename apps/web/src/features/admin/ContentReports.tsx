@@ -1,6 +1,6 @@
-import { useState } from "react";
-import type { ContactMessageRecord } from "@jq/shared-types";
-import { ErrorNote, Loading, Title } from "../../components/ui";
+import { useState, type FormEvent } from "react";
+import type { ContactMessageRecord, PaginationMeta } from "@jq/shared-types";
+import { Button, ErrorNote, Field, Loading, Pagination, Title } from "../../components/ui";
 import { useApi } from "../../hooks/useApi";
 import { api } from "../../services/api";
 
@@ -16,8 +16,22 @@ interface Report {
 }
 
 function ContactMessagesInbox() {
-  const { data, error, reload } = useApi<{ messages: ContactMessageRecord[] }>("/admin/contact-messages");
+  const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const params = new URLSearchParams({ page: String(page), pageSize: "10" });
+  if (searchQuery) params.set("q", searchQuery);
+
+  const { data, error, reload } = useApi<{ messages: ContactMessageRecord[]; pagination?: PaginationMeta }>(
+    `/admin/contact-messages?${params.toString()}`,
+  );
   const [notice, setNotice] = useState("");
+
+  function applySearch(e: FormEvent) {
+    e.preventDefault();
+    setPage(1);
+    setSearchQuery(searchInput.trim());
+  }
 
   async function updateStatus(id: string, status: "REVIEWED" | "ARCHIVED") {
     try {
@@ -32,6 +46,18 @@ function ContactMessagesInbox() {
   return (
     <section className="space-y-4 pt-4">
       <h2 className="text-2xl font-bold">Site contact messages</h2>
+      <form onSubmit={applySearch} className="card flex flex-wrap items-end gap-3">
+        <label className="block min-w-52 flex-1 space-y-1 text-sm font-semibold">
+          <span>Search contact messages by name, phone, or message</span>
+          <Field
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search messages…"
+            maxLength={100}
+          />
+        </label>
+        <Button type="submit">Search</Button>
+      </form>
       {notice && (
         <p role="status" className="card">
           {notice}
@@ -44,9 +70,9 @@ function ContactMessagesInbox() {
         <article className="card space-y-2" key={item.id}>
           <div className="flex flex-wrap justify-between gap-2">
             <h3 className="font-bold">
-              {item.topic} · {item.senderRole}
+              {item.name} · {item.phone}
             </h3>
-            <span className="rounded-full bg-glacier-soft px-3 py-1 text-sm">{item.status}</span>
+            <span className="rounded-lg bg-glacier-soft px-3 py-1 text-sm">{item.status}</span>
           </div>
           <p className="rounded-lg bg-glacier-soft p-3 text-sm">{item.message}</p>
           <p className="text-xs">
@@ -61,7 +87,7 @@ function ContactMessagesInbox() {
                 </button>
               )}
               <button
-                className="rounded-xl border border-glacier px-4 py-2 font-semibold"
+                className="min-h-12 rounded-xl border border-glacier px-4 font-semibold"
                 onClick={() => void updateStatus(item.id, "ARCHIVED")}
               >
                 Archive
@@ -70,12 +96,23 @@ function ContactMessagesInbox() {
           )}
         </article>
       ))}
+      {data?.pagination && (
+        <Pagination
+          page={data.pagination.page}
+          totalPages={data.pagination.totalPages}
+          total={data.pagination.total}
+          onPageChange={setPage}
+        />
+      )}
     </section>
   );
 }
 
 export function ContentReports() {
-  const { data, error, reload } = useApi<{ reports: Report[] }>("/admin/content-reports");
+  const [page, setPage] = useState(1);
+  const { data, error, reload } = useApi<{ reports: Report[]; pagination?: PaginationMeta }>(
+    `/admin/content-reports?page=${page}&pageSize=10`,
+  );
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
 
@@ -110,7 +147,7 @@ export function ContentReports() {
             <h2 className="font-bold">
               {report.contentType} · {report.reason}
             </h2>
-            <span className="rounded-full bg-glacier-soft px-3 py-1 text-sm">{report.status}</span>
+            <span className="rounded-lg bg-glacier-soft px-3 py-1 text-sm">{report.status}</span>
           </div>
           <p className="text-sm">Content ID: {report.contentId}</p>
           <p className="text-sm">Reported by {report.reporter.displayName}</p>
@@ -134,7 +171,7 @@ export function ContentReports() {
                   Resolve report
                 </button>
                 <button
-                  className="rounded-xl border border-glacier px-4 py-2 font-semibold"
+                  className="min-h-12 rounded-xl border border-glacier px-4 font-semibold"
                   onClick={() => void moderate(report.id, "DISMISSED")}
                 >
                   Dismiss report
@@ -144,6 +181,14 @@ export function ContentReports() {
           )}
         </article>
       ))}
+      {data.pagination && (
+        <Pagination
+          page={data.pagination.page}
+          totalPages={data.pagination.totalPages}
+          total={data.pagination.total}
+          onPageChange={setPage}
+        />
+      )}
       <ContactMessagesInbox />
     </div>
   );

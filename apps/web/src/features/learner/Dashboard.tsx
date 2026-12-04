@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { CurriculumGrade, LearnerAssignment, LearnerReport, QuestSummary } from "@jq/shared-types";
-import { ErrorNote, Loading, Title } from "@jq/ui";
+import { BackButton, ErrorNote, Loading, Title } from "../../components/ui";
 import { useApi } from "../../hooks/useApi";
 import { ReportView } from "../../components/ReportView";
 import { useAuth } from "../auth/AuthContext";
@@ -244,13 +244,14 @@ export function LearnerDashboard() {
 }
 
 export function LearnerProgress() {
-  const { data, error } = useApi<LearnerReport>("/learner/progress");
-  if (error) return <ErrorNote message={error} />;
+  const { data, error, reload } = useApi<LearnerReport>("/learner/progress");
+  if (error) return <ErrorNote message={error} onRetry={reload} />;
   if (!data) return <Loading />;
   return (
-    <>
+    <div className="space-y-4">
+      <BackButton fallbackTo="/learner/dashboard" />
       <Title>My progress</Title>
-      <ReportView report={data} />
-    </>
+      <ReportView report={data} canReviewAnswers />
+    </div>
   );
 }

@@ -1,20 +1,22 @@
 @import "tailwindcss";
 
 /*
- * Team palette, 60-30-10:
- *   60% Polar White  - page and card surfaces
- *   30% Glacier Blue - header, card title bands, borders, selected states
- *   10% Racing Red   - primary actions and key highlights only
- * Change colours here, not in components.
- * Ink (dark navy) is for text. Do not put white text on Glacier Blue: it is too faint.
+ * Calm Learning Palette (K-03 / T-03):
+ *   60% Polar White  - calm reading surfaces
+ *   30% Sky Glacier  - headers, card bands, borders, selected states
+ *   10% Ocean Blue   - primary actions and focus cues (red reserved for errors only)
  */
 @theme {
-  --color-polar: #f5f9fc;
-  --color-surface: #fdfeff;
-  --color-glacier: #8ec5de;
-  --color-glacier-soft: #dceef6;
-  --color-racing: #c8102e;
-  --color-racing-dark: #9e0c23;
+  --color-polar: #f4f9fc;
+  --color-surface: #ffffff;
+  --color-glacier: #7cc4e2;
+  --color-glacier-soft: #e3f2fa;
+  --color-racing: #1565a8;
+  --color-racing-dark: #0f4c81;
+  --color-crimson: #b42318;
+  --color-sun: #ffd166;
+  --color-leaf: #2a7f52;
+  --color-coral: #d95d39;
   --color-ink: #102a3a;
 }
 body {
@@ -41,10 +43,10 @@ input[type="checkbox"] {
     @apply -mx-5 -mt-5! mb-4 rounded-t-[14px] bg-glacier px-5 py-3;
   }
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-racing px-5 font-semibold text-white hover:bg-racing-dark disabled:opacity-50;
+    @apply inline-flex min-h-12 items-center justify-center rounded-xl bg-racing px-5 font-semibold text-white hover:bg-racing-dark disabled:opacity-50;
   }
   .field {
-    @apply min-h-11 w-full rounded-xl border border-ink/40 bg-surface px-3;
+    @apply min-h-12 w-full rounded-xl border border-ink/40 bg-surface px-3;
   }
 }
 
@@ -222,8 +224,8 @@ input[type="checkbox"] {
 }
 .role-notifications-link {
   display: grid;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 3rem;
+  height: 3rem;
   place-items: center;
   border: 1px solid var(--color-glacier-soft);
   border-radius: 50%;
@@ -233,11 +235,11 @@ input[type="checkbox"] {
   background: var(--color-glacier-soft);
 }
 .role-sign-out {
-  min-height: 2.6rem;
+  min-height: 3rem;
   border: 1px solid rgb(16 42 58 / 22%);
   border-radius: 0.65rem;
   background: var(--color-surface);
-  padding: 0.5rem 0.8rem;
+  padding: 0.5rem 0.9rem;
   color: var(--color-ink);
   font-size: 0.85rem;
   font-weight: 700;
@@ -249,8 +251,8 @@ input[type="checkbox"] {
 }
 .role-menu-toggle {
   display: none;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 3rem;
+  height: 3rem;
   flex: none;
   align-items: center;
   justify-content: center;
@@ -263,6 +265,12 @@ input[type="checkbox"] {
 .role-menu-toggle svg {
   width: 1.25rem;
   height: 1.25rem;
+}
+.role-drawer-backdrop {
+  position: fixed;
+  z-index: 15;
+  inset: 0;
+  background: rgb(16 42 58 / 38%);
 }
 .role-content {
   width: min(100%, 88rem);
@@ -322,7 +330,7 @@ input[type="checkbox"] {
 }
 .learner-welcome .btn {
   gap: 0.55rem;
-  box-shadow: 0 5px 12px rgb(158 12 35 / 18%);
+  box-shadow: 0 5px 12px rgb(15 76 129 / 18%);
 }
 .learner-secondary-action {
   display: inline-flex;
@@ -433,7 +441,7 @@ input[type="checkbox"] {
   font-weight: 850;
 }
 .learner-stat-icon--red {
-  background: rgb(200 16 46 / 10%);
+  background: rgb(21 101 168 / 12%);
   color: var(--color-racing-dark);
 }
 .learner-stat-label {
@@ -973,8 +981,8 @@ input[type="checkbox"] {
   display: flex;
   align-items: center;
   background:
-    radial-gradient(ellipse at 18% 20%, rgb(142 197 222 / 36%), transparent 42%),
-    radial-gradient(ellipse at 88% 82%, rgb(200 16 46 / 8%), transparent 38%);
+    radial-gradient(ellipse at 18% 20%, rgb(124 196 226 / 36%), transparent 42%),
+    radial-gradient(ellipse at 88% 82%, rgb(255 209 102 / 14%), transparent 38%);
 }
 .auth-portal {
   width: min(100%, 64rem);
@@ -1188,7 +1196,7 @@ input[type="checkbox"] {
     top: 0;
     bottom: 0;
     left: 0;
-    width: min(18rem, 86vw);
+    width: min(15.5rem, 72vw);
     height: 100dvh;
     overflow-y: auto;
     box-shadow: 12px 0 32px rgb(16 42 58 / 20%);
@@ -1222,9 +1230,9 @@ input[type="checkbox"] {
     gap: 0.55rem;
   }
   .role-sign-out {
-    min-height: 2.4rem;
-    padding: 0.4rem 0.55rem;
-    font-size: 0.78rem;
+    min-height: 3rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8rem;
   }
   .role-content {
     padding: 1rem;
@@ -1441,7 +1449,7 @@ input[type="checkbox"] {
 }
 .lesson-row {
   display: flex;
-  min-height: 2.75rem;
+  min-height: 3rem;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;

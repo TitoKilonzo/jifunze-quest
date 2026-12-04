@@ -13,22 +13,30 @@ test("a visitor can move between public pages and use the dropdowns", async ({ p
   await page.getByRole("button", { name: "Check answer" }).click();
   await expect(page.getByText("★ Correct. Well done!")).toBeVisible();
 
-  await page.getByLabel("I am a…").selectOption("Teacher");
-  await page.getByRole("link", { name: "Ask us a question" }).click();
-  await expect(page).toHaveURL(/\/contact/);
-  await expect(page.getByLabel("I am a…")).toHaveValue("Teacher");
-
   const nav = page.getByRole("navigation", { name: "Main" });
-  await nav.getByRole("button", { name: "About" }).click();
-  await page.keyboard.press("Escape");
-  await expect(nav.getByRole("link", { name: "Common questions" })).toBeHidden();
-  await nav.getByRole("button", { name: "About" }).click();
-  await nav.getByRole("link", { name: "Common questions" }).click();
-  await expect(page).toHaveURL(/\/about#faq$/);
+  await nav.getByRole("link", { name: "FAQ" }).click();
+  await expect(page).toHaveURL(/\/faq$/);
   await page.getByText("Can a child create an account?").click();
   await expect(page.getByText(/Children cannot register themselves/)).toBeVisible();
 
-  await page.getByRole("navigation", { name: "Explore Jifunze Quest" }).getByRole("link", { name: "Home" }).click();
+  await nav.getByRole("link", { name: "About" }).click();
+  await expect(page).toHaveURL(/\/about$/);
+  await page.getByLabel("I am a…").selectOption("Teacher");
+  await expect(page.getByText(/View class progress/)).toBeVisible();
+
+  await nav.getByRole("link", { name: "Contact" }).click();
+  await expect(page).toHaveURL(/\/contact$/);
+  await expect(page.getByLabel("Name")).toBeVisible();
+  await expect(page.getByLabel("Phone")).toBeVisible();
+  await expect(page.getByLabel("Message")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy message" })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Privacy" }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await page.getByRole("link", { name: "Terms" }).click();
+  await expect(page).toHaveURL(/\/terms$/);
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).click();
   await expect(page).toHaveURL(/\/home$/);
 });
 
@@ -37,11 +45,10 @@ test("the phone menu opens, navigates and closes", async ({ page }) => {
   await page.goto("/home");
   await page.getByRole("button", { name: "Menu" }).click();
   const nav = page.getByRole("navigation", { name: "Main" });
-  await nav.getByRole("button", { name: "Explore" }).click();
-  await nav.getByRole("link", { name: "Try a practice question" }).click();
-  await expect(page).toHaveURL(/#practice$/);
+  await nav.getByRole("link", { name: "FAQ" }).click();
+  await expect(page).toHaveURL(/\/faq$/);
   await expect(nav).toBeHidden();
-  for (const path of ["/home", "/about", "/contact"]) {
+  for (const path of ["/home", "/about", "/faq", "/contact", "/privacy", "/terms"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

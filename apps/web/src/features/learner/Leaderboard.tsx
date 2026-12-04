@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { LeaderboardView } from "@jq/shared-types";
-import { Button, ErrorNote, Field, Loading, Title } from "../../components/ui";
+import { BackButton, Button, ErrorNote, Field, Loading, Title } from "../../components/ui";
 import { useApi } from "../../hooks/useApi";
 import { api } from "../../services/api";
 
@@ -48,6 +48,7 @@ export function LearnerLeaderboard() {
 
   return (
     <div className="space-y-4">
+      <BackButton fallbackTo="/learner/dashboard" />
       <Title>Leaderboard</Title>
       <section className="card space-y-3">
         <div className="card-head">
@@ -81,7 +82,7 @@ export function LearnerLeaderboard() {
           {data.optedIn && (
             <button
               type="button"
-              className="min-h-11 rounded-xl border border-glacier px-4 font-semibold"
+              className="min-h-12 rounded-xl border border-glacier px-4 font-semibold"
               disabled={saving}
               onClick={() => void updatePreference(false)}
             >

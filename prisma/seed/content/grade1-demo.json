@@ -1,7 +1,7 @@
 {
   "name": "Jifunze Quest Demo Curriculum",
   "version": "0.1.0",
-  "sourceNote": "DEMO CONTENT written to test the software. NOT verified against official KICD curriculum designs. DEMO- codes are not official codes.",
+  "sourceNote": "DEMO CONTENT v0.1.0 written to demonstrate Jifunze Quest. NOT verified against official KICD curriculum designs. DEMO- codes are not official codes.",
   "grades": [{
     "level": 1,
     "learningAreas": [{
@@ -14,8 +14,8 @@
             "code": "DEMO-ENV-G1-01",
             "description": "The learner can name items used to keep the body clean and say when to use them.",
             "lessons": [{
-              "title": "Cleaning My Body",
-              "content": "We keep our bodies clean to stay healthy.\n\nWe wash our hands with clean water and soap, before we eat and after we use the toilet.\n\nWe brush our teeth with a toothbrush.\n\nWe dry our bodies with a clean towel.\n\nWe tidy our hair with a comb.",
+              "title": "Cleaning My Body · Kusafisha Mwili Wangu",
+              "content": "We keep our bodies clean to stay healthy.\nTunatunza usafi wa miili yetu ili tuwe na afya njema.\n\nWe wash our hands with clean water and soap before we eat and after we use the toilet.\nTunaosha mikono kwa maji safi na sabuni kabla ya kula na baada ya kutoka chooni.\n\nWe brush our teeth with a toothbrush (mswaki).\nWe dry our bodies with a clean towel (taulo safi).\nWe tidy our hair with a comb (chanuo).",
               "activities": [
                 {
                   "title": "Match the cleaning item", "type": "MATCHING", "passMark": 75, "maxAttempts": 3, "xpReward": 20,

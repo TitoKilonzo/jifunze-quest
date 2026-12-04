@@ -1,5 +1,5 @@
 import { Suspense, lazy } from "react";
-import { Link, Navigate, Route, Routes } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useParams } from "react-router-dom";
 import { ComingSoon, Loading } from "@jq/ui";
 import { RoleLayout } from "../layouts/RoleLayout";
 import { PublicLayout } from "../layouts/PublicLayout";
@@ -7,6 +7,10 @@ import { Home } from "../features/public/Home";
 import { About } from "../features/public/About";
 import { Contact } from "../features/public/Contact";
 import { ChangePassword, ForgotPassword, ResetPassword, SignIn, SignUp } from "../features/auth/SignIn";
+
+const Faq = lazy(() => import("../features/public/Faq").then((m) => ({ default: m.Faq })));
+const Privacy = lazy(() => import("../features/public/Privacy").then((m) => ({ default: m.Privacy })));
+const Terms = lazy(() => import("../features/public/Terms").then((m) => ({ default: m.Terms })));
 
 const LearnerDashboard = lazy(() =>
   import("../features/learner/Dashboard").then((m) => ({ default: m.LearnerDashboard })),
@@ -55,6 +59,9 @@ const ParentDashboard = lazy(() =>
 const AdminCurriculum = lazy(() =>
   import("../features/admin/Curriculum").then((m) => ({ default: m.AdminCurriculum })),
 );
+const AdminContentApproval = lazy(() =>
+  import("../features/admin/ContentApproval").then((m) => ({ default: m.AdminContentApproval })),
+);
 const AdminSchools = lazy(() => import("../features/admin/Schools").then((m) => ({ default: m.AdminSchools })));
 const AdminUsers = lazy(() => import("../features/admin/Users").then((m) => ({ default: m.AdminUsers })));
 const ContentReports = lazy(() =>
@@ -67,6 +74,11 @@ const Notifications = lazy(() =>
   import("../features/notifications/Notifications").then((m) => ({ default: m.Notifications })),
 );
 
+function PlayLessonRedirect() {
+  const { id } = useParams();
+  return <Navigate to={id ? `/learner/lessons/${id}` : "/learner/subjects"} replace />;
+}
+
 const NotFound = () => (
   <p className="p-8">
     Page not found.{" "}
@@ -76,23 +88,27 @@ const NotFound = () => (
   </p>
 );
 
-/** [path, title, ticket, owner]: starting points for the team. */
-type Stub = [string, string, string, string];
+/** [path, title]: starting points for unbuilt routes. */
+type Stub = [string, string];
 const stubs = (list: Stub[]) =>
-  list.map(([path, title, ticket, owner]) => (
-    <Route key={path} path={path} element={<ComingSoon title={title} ticket={ticket} owner={owner} />} />
-  ));
+  list.map(([path, title]) => <Route key={path} path={path} element={<ComingSoon title={title} />} />);
 
 export function App() {
   return (
     <Suspense fallback={<Loading />}>
       <Routes>
         <Route path="/" element={<Navigate to="/home" replace />} />
+        <Route path="/play" element={<Navigate to="/learner/subjects" replace />} />
+        <Route path="/play/:id" element={<PlayLessonRedirect />} />
+
         {/* Public pages: usable without signing in. */}
         <Route element={<PublicLayout />}>
           <Route path="/home" element={<Home />} />
           <Route path="/about" element={<About />} />
+          <Route path="/faq" element={<Faq />} />
           <Route path="/contact" element={<Contact />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
           <Route path="/auth/sign-in" element={<SignIn />} />
           <Route path="/auth/register" element={<SignUp />} />
           <Route path="/auth/change-password" element={<ChangePassword />} />
@@ -131,7 +147,7 @@ export function App() {
           <Route path="challenges" element={<LearnerChallenges />} />
           <Route path="leaderboard" element={<LearnerLeaderboard />} />
           <Route path="notifications" element={<Notifications />} />
-          {stubs([["practice", "Practice", "JQ-310", "Curriculum"]])}
+          {stubs([["practice", "Practice"]])}
         </Route>
 
         <Route
@@ -156,8 +172,8 @@ export function App() {
           <Route path="challenges" element={<TeacherChallenges />} />
           <Route path="notifications" element={<Notifications />} />
           {stubs([
-            ["classrooms", "Classroom management", "JQ-701", "Backend"],
-            ["assessments", "Reviewed assessments", "JQ-408", "Curriculum"],
+            ["classrooms", "Classroom management"],
+            ["assessments", "Reviewed assessments"],
           ])}
         </Route>
 
@@ -186,27 +202,27 @@ export function App() {
               role="ADMIN"
               links={[
                 ["/admin/curriculum", "Curriculum"],
+                ["/admin/content", "Content approval"],
                 ["/admin/media", "Media library"],
+                ["/admin/schools", "Schools"],
                 ["/admin/users", "Users"],
                 ["/admin/notifications", "Notifications"],
                 ["/admin/reports", "Reports"],
-                ["/admin/ai-management", "AI"],
-                ["/admin/analytics", "Analytics"],
               ]}
             />
           }
         >
           <Route path="dashboard" element={<AdminCurriculum />} />
           <Route path="curriculum" element={<AdminCurriculum />} />
+          <Route path="content" element={<AdminContentApproval />} />
           <Route path="media" element={<AdminMediaLibrary />} />
           <Route path="schools" element={<AdminSchools />} />
           <Route path="users" element={<AdminUsers />} />
           <Route path="notifications" element={<Notifications />} />
           <Route path="reports" element={<ContentReports />} />
           {stubs([
-            ["content", "Content approval", "JQ-208", "Curriculum"],
-            ["ai-management", "AI management", "JQ-609", "AI & Gamification"],
-            ["analytics", "Analytics", "JQ-707", "QA & DevOps"],
+            ["ai-management", "AI management"],
+            ["analytics", "Analytics"],
           ])}
         </Route>
       </Routes>

@@ -89,6 +89,18 @@ const icons: Record<string, ReactNode> = {
       <path d="m5 12 4 4L19 6M12 3a9 9 0 1 0 9 9" />
     </>
   ),
+  "content approval": (
+    <>
+      <path d="m5 12 4 4L19 6M4 5h16v14H4z" />
+    </>
+  ),
+  "media library": (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <circle cx="8.5" cy="9.5" r="1.5" />
+      <path d="m21 15-5-5-7 7" />
+    </>
+  ),
   "my children": (
     <>
       <circle cx="8" cy="8" r="3" />
@@ -125,6 +137,15 @@ export function RoleLayout({ role, links }: { role: Role; links: [string, string
 
   useEffect(() => setMenuOpen(false), [pathname]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen]);
+
   if (!ready) return <Loading />;
   if (!user) return <Navigate to="/auth/sign-in" replace />;
   if (user.mustChangePassword) return <Navigate to="/auth/change-password" replace />;
@@ -152,6 +173,13 @@ export function RoleLayout({ role, links }: { role: Role; links: [string, string
       <a href="#role-main" className="role-skip-link">
         Skip to content
       </a>
+      {menuOpen && (
+        <div
+          className="role-drawer-backdrop"
+          aria-hidden="true"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
       <aside id="role-navigation" className={`role-sidebar${menuOpen ? " is-open" : ""}`}>
         <Link className="role-brand" to={homeFor(user.roles)} onClick={() => setMenuOpen(false)}>
           Jifunze <span>Quest</span>

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import type { AdminUserListResponse } from "@jq/shared-types";
-import { Button, ErrorNote, Field, Loading, SelectField, Title } from "@jq/ui";
+import type { AdminUserListResponse, ErasureRequestRecord, PaginationMeta } from "@jq/shared-types";
+import { Button, ErrorNote, Field, Loading, Pagination, SelectField, Title } from "../../components/ui";
 import { useApi } from "../../hooks/useApi";
 import { api } from "../../services/api";
 
@@ -16,8 +16,13 @@ export function AdminUsers() {
   const [filterStatus, setFilterStatus] = useState("");
   const [page, setPage] = useState(1);
 
-  // JQ-805: erasure confirmation & retention purge state
+  // Erasure requests queue pagination & notes
+  const [erasurePage, setErasurePage] = useState(1);
+  const [erasureReason, setErasureReason] = useState<Record<string, string>>({});
+
+  // Confirmation & action state
   const [confirmEraseId, setConfirmEraseId] = useState<string | null>(null);
+  const [confirmStatusUserId, setConfirmStatusUserId] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
 
   const params = new URLSearchParams({ page: String(page), pageSize: "10" });
@@ -30,6 +35,14 @@ export function AdminUsers() {
     error: directoryError,
     reload,
   } = useApi<AdminUserListResponse>(`/admin/users?${params.toString()}`);
+
+  const {
+    data: erasureData,
+    error: erasureError,
+    reload: reloadErasure,
+  } = useApi<{ requests: ErasureRequestRecord[]; pagination: PaginationMeta }>(
+    `/admin/erasure-requests?page=${erasurePage}&pageSize=10`,
+  );
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -65,6 +78,25 @@ export function AdminUsers() {
     setSearchQuery(searchInput.trim());
   }
 
+  async function toggleUserStatus(userId: string, nextStatus: "ACTIVE" | "DISABLED") {
+    setActionBusy(true);
+    setMessage("");
+    setError("");
+    try {
+      await api(`/admin/users/${userId}/status`, {
+        method: "PATCH",
+        body: { status: nextStatus },
+      });
+      setConfirmStatusUserId(null);
+      setMessage(nextStatus === "DISABLED" ? "Account deactivated and active sessions revoked." : "Account activated.");
+      reload();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
   async function eraseUser(userId: string) {
     setActionBusy(true);
     setMessage("");
@@ -80,6 +112,27 @@ export function AdminUsers() {
           : `Personal data erased and sessions revoked at ${new Date(res.erasedAt).toLocaleString()}.`,
       );
       reload();
+      reloadErasure();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function reviewErasure(requestId: string, status: "APPROVED" | "REJECTED" | "COMPLETED") {
+    setActionBusy(true);
+    setMessage("");
+    setError("");
+    try {
+      const reason = erasureReason[requestId]?.trim();
+      await api(`/admin/erasure-requests/${requestId}/review`, {
+        method: "POST",
+        body: { status, ...(reason ? { reason } : {}) },
+      });
+      setMessage(`Erasure request updated to ${status.toLowerCase()}. Guardian has been notified.`);
+      reload();
+      reloadErasure();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -168,10 +221,87 @@ export function AdminUsers() {
 
       <section className="card space-y-4">
         <div className="card-head flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-bold">Child data erasure requests</h2>
+        </div>
+        {erasureError && <ErrorNote message={erasureError} onRetry={reloadErasure} />}
+        {!erasureData && !erasureError && <Loading />}
+        {erasureData && !erasureData.requests.length && (
+          <p className="text-sm">No guardian data erasure requests yet.</p>
+        )}
+        {erasureData && erasureData.requests.length > 0 && (
+          <div className="space-y-3">
+            {erasureData.requests.map((req) => (
+              <article key={req.id} className="rounded-xl border border-glacier p-3 space-y-2 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-bold">
+                    {req.learnerName}
+                    {req.learnerSchoolId ? ` (${req.learnerSchoolId})` : ""} · requested by {req.guardianName}
+                  </p>
+                  <span className="rounded-lg bg-glacier-soft px-2 py-1 text-xs font-bold">{req.status}</span>
+                </div>
+                <p className="text-xs text-ink-soft">
+                  Submitted {new Date(req.createdAt).toLocaleString()}
+                  {req.guardianEmail ? ` · Guardian email: ${req.guardianEmail}` : ""}
+                </p>
+                {req.reason && <p className="text-xs">Note: {req.reason}</p>}
+                {req.status !== "COMPLETED" && req.status !== "REJECTED" && (
+                  <div className="space-y-2 pt-1">
+                    <Field
+                      value={erasureReason[req.id] ?? ""}
+                      onChange={(e) => setErasureReason((prev) => ({ ...prev, [req.id]: e.target.value }))}
+                      placeholder="Review note or rejection reason…"
+                      maxLength={500}
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      {req.status === "PENDING" && (
+                        <>
+                          <button
+                            type="button"
+                            className="min-h-12 rounded-xl border border-glacier px-4 text-xs font-semibold"
+                            disabled={actionBusy}
+                            onClick={() => void reviewErasure(req.id, "APPROVED")}
+                          >
+                            Approve request
+                          </button>
+                          <button
+                            type="button"
+                            className="min-h-12 rounded-xl border border-crimson px-4 text-xs font-semibold text-crimson"
+                            disabled={actionBusy}
+                            onClick={() => void reviewErasure(req.id, "REJECTED")}
+                          >
+                            Reject
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        className="min-h-12 rounded-xl bg-crimson px-4 text-xs font-semibold text-white"
+                        disabled={actionBusy}
+                        onClick={() => void reviewErasure(req.id, "COMPLETED")}
+                      >
+                        Complete erasure now
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </article>
+            ))}
+            <Pagination
+              page={erasureData.pagination.page}
+              totalPages={erasureData.pagination.totalPages}
+              total={erasureData.pagination.total}
+              onPageChange={setErasurePage}
+            />
+          </div>
+        )}
+      </section>
+
+      <section className="card space-y-4">
+        <div className="card-head flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-bold">User directory</h2>
           <button
             type="button"
-            className="min-h-10 rounded-xl border border-glacier px-4 text-sm font-semibold"
+            className="min-h-12 rounded-xl border border-glacier px-4 text-sm font-semibold"
             disabled={actionBusy}
             onClick={() => void runRetentionPurge()}
           >
@@ -241,78 +371,99 @@ export function AdminUsers() {
                       <th>Identifier</th>
                       <th>Roles</th>
                       <th>Status</th>
-                      <th>Data protection</th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {directory.users.map((u) => (
-                      <tr key={u.id} className="border-t border-glacier">
-                        <td className="py-2 font-semibold">{u.displayName}</td>
-                        <td>{u.email ?? u.schoolIssuedId ?? "—"}</td>
-                        <td>{u.roles.join(", ")}</td>
-                        <td>
-                          {u.erasedAt ? "ERASED" : u.status}
-                          {u.mustChangePassword && !u.erasedAt && " · Temp password"}
-                        </td>
-                        <td className="py-2">
-                          {u.erasedAt ? (
-                            <span className="text-xs">Erased {new Date(u.erasedAt).toLocaleDateString()}</span>
-                          ) : confirmEraseId === u.id ? (
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                type="button"
-                                className="rounded-lg bg-crimson px-3 py-1 text-xs font-semibold text-white"
-                                disabled={actionBusy}
-                                onClick={() => void eraseUser(u.id)}
-                              >
-                                Confirm erase PII
-                              </button>
-                              <button
-                                type="button"
-                                className="rounded-lg border border-glacier px-2 py-1 text-xs font-semibold"
-                                disabled={actionBusy}
-                                onClick={() => setConfirmEraseId(null)}
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              className="rounded-lg border border-glacier px-3 py-1 text-xs font-semibold"
-                              onClick={() => setConfirmEraseId(u.id)}
-                            >
-                              Erase PII
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {directory.users.map((u) => {
+                      const nextStatus = u.status === "ACTIVE" ? "DISABLED" : "ACTIVE";
+                      return (
+                        <tr key={u.id} className="border-t border-glacier">
+                          <td className="py-2 font-semibold">{u.displayName}</td>
+                          <td>{u.email ?? u.schoolIssuedId ?? "—"}</td>
+                          <td>{u.roles.join(", ")}</td>
+                          <td>
+                            {u.erasedAt ? "ERASED" : u.status}
+                            {u.mustChangePassword && !u.erasedAt && " · Temp password"}
+                          </td>
+                          <td className="py-2">
+                            {u.erasedAt ? (
+                              <span className="text-xs">Erased {new Date(u.erasedAt).toLocaleDateString()}</span>
+                            ) : (
+                              <div className="flex flex-wrap gap-2">
+                                {confirmStatusUserId === u.id ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="min-h-12 rounded-lg bg-racing px-3 text-xs font-semibold text-white"
+                                      disabled={actionBusy}
+                                      onClick={() => void toggleUserStatus(u.id, nextStatus)}
+                                    >
+                                      Confirm {nextStatus === "DISABLED" ? "deactivate" : "activate"}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="min-h-12 rounded-lg border border-glacier px-3 text-xs font-semibold"
+                                      disabled={actionBusy}
+                                      onClick={() => setConfirmStatusUserId(null)}
+                                    >
+                                      Cancel
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="min-h-12 rounded-lg border border-glacier px-3 text-xs font-semibold"
+                                    onClick={() => setConfirmStatusUserId(u.id)}
+                                  >
+                                    {u.status === "ACTIVE" ? "Deactivate" : "Activate"}
+                                  </button>
+                                )}
+
+                                {confirmEraseId === u.id ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="min-h-12 rounded-lg bg-crimson px-3 text-xs font-semibold text-white"
+                                      disabled={actionBusy}
+                                      onClick={() => void eraseUser(u.id)}
+                                    >
+                                      Confirm erase PII
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="min-h-12 rounded-lg border border-glacier px-3 text-xs font-semibold"
+                                      disabled={actionBusy}
+                                      onClick={() => setConfirmEraseId(null)}
+                                    >
+                                      Cancel
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="min-h-12 rounded-lg border border-glacier px-3 text-xs font-semibold"
+                                    onClick={() => setConfirmEraseId(u.id)}
+                                  >
+                                    Erase PII
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             )}
-            <div className="flex items-center justify-between gap-2 pt-2">
-              <button
-                type="button"
-                className="min-h-10 rounded-xl border border-glacier px-4 text-sm font-semibold disabled:opacity-50"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                Previous
-              </button>
-              <span className="text-sm font-semibold">
-                Page {directory.page} / {directory.totalPages}
-              </span>
-              <button
-                type="button"
-                className="min-h-10 rounded-xl border border-glacier px-4 text-sm font-semibold disabled:opacity-50"
-                disabled={page >= directory.totalPages}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                Next
-              </button>
-            </div>
+            <Pagination
+              page={directory.page}
+              totalPages={directory.totalPages}
+              total={directory.total}
+              onPageChange={setPage}
+            />
           </>
         )}
       </section>

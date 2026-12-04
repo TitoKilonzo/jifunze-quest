@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import type { LearnerReport } from "@jq/shared-types";
 import { useApi } from "../../hooks/useApi";
 import { api } from "../../services/api";
-import { EmptyNote, ErrorNote, Loading, Title } from "../../components/ui";
+import { BackButton, EmptyNote, ErrorNote, Loading, Title } from "../../components/ui";
 
 interface Classroom {
   id: string;
@@ -56,15 +56,17 @@ export function ClassReports() {
   if (!classes.data || loading) return <Loading />;
   if (!classes.data.classrooms.length) {
     return (
-      <>
+      <div className="space-y-4">
+        <BackButton fallbackTo="/teacher/dashboard" />
         <Title>Class reports</Title>
         <EmptyNote title="No classrooms assigned yet">Reports appear here once an administrator adds you to a classroom.</EmptyNote>
-      </>
+      </div>
     );
   }
 
   return (
     <div className="space-y-4">
+      <BackButton fallbackTo="/teacher/dashboard" />
       <Title>Class reports</Title>
       {classes.data.classrooms.map((c) => {
         const reports = c.members.flatMap((m) => {

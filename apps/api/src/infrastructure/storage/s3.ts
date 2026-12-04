@@ -1,4 +1,4 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env } from "../../config/env";
 import { AppError } from "../../shared/errors";
@@ -30,6 +30,16 @@ export async function uploadPrivateMedia(input: { objectKey: string; contentType
       Body: input.bytes,
       ContentLength: input.bytes.byteLength,
       ContentType: input.contentType,
+    }),
+  );
+}
+
+export async function deletePrivateMedia(objectKey: string) {
+  if (!isObjectStorageConfigured()) return;
+  await s3Client().send(
+    new DeleteObjectCommand({
+      Bucket: env.S3_BUCKET,
+      Key: objectKey,
     }),
   );
 }

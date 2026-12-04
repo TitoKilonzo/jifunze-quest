@@ -1,6 +1,6 @@
 import type { ContentReport, Prisma } from "@prisma/client";
 import type { z } from "zod";
-import type { contentReportModerationSchema, contentReportSchema } from "@jq/validation";
+import type { contentReportModerationSchema, contentReportSchema, ListPaginationQuery } from "@jq/validation";
 import { prisma } from "../../infrastructure/database/prisma";
 import { notFound } from "../../shared/errors";
 
@@ -31,12 +31,41 @@ export async function createContentReport(reporterId: string, input: NewReport) 
   });
 }
 
-export function listContentReports() {
-  return prisma.contentReport.findMany({
-    include: { reporter: { select: { id: true, displayName: true } } },
-    orderBy: [{ status: "asc" }, { createdAt: "asc" }],
-    take: 100,
-  });
+export async function listContentReports(query: Partial<ListPaginationQuery> = {}) {
+  const page = query.page ?? 1;
+  const pageSize = query.pageSize ?? 20;
+  const skip = (page - 1) * pageSize;
+
+  const where: Prisma.ContentReportWhereInput = query.q
+    ? {
+        OR: [
+          { details: { contains: query.q, mode: "insensitive" } },
+          { contentId: { contains: query.q, mode: "insensitive" } },
+          { reporter: { displayName: { contains: query.q, mode: "insensitive" } } },
+        ],
+      }
+    : {};
+
+  const [total, reports] = await Promise.all([
+    prisma.contentReport.count({ where }),
+    prisma.contentReport.findMany({
+      where,
+      include: { reporter: { select: { id: true, displayName: true } } },
+      orderBy: [{ status: "asc" }, { createdAt: "asc" }],
+      skip,
+      take: pageSize,
+    }),
+  ]);
+
+  return {
+    reports,
+    pagination: {
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    },
+  };
 }
 
 export async function moderateContentReport(

@@ -59,7 +59,7 @@ export function ActivityCard({ activity, onDone }: { activity: ActivityView; onD
       {result && (
         <div
           role="status"
-          className={`rounded-xl border-2 p-3 ${result.passed ? "border-glacier bg-glacier-soft" : "border-dashed border-ink/50 bg-polar"}`}
+          className={`space-y-2 rounded-xl border-2 p-3 ${result.passed ? "border-glacier bg-glacier-soft" : "border-dashed border-ink/50 bg-polar"}`}
         >
           <p className="text-xl font-bold">{result.score}%</p>
           <p>{result.feedback}</p>
@@ -69,6 +69,18 @@ export function ActivityCard({ activity, onDone }: { activity: ActivityView; onD
               ★ New badge: {b}
             </p>
           ))}
+          {result.questions.length > 0 && (
+            <ul className="flex flex-wrap gap-2 pt-1 text-xs font-semibold">
+              {result.questions.map((q, index) => (
+                <li
+                  key={q.questionId}
+                  className={`rounded-lg px-2 py-1 ${q.correct ? "bg-leaf/15 text-leaf" : "bg-sun/25 text-ink"}`}
+                >
+                  Q{index + 1}: {q.correct ? "Correct" : "Try again"}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       {attemptId ? (

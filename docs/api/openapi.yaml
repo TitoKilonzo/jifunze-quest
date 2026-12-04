@@ -37,10 +37,10 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [senderRole, topic, message]
+              required: [name, phone, message]
               properties:
-                senderRole: { type: string }
-                topic: { type: string }
+                name: { type: string, minLength: 2, maxLength: 100 }
+                phone: { type: string, minLength: 7, maxLength: 25 }
                 message: { type: string, minLength: 10, maxLength: 1000 }
                 website: { type: string, maxLength: 0 }
       responses:
@@ -203,6 +203,22 @@ paths:
           "201": { description: "Account created; password hash and temporary password are not returned" },
           "403": { description: "Administrator role required" },
         }
+  /admin/users/{userId}/status:
+    patch:
+      summary: "ADMIN: activate or deactivate a user account and revoke sessions when disabling"
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/csrf" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [ACTIVE, DISABLED] }
+      responses: { "200": { description: "User status updated" }, "404": { description: "User not found" } }
   /admin/users/{userId}/erase:
     post:
       summary: "ADMIN: anonymise user PII, revoke sessions/tokens, and retain anonymous audit logs (JQ-805)"
@@ -216,6 +232,15 @@ paths:
           "404": { description: "User not found" },
           "409": { description: "Cannot erase last active administrator" },
         }
+  /admin/erasure-requests:
+    get:
+      summary: "ADMIN: paginated queue of guardian child erasure requests"
+      responses: { "200": { description: "requests and pagination" } }
+  /admin/erasure-requests/{id}/review:
+    post:
+      summary: "ADMIN: approve, reject, or complete a guardian erasure request"
+      parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }]
+      responses: { "200": { description: "Updated erasure request" } }
   /admin/retention/purge:
     post:
       summary: "ADMIN: purge expired sessions, expired/used reset tokens, and expired contact messages (JQ-805)"
@@ -253,6 +278,19 @@ paths:
             "403": { description: "Administrator role required" },
           },
       }
+  /admin/media/status:
+    get:
+      summary: "ADMIN: check whether private S3 object storage is configured"
+      responses: { "200": { description: "{ configured: boolean }" } }
+  /admin/media:
+    get:
+      summary: "ADMIN: paginated list of media assets"
+      responses: { "200": { description: "assets, configured, pagination" } }
+  /admin/media/{id}:
+    delete:
+      summary: "ADMIN: delete an unused media asset from storage and database"
+      parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }]
+      responses: { "200": { description: "Deleted" }, "409": { description: "Asset still referenced" } }
   /admin/media/uploads:
     post:
       summary: Create private media metadata with checked type, size, and accessibility text
@@ -371,7 +409,7 @@ paths:
       responses: { "200": { description: "Notifications and unread count" } }
   /notifications/preferences:
     post:
-      summary: Update in-app notification preference
+      summary: Update notification channels and event alert preferences
       parameters: [{ $ref: "#/components/parameters/csrf" }]
       requestBody:
         required: true
@@ -382,6 +420,10 @@ paths:
               required: [inAppEnabled]
               properties:
                 inAppEnabled: { type: boolean }
+                emailEnabled: { type: boolean }
+                assignmentAlerts: { type: boolean }
+                resultAlerts: { type: boolean }
+                erasureAlerts: { type: boolean }
       responses: { "200": { description: "Preference updated" } }
   /notifications/{id}/read:
     post:
@@ -467,6 +509,11 @@ paths:
           "400": { description: "Invalid answers" },
           "404": { description: "Not your attempt" },
         }
+  /learner/attempts/{id}/result:
+    get:
+      summary: "LEARNER: review own graded attempt answers and per-question correctness without answer keys"
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses: { "200": { description: "AttemptResultView" }, "404": { description: "Not your graded attempt" } }
   /learner/progress:
     get: { summary: "LEARNER: own report", responses: { "200": { description: "report" } } }
   /learner/achievements:
@@ -635,6 +682,8 @@ paths:
               required: [consentGranted]
               properties:
                 consentGranted: { type: boolean }
+                purposes: { type: array, items: { type: string } }
+                policyVersion: { type: string, maxLength: 32 }
                 consentNote: { type: string, maxLength: 300 }
       responses: { "200": { description: "Updated consent state" }, "404": { description: "Not linked" } }
   /parent/children/{learnerId}/erasure-request:
@@ -663,6 +712,30 @@ paths:
         parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }],
         responses: { "200": { description: "version" }, "409": { description: "Not a draft" } },
       }
+  /admin/curriculum/versions/{id}/archive:
+    post:
+      summary: "ADMIN: archive a curriculum version"
+      parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }]
+      responses: { "200": { description: "version" } }
+  /admin/curriculum/versions/{id}/clone:
+    post:
+      summary: "ADMIN: clone a curriculum version into a new draft"
+      parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }]
+      responses: { "201": { description: "cloned draft version" } }
+  /admin/curriculum/lessons:
+    get:
+      summary: "ADMIN: paginated lesson list for content approval"
+      responses: { "200": { description: "lessons and pagination" } }
+  /admin/curriculum/lessons/{id}:
+    patch:
+      summary: "ADMIN: edit title and content of a lesson inside a DRAFT curriculum version"
+      parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }]
+      responses: { "200": { description: "updated lesson" }, "409": { description: "Version is not a draft" } }
+  /admin/curriculum/lessons/{id}/review:
+    post:
+      summary: "ADMIN: approve or reject a lesson (JQ-208)"
+      parameters: [{ $ref: "#/components/parameters/id" }, { $ref: "#/components/parameters/csrf" }]
+      responses: { "200": { description: "reviewed lesson" } }
   /admin/ai/usage:
     get:
       {

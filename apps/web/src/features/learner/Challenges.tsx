@@ -1,6 +1,6 @@
 import type { LearnerChallenge } from "@jq/shared-types";
 import { useApi } from "../../hooks/useApi";
-import { EmptyNote, ErrorNote, Loading, Title } from "../../components/ui";
+import { BackButton, EmptyNote, ErrorNote, Loading, Title } from "../../components/ui";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString();
 const stateText = { UPCOMING: "Starts soon", ACTIVE: "Running now", ENDED: "Finished" } as const;
@@ -11,7 +11,8 @@ export function LearnerChallenges() {
   if (error) return <ErrorNote message={error} onRetry={reload} />;
   if (!data) return <Loading />;
   return (
-    <>
+    <div className="space-y-4">
+      <BackButton fallbackTo="/learner/dashboard" />
       <Title>Class challenges</Title>
       {!data.challenges.length && (
         <EmptyNote title="No challenges yet">
@@ -37,12 +38,12 @@ export function LearnerChallenges() {
               aria-label={`${c.title} progress`}
               className="mt-2 h-3 w-full overflow-hidden rounded-full bg-glacier-soft"
             >
-              <div className="h-full bg-glacier" style={{ width: `${c.progress.percent}%` }} />
+              <div className="h-full bg-racing" style={{ width: `${c.progress.percent}%` }} />
             </div>
             <p className="mt-1 text-sm">{c.completed ? "Done!" : `${c.progress.current} of ${c.progress.target}`}</p>
           </article>
         ))}
       </div>
-    </>
+    </div>
   );
 }

@@ -23,8 +23,9 @@ Staging is a **throwaway** environment. Use demo data only. Never load real chil
 | `TRUST_PROXY` | `1` (A) or the verified number (B) | See section 5. |
 | `AI_ROUTE_TUTOR`, `AI_ROUTE_GENERATION` | `mock` | Set in `render.yaml`. No real AI vendor is approved for children (JQ-610, JQ-612). |
 | `LOGIN_RATE_LIMIT`, `SESSION_HOURS` | defaults | Optional. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | optional | Enables password-reset email. `SMTP_USER` and `SMTP_PASS` go together. The reset link uses the first origin in `WEB_ORIGIN`. Never commit credentials. |
-| `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` | optional | Private media. Keep public bucket access disabled. `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` go together. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | optional | Enables password-reset email, user email notification preferences, and contact form forwarding. `SMTP_USER` and `SMTP_PASS` go together. Never commit credentials. |
+| `ADMIN_CONTACT_EMAIL` | optional | Admin inbox address for forwarded public `/contact` messages when SMTP is configured. Falls back to `SMTP_FROM` or `SMTP_USER`. |
+| `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` | optional | Private media uploads. Keep public bucket access disabled. When omitted, Admin Media Library gracefully disables uploads and surfaces status. |
 
 `.env.example` lists every variable with local defaults.
 

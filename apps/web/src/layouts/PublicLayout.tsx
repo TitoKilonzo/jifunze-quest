@@ -1,19 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { homeFor, useAuth } from "../features/auth/AuthContext";
-import { Dropdown } from "../components/Dropdown";
-
-const EXPLORE: [string, string][] = [
-  ["/home#grades", "Browse grades and subjects"],
-  ["/home#practice", "Try a practice question"],
-  ["/home#roles", "Who it is for"],
-];
-const ABOUT: [string, string][] = [
-  ["/about", "About the project"],
-  ["/about#approach", "How learning works"],
-  ["/about#safety", "Child safety and privacy"],
-  ["/about#faq", "Common questions"],
-];
 
 /** Jumps to #section links; otherwise starts each new page at the top. */
 function useScrollToSection() {
@@ -25,7 +12,7 @@ function useScrollToSection() {
 }
 
 const link = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center rounded-lg px-3 font-semibold ${isActive ? "bg-racing text-white" : "hover:underline"}`;
+  `flex min-h-12 items-center rounded-lg px-3 font-semibold ${isActive ? "bg-racing text-white" : "hover:underline"}`;
 
 export function PublicLayout() {
   const { user } = useAuth();
@@ -53,7 +40,7 @@ export function PublicLayout() {
               </Link>
               <button
                 type="button"
-                className="min-h-11 rounded-lg border-2 border-ink px-3 font-semibold md:hidden"
+                className="min-h-12 rounded-lg border-2 border-ink px-3 font-semibold md:hidden"
                 aria-expanded={menu}
                 aria-controls="site-menu"
                 onClick={() => setMenu((m) => !m)}
@@ -68,8 +55,12 @@ export function PublicLayout() {
                 <NavLink to="/home" className={link}>
                   Home
                 </NavLink>
-                <Dropdown label="Explore" items={EXPLORE} />
-                <Dropdown label="About" items={ABOUT} />
+                <NavLink to="/about" className={link}>
+                  About
+                </NavLink>
+                <NavLink to="/faq" className={link}>
+                  FAQ
+                </NavLink>
                 <NavLink to="/contact" className={link}>
                   Contact
                 </NavLink>
@@ -112,21 +103,29 @@ export function PublicLayout() {
                 <nav aria-label="Explore Jifunze Quest" className="site-footer-nav">
                   <h2>Explore</h2>
                   <Link to="/home">Home</Link>
-                  <Link to="/about">About the project</Link>
+                  <Link to="/about">About</Link>
+                  <Link to="/faq">Frequently asked questions</Link>
                   <Link to="/contact">Contact</Link>
                 </nav>
-                <nav aria-label="Your account" className="site-footer-nav">
-                  <h2>Your account</h2>
+                <nav aria-label="Your account and policies" className="site-footer-nav">
+                  <h2>Account &amp; Policies</h2>
                   <Link to="/auth/sign-in">Sign in</Link>
                   <Link to="/auth/register">Create an account</Link>
-                  <Link to="/about#safety">Privacy and safety</Link>
+                  <Link to="/privacy">Privacy Policy</Link>
+                  <Link to="/terms">Terms of Service</Link>
                 </nav>
               </>
             )}
           </div>
           <div className="site-footer-bottom">
             <span>© {new Date().getFullYear()} Jifunze Quest</span>
-            {!isAuthPage && <Link to="/about#faq">Frequently asked questions</Link>}
+            {!isAuthPage && (
+              <div className="flex flex-wrap gap-4">
+                <Link to="/privacy">Privacy</Link>
+                <Link to="/terms">Terms</Link>
+                <Link to="/faq">FAQ</Link>
+              </div>
+            )}
           </div>
         </div>
       </footer>

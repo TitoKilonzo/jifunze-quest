@@ -1,24 +1,34 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-// Keep "now" honest: move items from "soon" only when they work.
 const ROLES = {
   Learner: {
     now: [
-      "Open lessons for your grade",
-      "Do matching, multiple-choice and true or false activities",
-      "Earn XP and badges and see your progress",
+      "Open lessons for your grade and listen with optional read-aloud support",
+      "Complete matching, ordering, multiple-choice, true/false, image, and audio activities",
+      "Earn XP, quests, and badges, and review your past quiz answers",
     ],
-    soon: ["Quests and more activity types"],
   },
   Teacher: {
-    now: ["See your classrooms", "View each learner's results and progress"],
-    soon: ["Assignments and class reports", "Recording practical assessment evidence"],
+    now: [
+      "Manage assigned classrooms and track learner progress",
+      "Create classroom assignments and classroom challenges",
+      "Record practical assessment evidence and grant extra activity tries",
+    ],
   },
-  Parent: { now: ["View a linked child's progress and results"], soon: ["Notifications"] },
+  Parent: {
+    now: [
+      "View each linked child's progress, mastery, and quiz scores",
+      "Manage granular data-processing consent and read consent history",
+      "Submit and track child data deletion requests and alert preferences",
+    ],
+  },
   "School administrator": {
-    now: ["Import and publish curriculum versions"],
-    soon: ["Managing users, schools and classrooms", "Platform analytics"],
+    now: [
+      "Import, review, clone, archive, and publish curriculum versions",
+      "Manage user accounts, schools, classrooms, media assets, and content reports",
+      "Process guardian data deletion requests and review contact inquiries",
+    ],
   },
 };
 type RoleName = keyof typeof ROLES;
@@ -43,23 +53,16 @@ export function RoleGuide() {
       <div aria-live="polite">
         {info && (
           <div className="mt-3 space-y-3">
-            {(
-              [
-                ["You can now", info.now],
-                ["Coming later", info.soon],
-              ] as const
-            ).map(([heading, items]) => (
-              <div key={heading}>
-                <h3 className="font-bold">{heading}</h3>
-                <ul className="list-inside list-disc">
-                  {items.map((i) => (
-                    <li key={i}>{i}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+            <div>
+              <h3 className="font-bold">What you can do</h3>
+              <ul className="list-inside list-disc space-y-1">
+                {info.now.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
             <p>
-              <Link className="underline" to={`/contact?role=${encodeURIComponent(role)}`}>
+              <Link className="underline" to="/contact">
                 Ask us a question
               </Link>
             </p>

@@ -1,6 +1,12 @@
 import { Router } from "express";
 import { requireAuth, requirePasswordChanged, requireRole } from "../../middleware/auth";
-import { assignmentCreateSchema, guardianConsentSchema, practicalEvidenceSchema, retakeGrantSchema } from "@jq/validation";
+import {
+  assignmentCreateSchema,
+  guardianConsentSchema,
+  listPaginationQuerySchema,
+  practicalEvidenceSchema,
+  retakeGrantSchema,
+} from "@jq/validation";
 import { getLearnerReport } from "../progress/progress.service";
 import * as schools from "./schools.service";
 import * as evidence from "../assessments/evidence.service";
@@ -10,7 +16,8 @@ import * as assignments from "./assignments.service";
 export const teacherRoutes = Router();
 teacherRoutes.use(requireAuth, requirePasswordChanged, requireRole("TEACHER"));
 teacherRoutes.get("/classrooms", async (req, res) => {
-  res.json({ classrooms: await schools.teacherClassrooms(req.auth!.userId) });
+  const query = listPaginationQuerySchema.parse(req.query);
+  res.json(await schools.teacherClassrooms(req.auth!.userId, query));
 });
 teacherRoutes.get("/learners/:learnerId/report", async (req, res) => {
   const learnerId = String(req.params.learnerId);
@@ -42,7 +49,8 @@ teacherRoutes.post("/learners/:learnerId/retakes", async (req, res) => {
   res.status(201).json({ grant });
 });
 teacherRoutes.get("/assignments", async (req, res) => {
-  res.json(await assignments.listTeacherAssignments(req.auth!.userId));
+  const query = listPaginationQuerySchema.parse(req.query);
+  res.json(await assignments.listTeacherAssignments(req.auth!.userId, query));
 });
 teacherRoutes.post("/assignments", async (req, res) => {
   const input = assignmentCreateSchema.parse(req.body);
