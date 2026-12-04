@@ -10,7 +10,7 @@ import { createApp } from "../src/app";
 import { prisma } from "../src/infrastructure/database/prisma";
 
 const app = createApp();
-const password = process.env.SEED_PASSWORD || "ChangeMe!123";
+const password = process.env.SEED_PASSWORD || "Jifunze@123";
 const run = randomBytes(4).toString("hex");
 const label = `ai-${run}`;
 
@@ -42,8 +42,8 @@ async function makeDraft(content: object, status: "APPROVED" | "DRAFT") {
 }
 
 beforeAll(async () => {
-  admin = await signIn("admin@jifunze.test");
-  teacher = await signIn("teacher@jifunze.test");
+  admin = await signIn("admin@jifunze.ac.ke");
+  teacher = await signIn("teacher@jifunze.ac.ke");
   const published = await prisma.curriculumVersion.findFirstOrThrow({ where: { status: "PUBLISHED" } });
   publishedBefore = await prisma.question.count({
     where: {
