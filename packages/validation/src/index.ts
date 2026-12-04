@@ -173,11 +173,25 @@ export const submitAttemptSchema = z.object({
     .max(100),
 });
 export type SubmittedResponse = z.infer<typeof submitAttemptSchema>["responses"][number];
+export const liveQuizCreateSchema = z
+  .object({
+    classroomId: id,
+    activityId: id,
+  })
+  .strict();
+export type LiveQuizCreateInput = z.infer<typeof liveQuizCreateSchema>;
 
 export const tutorSchema = z.object({ question: z.string().trim().min(2).max(300) });
 export const generateSchema = z.object({ outcomeId: id });
 export const summarizeSchema = z.object({ lessonId: id });
 export const reviewSchema = z.object({ decision: z.enum(["APPROVED", "REJECTED"]) });
+export const publishDraftsSchema = z.object({ version: z.string().trim().min(1).max(40) }).strict();
+export const teacherAssistantSchema = z
+  .object({
+    request: z.string().trim().min(3).max(500),
+    lessonId: id.optional(),
+  })
+  .strict();
 
 // ---------- Curriculum import ----------
 const text = z.string().trim().min(1);

@@ -263,25 +263,6 @@ export interface AdminUserListResponse {
   totalPages: number;
 }
 
-export interface AdminLessonReviewItem {
-  id: string;
-  title: string;
-  content: string;
-  version: { name: string; version: string };
-  gradeLevel: number;
-  learningArea: string;
-  strand: string;
-  subStrand: string;
-  outcome: { code: string; description: string };
-  activityCount: number;
-  latestReview: {
-    decision: "APPROVED" | "REJECTED";
-    notes: string | null;
-    createdAt: string;
-    reviewer: { displayName: string };
-  } | null;
-}
-
 export interface CurriculumApprovalSummary {
   totalLessons: number;
   approvedLessons: number;
