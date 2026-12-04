@@ -11,6 +11,7 @@ import { reserveTutorSlot } from "./limits";
 import { estimateCost, modelKey, parsePricing } from "./pricing";
 import { moderateInput, moderateOutput, redact } from "./safety";
 import { SUMMARY_PROMPT, checkSummary, summaryUserPrompt } from "./summary";
+import { TEACHER_PROMPT, checkTeacherReply, prepareTeacherRequest, teacherUserPrompt } from "./teacher-assistant";
 
 const registry = buildRegistry();
 
@@ -114,6 +115,73 @@ export async function askTutor(user: { userId: string; displayName: string }, le
   if (!outputCheck.allowed) logger.warn("AI safety: tutor reply blocked", { category: outputCheck.category });
   const reply = outputCheck.allowed ? result.content : outputCheck.message;
   return { reply, provider: result.provider };
+}
+
+/**
+ * JQ-608: a planning helper for teachers. No identifiable learner data is sent: the request is
+ * cleaned of the names of every learner in the teacher's classrooms, emails and phone numbers, and
+ * only the request and an optional lesson's own text go to the provider. The answer is returned to
+ * the teacher and not stored. Counts against the same daily limits as the tutor.
+ */
+export async function askTeacherAssistant(
+  teacher: { userId: string; displayName: string },
+  input: { request: string; lessonId?: string },
+) {
+  const inputCheck = moderateInput(input.request);
+  if (!inputCheck.allowed) {
+    logger.warn("AI safety: teacher request blocked", { category: inputCheck.category });
+    return { reply: inputCheck.message, provider: "safety" };
+  }
+  const learners = await prisma.classroomMember.findMany({
+    where: {
+      memberType: "LEARNER",
+      classroom: { members: { some: { userId: teacher.userId, memberType: "TEACHER" } } },
+    },
+    select: { user: { select: { displayName: true } } },
+  });
+  const request = prepareTeacherRequest(input.request, [
+    teacher.displayName,
+    ...learners.map((l) => l.user.displayName),
+  ]);
+  if (!request)
+    throw new AppError(400, "REQUEST_UNCLEAR", "Please describe the lesson or activity you need help with.");
+  const lesson = input.lessonId
+    ? await prisma.lesson.findUnique({ where: { id: input.lessonId }, select: { title: true, content: true } })
+    : undefined;
+  if (input.lessonId && !lesson) throw new AppError(404, "NOT_FOUND", "Lesson not found");
+
+  await ensurePromptVersion(TEACHER_PROMPT);
+  const primary = firstProvider(registry, env.AI_ROUTE_TUTOR);
+  if (!primary)
+    throw new AppError(503, "AI_UNAVAILABLE", "The assistant is not available right now. Please try again later.");
+  const slotId = await reserveTutorSlot(
+    {
+      learnerId: teacher.userId,
+      modelId: (await modelRecord(primary)).id,
+      promptVersion: `${TEACHER_PROMPT.name}@${TEACHER_PROMPT.version}`,
+      requestType: "TEACHER_ASSISTANT",
+      limitMessage: "The assistant has reached today's limit. Please try again tomorrow.",
+    },
+    { perUser: env.AI_DAILY_LIMIT_PER_USER, platform: env.AI_DAILY_LIMIT_PLATFORM },
+  );
+  const { result, provider } = await withFallback(registry, env.AI_ROUTE_TUTOR, (p) =>
+    p.generateText({
+      systemPrompt: TEACHER_PROMPT.template,
+      userPrompt: teacherUserPrompt(request, lesson ?? undefined),
+    }),
+  ).catch(async (err: unknown) => {
+    await prisma.aiInteraction.delete({ where: { id: slotId } }).catch(() => undefined);
+    throw err;
+  });
+  const model = await modelRecord(provider);
+  await logUsage(model.id, result);
+  await prisma.aiInteraction.update({ where: { id: slotId }, data: { modelId: model.id } });
+  const checked = checkTeacherReply(result.content);
+  if (!checked.ok) {
+    logger.warn("AI safety: teacher assistant reply rejected", { category: checked.reason });
+    throw new AppError(422, "REPLY_REJECTED", "The answer could not be used. Please try again.");
+  }
+  return { reply: checked.text, provider: result.provider };
 }
 
 const draftSchema = z.object({
