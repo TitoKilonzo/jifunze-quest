@@ -29,7 +29,7 @@ A box is ticked only where a check was run on this branch. "Partly" items stay u
 - [x] CSP always sent, framing limited to own origin (tested)
 - [x] Duplicate registration gives the same reply (tested)
 - [x] Unapproved lessons cannot be published; school listing hides internal ids (tested)
-- [ ] Production refuses to start without a database (in code; not run here)
+- [x] Production refuses to start without a database (run in a clean copy)
 - [ ] Leaderboard ranked in the database per classroom (read in code; no dedicated ranking test)
 
 ## 3. Broken features and tests
