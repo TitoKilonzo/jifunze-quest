@@ -14,9 +14,11 @@
    - The legacy `GuardianRelationship.consentGranted` flag is retained for compatibility, but access decisions use the latest append-only `ConsentRecord` for each purpose.
    - Guardians can inspect, grant, or withdraw consent for `learning_progress`, `assessment_results`, `teacher_feedback`, and `ai_tutor` via `/parent/dashboard` (`POST /api/v1/parent/children/:learnerId/consent`).
    - A missing purpose record denies that purpose; when multiple guardians are linked, every guardian must have an explicit latest grant. Any denial or missing decision blocks the purpose.
-   - Withdrawing consent blocks subsequent purpose-specific API access and restricts access to retained data; withdrawal does not itself erase existing records.
+   - Withdrawing consent immediately blocks subsequent purpose-specific API reads and writes. Existing records are retained but restricted from feature use pending the approved retention/erasure schedule; no new purpose-specific data is collected.
    - Learners with no linked guardian can access lesson content, but purpose-specific persistent records and features remain disabled.
    - Consent changes are append-only in `consent_records`; the legacy single boolean is not used to infer per-purpose grants.
+   - If guardians disagree, any guardian's latest withdrawal blocks the purpose until every linked guardian has granted it again.
+   - **Legal review required:** confirm the handling and retention period for data recorded before withdrawal, the effect of guardian disagreement, and the no-guardian default with qualified Kenya counsel/DPO before use with real children.
    - **Open technical risk:** an operation already in flight is not serialized with a concurrent withdrawal. This needs resolution and verification before legal sign-off or real-child launch.
    - Parents can submit a formal erasure request (`POST /api/v1/parent/children/:learnerId/erasure-request`), which alerts active administrators via in-app `Notification` and records an audit event.
 3. **Pseudonymous Optional Leaderboard (`JQ-509`):** Disabled by default (`leaderboardOptIn: false`). When opted in, only an administrator/learner-chosen nickname (`leaderboardAlias` or `Learner #<4 chars>`), rank, level, and total XP are exposed—never `displayName`, `email`, `schoolIssuedId`, `userId`, or assessment scores.

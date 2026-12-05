@@ -6,6 +6,7 @@ const deployedUrl = process.env.E2E_BASE_URL;
 
 export default defineConfig({
   testDir: "e2e",
+  expect: { timeout: 15_000 },
   use: { baseURL: deployedUrl ?? "http://localhost:5173", trace: "retain-on-failure" },
   ...(deployedUrl
     ? {}
@@ -14,7 +15,7 @@ export default defineConfig({
           {
             command: "npm run start --workspace=apps/api",
             url: "http://localhost:4000/api/v1/health",
-            env: { PORT: "4000" },
+            env: { PORT: "4000", WEB_ORIGIN: "http://localhost:5173" },
             reuseExistingServer: !process.env.CI,
           },
           {

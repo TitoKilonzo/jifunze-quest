@@ -86,7 +86,8 @@ export function AdminMediaLibrary() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const storageReady = statusData?.configured ?? listData?.configured ?? true;
+  const storageConfigured = statusData?.configured ?? listData?.configured;
+  const storageReady = storageConfigured === true;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -169,64 +170,60 @@ export function AdminMediaLibrary() {
         descriptive alt text; audio needs a transcript.
       </p>
 
-      {!storageReady && (
+      {storageConfigured === false && (
         <p role="status" className="card border-crimson/50 bg-glacier-soft font-semibold">
           Private media storage is not configured on this server. Uploads are disabled until S3 settings are added.
         </p>
       )}
 
-      <form className="card space-y-4" onSubmit={submit}>
-        {error && <ErrorNote message={error} />}
-        {message && (
-          <p role="status" className="rounded-xl bg-glacier-soft p-3">
-            {message} {assetId && <code className="font-bold">{assetId}</code>}
-          </p>
-        )}
-        <label className="block space-y-1.5 font-semibold">
-          <span>Media type</span>
-          <select
-            className="field"
-            name="mediaType"
-            value={mediaType}
-            disabled={!storageReady || busy}
-            onChange={(event) => setMediaType(event.target.value === "AUDIO" ? "AUDIO" : "IMAGE")}
-          >
-            <option value="IMAGE">Image</option>
-            <option value="AUDIO">Audio</option>
-          </select>
-        </label>
-        <label className="block space-y-1.5 font-semibold">
-          <span>File ({mediaType === "IMAGE" ? "maximum 5 MB; optimized toward 300 KB" : "maximum 15 MB"})</span>
-          <input
-            className="field"
-            name="file"
-            type="file"
-            disabled={!storageReady || busy}
-            accept={mediaType === "IMAGE" ? "image/jpeg,image/png,image/webp" : "audio/mpeg,audio/ogg,audio/wav"}
-            required
-          />
-        </label>
-        {mediaType === "IMAGE" ? (
+      {storageReady && (
+        <form className="card space-y-4" onSubmit={submit}>
+          {error && <ErrorNote message={error} />}
+          {message && (
+            <p role="status" className="rounded-xl bg-glacier-soft p-3">
+              {message} {assetId && <code className="font-bold">{assetId}</code>}
+            </p>
+          )}
           <label className="block space-y-1.5 font-semibold">
-            <span>Alternative text</span>
-            <textarea className="field min-h-20" name="altText" maxLength={500} disabled={!storageReady || busy} required />
+            <span>Media type</span>
+            <select
+              className="field"
+              name="mediaType"
+              value={mediaType}
+              disabled={busy}
+              onChange={(event) => setMediaType(event.target.value === "AUDIO" ? "AUDIO" : "IMAGE")}
+            >
+              <option value="IMAGE">Image</option>
+              <option value="AUDIO">Audio</option>
+            </select>
           </label>
-        ) : (
           <label className="block space-y-1.5 font-semibold">
-            <span>Audio transcript</span>
-            <textarea
-              className="field min-h-28"
-              name="transcript"
-              maxLength={10000}
-              disabled={!storageReady || busy}
+            <span>File ({mediaType === "IMAGE" ? "maximum 5 MB; optimized toward 300 KB" : "maximum 15 MB"})</span>
+            <input
+              className="field"
+              name="file"
+              type="file"
+              disabled={busy}
+              accept={mediaType === "IMAGE" ? "image/jpeg,image/png,image/webp" : "audio/mpeg,audio/ogg,audio/wav"}
               required
             />
           </label>
-        )}
-        <button className="btn" disabled={!storageReady || busy}>
-          {busy ? "Working…" : "Upload media"}
-        </button>
-      </form>
+          {mediaType === "IMAGE" ? (
+            <label className="block space-y-1.5 font-semibold">
+              <span>Alternative text</span>
+              <textarea className="field min-h-20" name="altText" maxLength={500} disabled={busy} required />
+            </label>
+          ) : (
+            <label className="block space-y-1.5 font-semibold">
+              <span>Audio transcript</span>
+              <textarea className="field min-h-28" name="transcript" maxLength={10000} disabled={busy} required />
+            </label>
+          )}
+          <button className="btn" disabled={busy}>
+            {busy ? "Working…" : "Upload media"}
+          </button>
+        </form>
+      )}
 
       <section className="card space-y-3">
         <h2 className="card-head font-bold">Uploaded assets</h2>

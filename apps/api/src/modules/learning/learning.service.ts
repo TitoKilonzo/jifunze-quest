@@ -121,9 +121,11 @@ export async function getLessonForLearner(
   }
   return {
     ...lesson,
+    assessmentAvailable: purposes.assessment_results,
     activities: await Promise.all(
       lesson.activities.map(async (activity) => ({
         ...activity,
+        attempts: activity.attempts ?? [],
         maxAttempts: activity.maxAttempts + (extraByActivity.get(activity.id) ?? 0),
         questions: await Promise.all(
           activity.questions.map(async (question) => {

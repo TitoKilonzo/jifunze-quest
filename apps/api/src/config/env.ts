@@ -6,6 +6,7 @@ const schema = z
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     PORT: z.coerce.number().default(3000),
     DATABASE_URL: z.string().default(""),
+    DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
     WEB_ORIGIN: z.string().default("http://localhost:3000,http://localhost:5173"),
     TRUST_PROXY: z.coerce.number().default(0),
     LOGIN_RATE_LIMIT: z.coerce.number().default(10),

@@ -16,13 +16,13 @@ test("a visitor can move between public pages and use the dropdowns", async ({ p
   const nav = page.getByRole("navigation", { name: "Main" });
   await nav.getByRole("link", { name: "FAQ" }).click();
   await expect(page).toHaveURL(/\/faq$/);
-  await page.getByText("Can a child create an account?").click();
-  await expect(page.getByText(/Children cannot register themselves/)).toBeVisible();
+  await page.getByText("Can a child create their own account?").click();
+  await expect(page.getByText(/Children cannot self-register/)).toBeVisible();
 
   await nav.getByRole("link", { name: "About" }).click();
   await expect(page).toHaveURL(/\/about$/);
   await page.getByLabel("I am a…").selectOption("Teacher");
-  await expect(page.getByText(/View class progress/)).toBeVisible();
+  await expect(page.getByText("Manage assigned classrooms and track learner progress")).toBeVisible();
 
   await nav.getByRole("link", { name: "Contact" }).click();
   await expect(page).toHaveURL(/\/contact$/);
@@ -31,7 +31,7 @@ test("a visitor can move between public pages and use the dropdowns", async ({ p
   await expect(page.getByLabel("Message")).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy message" })).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Privacy" }).click();
+  await page.getByRole("link", { name: "Privacy", exact: true }).click();
   await expect(page).toHaveURL(/\/privacy$/);
   await page.getByRole("link", { name: "Terms" }).click();
   await expect(page).toHaveURL(/\/terms$/);
@@ -168,7 +168,7 @@ test("registration redirects to sign-in without signing the user in", async ({ p
   await page.getByRole("button", { name: "Create account" }).click();
 
   await expect(page).toHaveURL(/\/auth\/sign-in\?registered=1$/);
-  await expect(page.getByRole("status")).toHaveText("Account created. Sign in to continue.");
+  await expect(page.getByRole("status")).toHaveText("Your account has been created. Sign in with your registered email and password.");
 });
 
 test("temporary-password accounts must change their password before continuing", async ({ page }) => {
@@ -200,6 +200,9 @@ test("temporary-password accounts must change their password before continuing",
 test("password reset request and reset form use the generic flow", async ({ page }) => {
   let resetRequest: { email: string } | undefined;
   await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 401, json: { error: "Unauthenticated" } }));
+  await page.route("**/api/v1/public/config", (route) =>
+    route.fulfill({ status: 200, json: { passwordResetEnabled: true } }),
+  );
   await page.route("**/api/v1/auth/forgot-password", async (route) => {
     resetRequest = route.request().postDataJSON();
     await route.fulfill({
@@ -332,6 +335,19 @@ test("admin media upload sends accessibility metadata and binary content", async
       },
     }),
   );
+  await page.route("**/api/v1/admin/media/status", (route) =>
+    route.fulfill({ status: 200, json: { configured: true } }),
+  );
+  await page.route("**/api/v1/admin/media*", (route) =>
+    route.fulfill({
+      status: 200,
+      json: {
+        assets: [],
+        pagination: { total: 0, page: 1, pageSize: 10, totalPages: 1 },
+        configured: true,
+      },
+    }),
+  );
   await page.route("**/api/v1/admin/media/uploads", async (route) => {
     expect(route.request().postDataJSON()).toEqual({
       mediaType: "IMAGE",
@@ -349,7 +365,7 @@ test("admin media upload sends accessibility metadata and binary content", async
   });
 
   await page.goto("/admin/media", { waitUntil: "domcontentloaded" });
-  await page.getByLabel("File (maximum 5 MB)").setInputFiles({
+  await page.getByLabel("File (maximum 5 MB; optimized toward 300 KB)").setInputFiles({
     name: "seedling.png",
     mimeType: "image/png",
     buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),

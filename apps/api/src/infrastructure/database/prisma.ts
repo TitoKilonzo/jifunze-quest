@@ -10,6 +10,12 @@ export type Tx = Prisma.TransactionClient;
 
 let databaseConnectionError: string | undefined;
 
+type MockRecord = Record<string, unknown>;
+
+function isMockRecord(value: unknown): value is MockRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof Date);
+}
+
 async function createMockPrisma(): Promise<PrismaClient> {
   logger.warn("Database not connected — using in-memory mock");
   const demoGrades = [
@@ -19,7 +25,7 @@ async function createMockPrisma(): Promise<PrismaClient> {
         name: "Jifunze Quest Demo Curriculum",
         version: "0.1.0",
         sourceNote:
-          "DEMO CONTENT written to test the software. NOT verified against official KICD curriculum designs. DEMO- codes are not official codes.",
+          "DEMO CONTENT — UNVERIFIED; requires teacher review before classroom use. Not verified against official KICD curriculum designs. DEMO- labels are placeholders, not official codes.",
       },
       learningAreas: [
         {
@@ -37,7 +43,7 @@ async function createMockPrisma(): Promise<PrismaClient> {
     },
   ];
 
-  const stores = new Map<string, Array<Record<string, any>>>();
+  const stores = new Map<string, MockRecord[]>();
   const store = (modelName: string) => {
     let rows = stores.get(modelName);
     if (!rows) {
@@ -47,19 +53,21 @@ async function createMockPrisma(): Promise<PrismaClient> {
     return rows;
   };
 
-  const matches = (row: Record<string, any>, where: Record<string, any> | undefined): boolean => {
+  const matches = (row: MockRecord, where: MockRecord | undefined): boolean => {
     if (!where) return true;
     return Object.entries(where).every(([key, value]) => {
       if (value === undefined) return true;
       if (key === "role" && row.roleId) {
         const role = store("role").find((candidate) => candidate.id === row.roleId);
-        return Boolean(role) && matches(role ?? {}, value as Record<string, any>);
+        if (!role || !isMockRecord(value)) return false;
+        return matches(role, value);
       }
-      if (value && typeof value === "object" && !Array.isArray(value) && !(value instanceof Date)) {
+      if (isMockRecord(value)) {
         if ("equals" in value) return row[key] === value.equals;
         if ("in" in value) return Array.isArray(value.in) && value.in.includes(row[key]);
         if ("not" in value) return row[key] !== value.not;
-        return matches(row[key] ?? {}, value);
+        const nested = row[key];
+        return isMockRecord(nested) && matches(nested, value);
       }
       return row[key] === value;
     });
@@ -68,7 +76,7 @@ async function createMockPrisma(): Promise<PrismaClient> {
   let mockId = 0;
   const nextId = (modelName: string) => `${modelName}-${++mockId}`;
 
-  const hydrateUser = (row: Record<string, any>) => {
+  const hydrateUser = (row: MockRecord) => {
     const userRoles = store("userRole").filter((link) => link.userId === row.id);
     return {
       ...row,
@@ -80,15 +88,15 @@ async function createMockPrisma(): Promise<PrismaClient> {
 
   const createModelMock = (modelName: string) => {
     const rows = store(modelName);
-    const findMany = async (args?: { where?: Record<string, any> }) =>
+    const findMany = async (args?: { where?: MockRecord }) =>
       modelName === "grade" && rows.length === 0
         ? demoGrades
         : rows.filter((row) => matches(row, args?.where));
-    const findFirst = async (args?: { where?: Record<string, any> }) => {
+    const findFirst = async (args?: { where?: MockRecord }) => {
       const row = (await findMany(args))[0] ?? null;
       return modelName === "user" && row ? hydrateUser(row) : row;
     };
-    const findUnique = async (args?: { where?: Record<string, any> }) => {
+    const findUnique = async (args?: { where?: MockRecord }) => {
       const row = rows.find((candidate) => matches(candidate, args?.where)) ?? null;
       return modelName === "user" && row ? hydrateUser(row) : row;
     };
@@ -97,21 +105,21 @@ async function createMockPrisma(): Promise<PrismaClient> {
       findMany,
       findFirst,
       findUnique,
-      findFirstOrThrow: async (args?: { where?: Record<string, any> }) => {
+      findFirstOrThrow: async (args?: { where?: MockRecord }) => {
         const row = await findFirst(args);
         if (!row) throw new Error(`${modelName} record not found`);
         return row;
       },
-      findUniqueOrThrow: async (args?: { where?: Record<string, any> }) => {
+      findUniqueOrThrow: async (args?: { where?: MockRecord }) => {
         const row = await findUnique(args);
         if (!row) throw new Error(`${modelName} record not found`);
         return row;
       },
-      count: async (args?: { where?: Record<string, any> }) =>
+      count: async (args?: { where?: MockRecord }) =>
         modelName === "grade" && rows.length === 0 ? demoGrades.length : rows.filter((row) => matches(row, args?.where)).length,
-      create: async (args?: { data?: Record<string, any> }) => {
+      create: async (args?: { data?: MockRecord }) => {
         const data = args?.data ?? {};
-        const row: Record<string, any> = {
+        const row: MockRecord = {
           id: nextId(modelName),
           createdAt: new Date(),
           status: modelName === "user" ? "ACTIVE" : undefined,
@@ -120,18 +128,23 @@ async function createMockPrisma(): Promise<PrismaClient> {
         delete row.roles;
 
         if (modelName === "role") row.name = data.name;
-        if (modelName === "user" && data.roles?.create) {
-          const roleCreate = data.roles.create as Record<string, any>;
-          let roleId = roleCreate.roleId as string | undefined;
-          const roleName = roleCreate.role?.connect?.name as string | undefined;
-          if (!roleId && roleName) roleId = store("role").find((role) => role.name === roleName)?.id;
+        const roleRelations = isMockRecord(data.roles) ? data.roles : undefined;
+        const roleCreate =
+          roleRelations && isMockRecord(roleRelations.create) ? roleRelations.create : undefined;
+        if (modelName === "user" && roleCreate) {
+          let roleId = typeof roleCreate.roleId === "string" ? roleCreate.roleId : undefined;
+          const role = isMockRecord(roleCreate.role) ? roleCreate.role : undefined;
+          const connect = role && isMockRecord(role.connect) ? role.connect : undefined;
+          const roleName = typeof connect?.name === "string" ? connect.name : undefined;
+          const matchedRole = roleName ? store("role").find((candidate) => candidate.name === roleName) : undefined;
+          if (!roleId && typeof matchedRole?.id === "string") roleId = matchedRole.id;
           if (roleId) store("userRole").push({ id: nextId("userRole"), userId: row.id, roleId });
         }
 
         rows.push(row);
         return modelName === "user" ? hydrateUser(row) : row;
       },
-      createMany: async (args?: { data?: Record<string, any> | Record<string, any>[]; skipDuplicates?: boolean }) => {
+      createMany: async (args?: { data?: MockRecord | MockRecord[]; skipDuplicates?: boolean }) => {
         const records = Array.isArray(args?.data) ? args.data : args?.data ? [args.data] : [];
         let count = 0;
         for (const data of records) {
@@ -142,20 +155,20 @@ async function createMockPrisma(): Promise<PrismaClient> {
         }
         return { count };
       },
-      update: async (args?: { where?: Record<string, any>; data?: Record<string, any> }) => {
+      update: async (args?: { where?: MockRecord; data?: MockRecord }) => {
         const index = rows.findIndex((row) => matches(row, args?.where));
         if (index >= 0) Object.assign(rows[index], args?.data ?? {});
         return index >= 0 ? rows[index] : args?.data ?? {};
       },
-      updateMany: async (args?: { where?: Record<string, any>; data?: Record<string, any> }) => {
+      updateMany: async (args?: { where?: MockRecord; data?: MockRecord }) => {
         const affected = rows.filter((row) => matches(row, args?.where));
         affected.forEach((row) => Object.assign(row, args?.data ?? {}));
         return { count: affected.length };
       },
       upsert: async (args?: {
-        where?: Record<string, any>;
-        create?: Record<string, any>;
-        update?: Record<string, any>;
+        where?: MockRecord;
+        create?: MockRecord;
+        update?: MockRecord;
       }) => {
         const index = rows.findIndex((row) => matches(row, args?.where));
         if (index >= 0) {
@@ -166,12 +179,12 @@ async function createMockPrisma(): Promise<PrismaClient> {
         rows.push(row);
         return row;
       },
-      delete: async (args?: { where?: Record<string, any> }) => {
+      delete: async (args?: { where?: MockRecord }) => {
         const index = rows.findIndex((row) => matches(row, args?.where));
         if (index < 0) throw new Error(`${modelName} record not found`);
         return rows.splice(index, 1)[0];
       },
-      deleteMany: async (args?: { where?: Record<string, any> }) => {
+      deleteMany: async (args?: { where?: MockRecord }) => {
         let count = 0;
         for (let index = rows.length - 1; index >= 0; index--) {
           if (matches(rows[index], args?.where)) {
@@ -243,7 +256,7 @@ async function createMockPrisma(): Promise<PrismaClient> {
 }
 
 async function isDatabaseReachable(connectionString: string): Promise<boolean> {
-  const pool = new Pool({ connectionString, connectionTimeoutMillis: 5000 });
+  const pool = new Pool({ connectionString, max: env.DB_POOL_MAX, connectionTimeoutMillis: 5000 });
   try {
     await pool.query("SELECT 1");
     return true;
@@ -271,7 +284,7 @@ if (!env.DATABASE_URL) {
   } else {
     try {
       prisma = new PrismaClient({
-        adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
+        adapter: new PrismaPg({ connectionString: env.DATABASE_URL, max: env.DB_POOL_MAX }),
       });
       isDatabaseMock = false;
     } catch (error) {
