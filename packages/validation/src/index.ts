@@ -173,6 +173,9 @@ export const submitAttemptSchema = z.object({
     .max(100),
 });
 export type SubmittedResponse = z.infer<typeof submitAttemptSchema>["responses"][number];
+export const CONSENT_PURPOSES = ["learning_progress", "assessment_results", "teacher_feedback", "ai_tutor"] as const;
+export const consentPurposeSchema = z.enum(CONSENT_PURPOSES);
+export type ConsentPurpose = (typeof CONSENT_PURPOSES)[number];
 export const liveQuizCreateSchema = z
   .object({
     classroomId: id,
@@ -419,8 +422,14 @@ export const contactMessageStatusSchema = z
 /** B-06 / JQ-805: append-only guardian consent recording with granular scope & policy version. */
 export const guardianConsentSchema = z
   .object({
-    consentGranted: z.boolean(),
-    purposes: z.array(z.string().trim().min(2).max(80)).min(1).max(10).optional(),
+    purposeDecisions: z
+      .object({
+        learning_progress: z.boolean(),
+        assessment_results: z.boolean(),
+        teacher_feedback: z.boolean(),
+        ai_tutor: z.boolean(),
+      })
+      .strict(),
     policyVersion: z.string().trim().min(1).max(32).optional(),
     consentNote: z.string().trim().max(300).optional(),
   })

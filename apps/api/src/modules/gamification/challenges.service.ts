@@ -1,8 +1,9 @@
 import type { ChallengeCreateInput } from "@jq/validation";
 import { prisma, type Tx } from "../../infrastructure/database/prisma";
 import { notFound } from "../../shared/errors";
-import { learnerStatsBetween } from "./gamification.service";
+import { learnerStatsBetween, learnerStatsBetweenMany } from "./gamification.service";
 import { canComplete, challengeProgress, challengeState, windowEnd } from "./challenges";
+import { requireLearnerPurpose, requireLearnersPurpose } from "../schools/consent-policy";
 
 /** A teacher may only act on classrooms they teach. Any other classroom answers 404, like the rest of the API. */
 async function assertTeachesClassroom(teacherId: string, classroomId: string) {
@@ -32,14 +33,27 @@ export async function createChallenge(teacherId: string, input: ChallengeCreateI
 export async function listClassroomChallenges(teacherId: string, classroomId: string) {
   await assertTeachesClassroom(teacherId, classroomId);
   const now = new Date();
-  const [challenges, learnerCount] = await Promise.all([
+  const [challenges, members] = await Promise.all([
     prisma.challenge.findMany({
       where: { classroomId },
       orderBy: { startsAt: "desc" },
-      include: { _count: { select: { completions: true } } },
+      include: { completions: { select: { learnerId: true } } },
     }),
-    prisma.classroomMember.count({ where: { classroomId, memberType: "LEARNER" } }),
+    prisma.classroomMember.findMany({
+      where: { classroomId, memberType: "LEARNER" },
+      select: { userId: true },
+    }),
   ]);
+  const memberIds = members.map((member) => member.userId);
+  const [feedbackAllowed, progressAllowed, resultsAllowed] = await Promise.all([
+    requireLearnersPurpose(memberIds, "teacher_feedback"),
+    requireLearnersPurpose(memberIds, "learning_progress"),
+    requireLearnersPurpose(memberIds, "assessment_results"),
+  ]);
+  const allowedLearners = new Set(
+    [...feedbackAllowed].filter((learnerId) => progressAllowed.has(learnerId) && resultsAllowed.has(learnerId)),
+  );
+  const learnerCount = allowedLearners.size;
   return {
     challenges: challenges.map((c) => ({
       id: c.id,
@@ -50,7 +64,7 @@ export async function listClassroomChallenges(teacherId: string, classroomId: st
       startsAt: c.startsAt,
       endsAt: c.endsAt,
       state: challengeState(now, c.startsAt, c.endsAt),
-      completedCount: c._count.completions,
+      completedCount: c.completions.filter((completion) => allowedLearners.has(completion.learnerId)).length,
       learnerCount,
     })),
   };
@@ -70,11 +84,23 @@ export async function challengeResults(teacherId: string, challengeId: string) {
       }),
       tx.challengeCompletion.findMany({ where: { challengeId } }),
     ]);
-    const done = new Map(completions.map((c) => [c.learnerId, c.completedAt]));
+    const memberIds = members.map((member) => member.user.id);
+    const [feedbackAllowed, progressAllowed, resultsAllowed] = await Promise.all([
+      requireLearnersPurpose(memberIds, "teacher_feedback"),
+      requireLearnersPurpose(memberIds, "learning_progress"),
+      requireLearnersPurpose(memberIds, "assessment_results"),
+    ]);
     const upto = windowEnd(now, challenge.endsAt);
+    const reportableIds = memberIds.filter(
+      (learnerId) => feedbackAllowed.has(learnerId) && progressAllowed.has(learnerId) && resultsAllowed.has(learnerId),
+    );
+    const statsByLearner = await learnerStatsBetweenMany(tx, reportableIds, challenge.startsAt, upto);
+    const done = new Map(completions.map((c) => [c.learnerId, c.completedAt]));
     const learners = [];
     for (const m of members) {
-      const stats = await learnerStatsBetween(tx, m.user.id, challenge.startsAt, upto);
+      if (!feedbackAllowed.has(m.user.id) || !progressAllowed.has(m.user.id) || !resultsAllowed.has(m.user.id))
+        continue;
+      const stats = statsByLearner.get(m.user.id)!;
       const progress = challengeProgress(challenge.criteria, stats);
       learners.push({
         learnerId: m.user.id,
@@ -156,4 +182,7 @@ export async function syncChallenges(tx: Tx, learnerId: string, now = new Date()
   return { challenges: out, newlyCompleted };
 }
 
-export const listLearnerChallenges = (learnerId: string) => prisma.$transaction((tx) => syncChallenges(tx, learnerId));
+export async function listLearnerChallenges(learnerId: string) {
+  await requireLearnerPurpose(learnerId, "learning_progress");
+  return prisma.$transaction((tx) => syncChallenges(tx, learnerId));
+}

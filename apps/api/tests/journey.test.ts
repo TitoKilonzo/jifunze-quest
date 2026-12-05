@@ -212,6 +212,9 @@ describe("security", () => {
     });
     expect(enrolled.status).toBe(201);
     expect(enrolled.body.member.memberType).toBe("LEARNER");
+    expect(enrolled.body.member).toMatchObject({ id: learner.id, displayName: `Test LEARNER ${run}` });
+    expect(enrolled.body.member).not.toHaveProperty("userId");
+    expect(enrolled.body.member).not.toHaveProperty("classroomId");
     expect(
       (
         await admin.post(`/admin/classrooms/${classroomId}/enrolments`, {
@@ -305,7 +308,9 @@ describe("public visitors", () => {
       include: { roles: { include: { role: true } } },
     });
     expect(account.roles.map(({ role }) => role.name)).toEqual(["PARENT"]);
-    expect((await request(app).post("/api/v1/auth/register").send(body)).status).toBe(409);
+    const duplicate = await request(app).post("/api/v1/auth/register").send(body);
+    expect(duplicate.status).toBe(created.status);
+    expect(duplicate.body.message).toBe(created.body.message);
     expect(
       (
         await request(app)

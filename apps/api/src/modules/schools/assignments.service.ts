@@ -4,6 +4,7 @@ import type { AssignableActivity, LearnerAssignment, PaginationMeta, TeacherAssi
 import { prisma } from "../../infrastructure/database/prisma";
 import { notFound } from "../../shared/errors";
 import { createUserNotification } from "../notifications/notifications.service";
+import { learnerConsentPurposes, requireLearnersPurpose } from "./consent-policy";
 
 /** JQ-703 / B-07: list teacher's classroom assignments (paginated) and assignable published activities. */
 export async function listTeacherAssignments(
@@ -109,13 +110,18 @@ export async function listTeacherAssignments(
 
   const learnerIdsByClassroom = new Map(classrooms.map((c) => [c.id, c.members.map((m) => m.userId)]));
   const allLearnerIds = [...new Set(classrooms.flatMap((c) => c.members.map((m) => m.userId)))];
+  const [feedbackAllowed, resultsAllowed] = await Promise.all([
+    requireLearnersPurpose(allLearnerIds, "teacher_feedback"),
+    requireLearnersPurpose(allLearnerIds, "assessment_results"),
+  ]);
+  const reportableLearners = new Set([...feedbackAllowed].filter((learnerId) => resultsAllowed.has(learnerId)));
   const activityIds = [...new Set(rows.map((r) => r.activityId))];
 
   const passedAttempts =
-    allLearnerIds.length && activityIds.length
+    reportableLearners.size && activityIds.length
       ? await prisma.assessmentAttempt.findMany({
           where: {
-            learnerId: { in: allLearnerIds },
+            learnerId: { in: [...reportableLearners] },
             activityId: { in: activityIds },
             status: "GRADED",
             result: { passed: true },
@@ -135,7 +141,7 @@ export async function listTeacherAssignments(
 
   return {
     assignments: rows.map((r) => {
-      const learnerIds = learnerIdsByClassroom.get(r.classroomId) ?? [];
+      const learnerIds = (learnerIdsByClassroom.get(r.classroomId) ?? []).filter((id) => reportableLearners.has(id));
       const passedSet = passedByActivity.get(r.activityId);
       const completedCount = passedSet ? learnerIds.filter((id) => passedSet.has(id)).length : 0;
       return {
@@ -241,6 +247,7 @@ export async function listLearnerAssignments(
   learnerId: string,
   query: Partial<ListPaginationQuery> = {},
 ): Promise<{ assignments: LearnerAssignment[]; pagination: PaginationMeta }> {
+  const consent = await learnerConsentPurposes(learnerId);
   const page = query.page ?? 1;
   const pageSize = query.pageSize ?? 20;
   const skip = (page - 1) * pageSize;
@@ -289,18 +296,21 @@ export async function listLearnerAssignments(
   }
 
   const activityIds = [...new Set(assignments.map((a) => a.activityId))];
-  const attempts = await prisma.assessmentAttempt.findMany({
-    where: { learnerId, activityId: { in: activityIds }, status: "GRADED" },
-    select: { activityId: true, result: { select: { score: true, passed: true } } },
-  });
+  const attempts = consent.assessment_results
+    ? await prisma.assessmentAttempt.findMany({
+        where: { learnerId, activityId: { in: activityIds }, status: "GRADED" },
+        select: { activityId: true, result: { select: { score: true, passed: true } } },
+      })
+    : [];
 
   const bestByActivity = new Map<string, { bestScore: number | null; passed: boolean }>();
   for (const attempt of attempts) {
     if (!attempt.result) continue;
     const prev = bestByActivity.get(attempt.activityId);
-    const bestScore = prev?.bestScore !== null && prev?.bestScore !== undefined
-      ? Math.max(prev.bestScore, attempt.result.score)
-      : attempt.result.score;
+    const bestScore =
+      prev?.bestScore !== null && prev?.bestScore !== undefined
+        ? Math.max(prev.bestScore, attempt.result.score)
+        : attempt.result.score;
     bestByActivity.set(attempt.activityId, {
       bestScore,
       passed: Boolean(prev?.passed || attempt.result.passed),

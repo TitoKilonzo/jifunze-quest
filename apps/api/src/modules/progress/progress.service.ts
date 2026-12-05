@@ -3,6 +3,7 @@ import { prisma, type Tx } from "../../infrastructure/database/prisma";
 import { notFound } from "../../shared/errors";
 import { gamificationSummary } from "../gamification/gamification.service";
 import { calculateMastery } from "./mastery";
+import { learnerConsentPurposes } from "../schools/consent-policy";
 
 export async function recordAssessmentProgress(
   tx: Tx,
@@ -86,29 +87,38 @@ export async function getLearnerReport(learnerId: string): Promise<LearnerReport
     select: { id: true, displayName: true },
   });
   if (!learner) throw notFound("Learner");
+  const consent = await learnerConsentPurposes(learnerId);
   const [game, lessons, mastery, attempts] = await Promise.all([
-    gamificationSummary(learnerId),
-    prisma.lessonProgress.findMany({
-      where: { learnerId },
-      orderBy: { updatedAt: "desc" },
-      select: { completionStatus: true, lesson: { select: { id: true, title: true } } },
-    }),
-    prisma.learnerMastery.findMany({
-      where: { learnerId },
-      select: { masteryLevel: true, evidenceCount: true, outcome: { select: { code: true, description: true } } },
-    }),
-    prisma.assessmentAttempt.findMany({
-      where: { learnerId, status: "GRADED" },
-      orderBy: { submittedAt: "desc" },
-      take: 50,
-      select: {
-        id: true,
-        attemptNumber: true,
-        submittedAt: true,
-        activity: { select: { title: true } },
-        result: { select: { score: true, passed: true } },
-      },
-    }),
+    consent.learning_progress
+      ? gamificationSummary(learnerId)
+      : Promise.resolve({ totalXp: 0, level: null, nextLevel: null, badges: [] }),
+    consent.learning_progress
+      ? prisma.lessonProgress.findMany({
+          where: { learnerId },
+          orderBy: { updatedAt: "desc" },
+          select: { completionStatus: true, lesson: { select: { id: true, title: true } } },
+        })
+      : Promise.resolve([]),
+    consent.learning_progress
+      ? prisma.learnerMastery.findMany({
+          where: { learnerId },
+          select: { masteryLevel: true, evidenceCount: true, outcome: { select: { code: true, description: true } } },
+        })
+      : Promise.resolve([]),
+    consent.assessment_results
+      ? prisma.assessmentAttempt.findMany({
+          where: { learnerId, status: "GRADED" },
+          orderBy: { submittedAt: "desc" },
+          take: 50,
+          select: {
+            id: true,
+            attemptNumber: true,
+            submittedAt: true,
+            activity: { select: { title: true } },
+            result: { select: { score: true, passed: true } },
+          },
+        })
+      : Promise.resolve([]),
   ]);
   return {
     learner,

@@ -4,6 +4,7 @@ import { prisma, type Tx } from "../../infrastructure/database/prisma";
 import { AppError, notFound } from "../../shared/errors";
 import { mediaView } from "../learning/learning.service";
 import { scoreActivity, type Answer } from "../assessments/scoring";
+import { requireLearnerPurpose, requireLearnersPurpose } from "../schools/consent-policy";
 
 const lockQuiz = (tx: Tx, quizId: string) => tx.$queryRaw`SELECT id FROM live_quizzes WHERE id = ${quizId} FOR UPDATE`;
 
@@ -45,13 +46,18 @@ async function loadQuestions(activityId: string) {
 }
 
 async function leaderboard(
-  participants: { joinedAt: Date; score: number | null; submittedAt: Date | null }[],
+  participants: { learnerId: string; joinedAt: Date; score: number | null; submittedAt: Date | null }[],
 ): Promise<LiveQuizLeaderboardEntry[]> {
   return participants
-    .map((participant, index) => ({ participant, player: `Player ${index + 1}` }))
-    .filter(
-      (entry): entry is { participant: { joinedAt: Date; score: number; submittedAt: Date }; player: string } =>
-        entry.participant.score !== null && entry.participant.submittedAt !== null,
+    .flatMap((participant, index) =>
+      participant.score !== null && participant.submittedAt !== null
+        ? [
+            {
+              participant: { ...participant, score: participant.score, submittedAt: participant.submittedAt },
+              player: `Player ${index + 1}`,
+            },
+          ]
+        : [],
     )
     .sort(
       (a, b) =>
@@ -127,15 +133,32 @@ export async function listTeacherLiveQuizzes(teacherId: string): Promise<Teacher
     include: {
       classroom: { select: { name: true } },
       activity: { select: { title: true } },
-      _count: { select: { participants: true } },
     },
   });
+  const participants = quizzes.length
+    ? await prisma.liveQuizParticipant.findMany({
+        where: { quizId: { in: quizzes.map((quiz) => quiz.id) } },
+        select: { quizId: true, learnerId: true },
+      })
+    : [];
+  const eligible = await requireLearnersPurpose(
+    participants.map((participant) => participant.learnerId),
+    "teacher_feedback",
+  );
+  const eligibleResults = await requireLearnersPurpose([...eligible], "assessment_results");
+  const allowedLearners = new Set([...eligible].filter((learnerId) => eligibleResults.has(learnerId)));
+  const participantCount = new Map<string, number>();
+  for (const participant of participants) {
+    if (allowedLearners.has(participant.learnerId)) {
+      participantCount.set(participant.quizId, (participantCount.get(participant.quizId) ?? 0) + 1);
+    }
+  }
   return quizzes.map((quiz) => ({
     id: quiz.id,
     classroomName: quiz.classroom.name,
     activityTitle: quiz.activity.title,
     status: quiz.status,
-    participantCount: quiz._count.participants,
+    participantCount: participantCount.get(quiz.id) ?? 0,
     joined: false,
     createdAt: quiz.createdAt.toISOString(),
   }));
@@ -149,23 +172,36 @@ async function getTeacherQuiz(teacherId: string, quizId: string) {
       activity: { select: { title: true } },
       participants: {
         orderBy: [{ joinedAt: "asc" }, { learnerId: "asc" }],
-        select: { joinedAt: true, submittedAt: true, score: true },
+        select: { learnerId: true, joinedAt: true, submittedAt: true, score: true },
       },
     },
   });
   if (!quiz) throw notFound("Live quiz");
   await assertTeachesClassroom(teacherId, quiz.classroom.id);
-  const submittedCount = quiz.participants.filter((participant) => participant.submittedAt !== null).length;
+  const [feedbackAllowed, resultsAllowed] = await Promise.all([
+    requireLearnersPurpose(
+      quiz.participants.map((participant) => participant.learnerId),
+      "teacher_feedback",
+    ),
+    requireLearnersPurpose(
+      quiz.participants.map((participant) => participant.learnerId),
+      "assessment_results",
+    ),
+  ]);
+  const visibleParticipants = quiz.participants.filter(
+    (participant) => feedbackAllowed.has(participant.learnerId) && resultsAllowed.has(participant.learnerId),
+  );
+  const submittedCount = visibleParticipants.filter((participant) => participant.submittedAt !== null).length;
   return {
     id: quiz.id,
     classroomName: quiz.classroom.name,
     activityTitle: quiz.activity.title,
     status: quiz.status,
-    participantCount: quiz.participants.length,
+    participantCount: visibleParticipants.length,
     submittedCount,
     ownScore: null,
     ownSubmittedAt: null,
-    ...(quiz.status === "FINISHED" ? { leaderboard: await leaderboard(quiz.participants) } : {}),
+    ...(quiz.status === "FINISHED" ? { leaderboard: await leaderboard(visibleParticipants) } : {}),
   } satisfies LiveQuizSnapshot;
 }
 
@@ -174,6 +210,17 @@ export async function getTeacherLiveQuiz(teacherId: string, quizId: string) {
 }
 
 export async function startLiveQuiz(teacherId: string, quizId: string) {
+  const quiz = await prisma.liveQuiz.findUnique({
+    where: { id: quizId },
+    select: { classroomId: true },
+  });
+  if (!quiz) throw notFound("Live quiz");
+  await assertTeachesClassroom(teacherId, quiz.classroomId);
+  const participantIds = (
+    await prisma.liveQuizParticipant.findMany({ where: { quizId }, select: { learnerId: true } })
+  ).map((participant) => participant.learnerId);
+  const eligible = await requireLearnersPurpose(participantIds, "assessment_results");
+  if (!eligible.size) throw new AppError(409, "NO_PLAYERS", "At least one learner must have consent to join.");
   return prisma.$transaction(async (tx) => {
     await lockQuiz(tx, quizId);
     const quiz = await tx.liveQuiz.findUnique({ where: { id: quizId }, select: { classroomId: true, status: true } });
@@ -211,6 +258,7 @@ export async function finishLiveQuiz(teacherId: string, quizId: string) {
 }
 
 export async function listLearnerLiveQuizzes(learnerId: string) {
+  await requireLearnerPurpose(learnerId, "assessment_results");
   const classrooms = await prisma.classroomMember.findMany({
     where: { userId: learnerId, memberType: "LEARNER" },
     select: { classroomId: true },
@@ -234,22 +282,38 @@ export async function listLearnerLiveQuizzes(learnerId: string) {
       classroom: { select: { name: true } },
       activity: { select: { title: true } },
       participants: { where: { learnerId }, select: { learnerId: true } },
-      _count: { select: { participants: true } },
     },
   });
+  const participants = quizzes.length
+    ? await prisma.liveQuizParticipant.findMany({
+        where: { quizId: { in: quizzes.map((quiz) => quiz.id) } },
+        select: { quizId: true, learnerId: true },
+      })
+    : [];
+  const eligible = await requireLearnersPurpose(
+    participants.map((participant) => participant.learnerId),
+    "assessment_results",
+  );
+  const participantCount = new Map<string, number>();
+  for (const participant of participants) {
+    if (eligible.has(participant.learnerId)) {
+      participantCount.set(participant.quizId, (participantCount.get(participant.quizId) ?? 0) + 1);
+    }
+  }
   return {
     quizzes: quizzes.map((quiz) => ({
       id: quiz.id,
       classroomName: quiz.classroom.name,
       activityTitle: quiz.activity.title,
       status: quiz.status,
-      participantCount: quiz._count.participants,
+      participantCount: participantCount.get(quiz.id) ?? 0,
       joined: quiz.participants.length > 0,
     })),
   };
 }
 
 export async function joinLiveQuiz(learnerId: string, quizId: string) {
+  await requireLearnerPurpose(learnerId, "assessment_results");
   return prisma.$transaction(async (tx) => {
     await lockQuiz(tx, quizId);
     const quiz = await tx.liveQuiz.findUnique({ where: { id: quizId }, select: { classroomId: true, status: true } });
@@ -284,26 +348,33 @@ async function getLearnerQuiz(learnerId: string, quizId: string) {
   });
   const own = quiz.participants.find((participant) => participant.learnerId === learnerId);
   if (!member || !own) throw notFound("Live quiz");
-  const submittedCount = quiz.participants.filter((participant) => participant.submittedAt !== null).length;
+  const eligible = await requireLearnersPurpose(
+    quiz.participants.map((participant) => participant.learnerId),
+    "assessment_results",
+  );
+  const visibleParticipants = quiz.participants.filter((participant) => eligible.has(participant.learnerId));
+  const submittedCount = visibleParticipants.filter((participant) => participant.submittedAt !== null).length;
   return {
     id: quiz.id,
     classroomName: quiz.classroom.name,
     activityTitle: quiz.activity.title,
     status: quiz.status,
-    participantCount: quiz.participants.length,
+    participantCount: visibleParticipants.length,
     submittedCount,
     ownScore: own.score,
     ownSubmittedAt: own.submittedAt?.toISOString() ?? null,
     ...(quiz.status === "ACTIVE" && !own.submittedAt ? { questions: await loadQuestions(quiz.activity.id) } : {}),
-    ...(quiz.status === "FINISHED" ? { leaderboard: await leaderboard(quiz.participants) } : {}),
+    ...(quiz.status === "FINISHED" ? { leaderboard: await leaderboard(visibleParticipants) } : {}),
   } satisfies LiveQuizSnapshot;
 }
 
 export async function getLearnerLiveQuiz(learnerId: string, quizId: string) {
+  await requireLearnerPurpose(learnerId, "assessment_results");
   return getLearnerQuiz(learnerId, quizId);
 }
 
 export async function submitLiveQuiz(learnerId: string, quizId: string, responses: SubmittedResponse[]) {
+  await requireLearnerPurpose(learnerId, "assessment_results");
   return prisma.$transaction(async (tx) => {
     await lockQuiz(tx, quizId);
     const quiz = await tx.liveQuiz.findUnique({

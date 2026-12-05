@@ -48,6 +48,7 @@ describe("JQ-802 endpoint authorisation, CSRF, and origin checks", () => {
   it("rejects unauthenticated requests across protected endpoints with 401", async () => {
     const endpoints: Array<{ method: "get" | "post" | "put" | "patch"; path: string }> = [
       { method: "get", path: "/api/v1/learner/assignments" },
+      { method: "get", path: "/api/v1/learner/tutor-status" },
       { method: "get", path: "/api/v1/learner/attempts/a1/result" },
       { method: "get", path: "/api/v1/learner/leaderboard" },
       { method: "put", path: "/api/v1/learner/leaderboard/preference" },
@@ -91,10 +92,7 @@ describe("JQ-802 endpoint authorisation, CSRF, and origin checks", () => {
 
   it("rejects mutating requests without a valid CSRF token", async () => {
     const teacher = registerSession("t-csrf", ["TEACHER"]);
-    const res = await request(app)
-      .post("/api/v1/teacher/assignments")
-      .set("Cookie", teacher.cookie)
-      .send({});
+    const res = await request(app).post("/api/v1/teacher/assignments").set("Cookie", teacher.cookie).send({});
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe("CSRF");
   });

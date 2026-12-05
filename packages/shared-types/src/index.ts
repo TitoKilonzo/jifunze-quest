@@ -388,6 +388,7 @@ export interface AdminLessonReviewItem {
 export interface GuardianChildSummary {
   relationship: string;
   consentGranted: boolean;
+  consentPurposes?: Record<"learning_progress" | "assessment_results" | "teacher_feedback" | "ai_tutor", boolean>;
   consentRecordedAt: string | null;
   consentNote: string | null;
   policyVersion?: string | null;
