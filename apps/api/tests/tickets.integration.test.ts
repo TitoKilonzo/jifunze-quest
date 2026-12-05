@@ -242,11 +242,12 @@ describe("Lead governance & identity integration (JQ-107, JQ-509, JQ-710, JQ-805
     expect(childId).toBeTruthy();
 
     const consentRes = await parent.post(`/parent/children/${childId}/consent`, {
-      consentGranted: true,
+      purposeDecisions: { learning_progress: true, assessment_results: true, teacher_feedback: true, ai_tutor: false },
       consentNote: `Integration consent ${run}`,
     });
     expect(consentRes.status).toBe(200);
-    expect(consentRes.body.consentGranted).toBe(true);
+    expect(consentRes.body.purposeDecisions.assessment_results).toBe(true);
+    expect(consentRes.body.consentGranted).toBe(false); // true only when every purpose is allowed
 
     const eraseRes = await admin.post(`/admin/users/${erasableUserId}/erase`, {});
     expect(eraseRes.status).toBe(200);

@@ -198,6 +198,16 @@ export async function publishVersion(id: string, actorId: string) {
         "Approve or update rejected lessons in Content Approval before publishing this version",
       );
     }
+    // JQ-208: nothing reaches children until every lesson has an approval on record.
+    const pendingCount = await tx.lesson.count({
+      where: {
+        outcome: { subStrand: { strand: { learningArea: { grade: { curriculumVersionId: id } } } } },
+        OR: [{ reviewNote: null }, { NOT: { reviewNote: { startsWith: "Approved" } } }],
+      },
+    });
+    if (pendingCount > 0) {
+      throw new AppError(409, "UNAPPROVED_LESSONS", "Approve every lesson in Content Approval before publishing");
+    }
     await tx.curriculumVersion.updateMany({ where: { status: "PUBLISHED" }, data: { status: "ARCHIVED" } });
     await tx.lesson.updateMany({
       where: { outcome: { subStrand: { strand: { learningArea: { grade: { curriculumVersionId: id } } } } } },

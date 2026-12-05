@@ -133,7 +133,7 @@ describe("per-lesson content review and approval (JQ-208)", () => {
       reviewNote: "Needs clearer wording",
     });
     expect(rejected.status).toBe(200);
-    expect(rejected.body.review.decision).toBe("REJECTED");
+    expect(rejected.body.lesson.reviewNote).toMatch(/^Rejected:/);
 
     expect((await admin.post(`/admin/curriculum/versions/${createdVersionId}/publish`)).status).toBe(409);
   });
@@ -147,13 +147,13 @@ describe("per-lesson content review and approval (JQ-208)", () => {
     );
   });
 
-  it("publishes once every lesson is approved and blocks reviewing published lessons", async () => {
+  it("publishes once every lesson is approved and lets an admin withdraw a published lesson", async () => {
     const approved = await admin.post(`/admin/curriculum/lessons/${createdLessonId}/review`, {
       decision: "APPROVED",
       reviewNote: "Verified for Grade 4",
     });
     expect(approved.status).toBe(200);
-    expect(approved.body.review.decision).toBe("APPROVED");
+    expect(approved.body.lesson.reviewNote).toMatch(/^Approved/);
 
     const published = await admin.post(`/admin/curriculum/versions/${createdVersionId}/publish`);
     expect(published.status).toBe(200);
@@ -162,6 +162,7 @@ describe("per-lesson content review and approval (JQ-208)", () => {
     const postPublishReview = await admin.post(`/admin/curriculum/lessons/${createdLessonId}/review`, {
       decision: "REJECTED",
     });
-    expect(postPublishReview.status).toBe(409);
+    expect(postPublishReview.status).toBe(200);
+    expect(postPublishReview.body.lesson.status).toBe("DRAFT");
   });
 });

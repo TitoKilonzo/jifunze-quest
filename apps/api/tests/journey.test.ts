@@ -11,6 +11,7 @@ import { hashPassword } from "../src/modules/auth/auth.service";
 import { hashToken } from "../src/middleware/auth";
 import { calculateMastery } from "../src/modules/progress/mastery";
 
+import { grantAllConsent } from "./consent-fixture";
 const app = createApp();
 const password = process.env.SEED_PASSWORD || "Jifunze@123";
 const run = randomBytes(4).toString("hex");
@@ -42,6 +43,7 @@ async function makeUser(email: string, role: "LEARNER" | "TEACHER" | "PARENT", c
   if (classroomId) {
     await prisma.classroomMember.create({ data: { classroomId, userId: user.id, memberType: "LEARNER" } });
   }
+  if (role === "LEARNER") await grantAllConsent(user.id);
   return user;
 }
 
