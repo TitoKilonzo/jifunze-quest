@@ -3,6 +3,7 @@ import { notFound } from "../../shared/errors";
 import { learnerGradeLevels } from "../schools/schools.service";
 import { recordPracticalEvidenceProgress } from "../progress/progress.service";
 import type { PracticalEvidenceInput } from "@jq/validation";
+import { requireLearnerPurpose } from "../schools/consent-policy";
 
 export async function learnerOutcomes(learnerId: string) {
   const gradeLevels = await learnerGradeLevels(learnerId);
@@ -27,6 +28,9 @@ export async function learnerOutcomes(learnerId: string) {
 }
 
 export async function addPracticalEvidence(teacherId: string, learnerId: string, input: PracticalEvidenceInput) {
+  await requireLearnerPurpose(learnerId, "teacher_feedback");
+  await requireLearnerPurpose(learnerId, "assessment_results");
+  await requireLearnerPurpose(learnerId, "learning_progress");
   const availableOutcomes = await learnerOutcomes(learnerId);
   if (!availableOutcomes.some(({ id }) => id === input.outcomeId)) throw notFound("Learner outcome");
 

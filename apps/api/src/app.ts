@@ -27,6 +27,7 @@ import { contactMessageSchema } from "@jq/validation";
 import { contentReportAdminRoutes, contentReportRoutes, contactAdminRoutes } from "./modules/reports/reports.routes";
 import { submitContactMessage } from "./modules/reports/contact.service";
 import { mediaAdminRoutes } from "./modules/media/media.routes";
+import { isSmtpConfigured } from "./infrastructure/email/smtp";
 
 export function createApp() {
   const app = express();
@@ -41,16 +42,13 @@ export function createApp() {
     : undefined;
   app.use(
     helmet({
-      frameguard: false,
-      contentSecurityPolicy: mediaOrigin
-        ? {
-            directives: {
-              "img-src": ["'self'", "data:", mediaOrigin],
-              "media-src": ["'self'", mediaOrigin],
-              "frame-ancestors": ["*"],
-            },
-          }
-        : false,
+      contentSecurityPolicy: {
+        directives: {
+          "img-src": ["'self'", "data:", ...(mediaOrigin ? [mediaOrigin] : [])],
+          "media-src": ["'self'", ...(mediaOrigin ? [mediaOrigin] : [])],
+          "frame-ancestors": ["'self'"],
+        },
+      },
     }),
   );
   app.use(cors({ origin: webOrigins, credentials: true }));
@@ -71,6 +69,12 @@ export function createApp() {
 
   app.get("/api/v1/public/curriculum", async (_req, res) => {
     res.json(await publicOutline());
+  });
+  app.get("/api/v1/public/config", (_req, res) => {
+    res.set("cache-control", "public, max-age=60");
+    res.json({
+      passwordResetEnabled: isSmtpConfigured(),
+    });
   });
 
   const contactLimiter = rateLimit({

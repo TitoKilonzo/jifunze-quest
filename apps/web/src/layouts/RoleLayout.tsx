@@ -94,6 +94,11 @@ const icons: Record<string, ReactNode> = {
       <path d="m5 12 4 4L19 6M4 5h16v14H4z" />
     </>
   ),
+  "ai management": (
+    <>
+      <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
+    </>
+  ),
   "media library": (
     <>
       <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -173,13 +178,7 @@ export function RoleLayout({ role, links }: { role: Role; links: [string, string
       <a href="#role-main" className="role-skip-link">
         Skip to content
       </a>
-      {menuOpen && (
-        <div
-          className="role-drawer-backdrop"
-          aria-hidden="true"
-          onClick={() => setMenuOpen(false)}
-        />
-      )}
+      {menuOpen && <div className="role-drawer-backdrop" aria-hidden="true" onClick={() => setMenuOpen(false)} />}
       <aside id="role-navigation" className={`role-sidebar${menuOpen ? " is-open" : ""}`}>
         <Link className="role-brand" to={homeFor(user.roles)} onClick={() => setMenuOpen(false)}>
           Jifunze <span>Quest</span>

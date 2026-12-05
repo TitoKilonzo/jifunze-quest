@@ -497,13 +497,28 @@ describe("stable activity identity & governance validation (JQ-107, JQ-211, JQ-5
   it("validates guardian consent, erasure review, user status, lesson approval, and pagination schemas", () => {
     expect(
       guardianConsentSchema.parse({
-        consentGranted: true,
-        purposes: ["learning_progress", "assessment_results"],
+        purposeDecisions: {
+          learning_progress: true,
+          assessment_results: true,
+          teacher_feedback: false,
+          ai_tutor: false,
+        },
         policyVersion: "1.1",
         consentNote: "Signed form 1A",
       }),
-    ).toMatchObject({ consentGranted: true, policyVersion: "1.1" });
+    ).toMatchObject({ purposeDecisions: { learning_progress: true, teacher_feedback: false }, policyVersion: "1.1" });
     expect(guardianConsentSchema.safeParse({ consentGranted: "yes" }).success).toBe(false);
+    expect(
+      guardianConsentSchema.safeParse({
+        purposeDecisions: {
+          learning_progress: true,
+          assessment_results: true,
+          teacher_feedback: true,
+          ai_tutor: true,
+          analytics: true,
+        },
+      }).success,
+    ).toBe(false);
 
     expect(erasureReviewSchema.safeParse({ status: "APPROVED" }).success).toBe(true);
     expect(erasureReviewSchema.safeParse({ status: "REJECTED", reason: "No" }).success).toBe(false);

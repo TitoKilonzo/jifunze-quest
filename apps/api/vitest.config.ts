@@ -22,5 +22,13 @@ export default defineConfig({
     },
     fileParallelism: false,
     testTimeout: 20_000,
+    exclude: env.DATABASE_URL || process.env.DATABASE_URL
+      ? undefined
+      : [
+          "**/node_modules/**",
+          "**/dist/**",
+          "**/*.integration.test.ts",
+          "**/journey.test.ts",
+        ],
   },
 });

@@ -21,13 +21,14 @@ Staging is a **throwaway** environment. Use demo data only. Never load real chil
 | `DATABASE_URL` | from the Render database | Set by `render.yaml`. |
 | `WEB_ORIGIN` | the site's `https://` origin | **Required.** Browser POSTs send an `Origin` header; any origin not listed gets `403 BAD_ORIGIN`. Layout A: the Render service URL. Layout B: the Vercel URL (add the Render URL too, comma-separated, if you also use it directly). No path, trailing slashes are ignored. |
 | `TRUST_PROXY` | `1` (A) or the verified number (B) | See section 5. |
+| `AI_TUTOR_ENABLED` | `false` | Tutor UI and API are disabled unless explicitly enabled. Keep off until child-safety and data-protection sign-off. |
 | `AI_ROUTE_TUTOR`, `AI_ROUTE_GENERATION` | `mock` | Set in `render.yaml`. No real AI vendor is approved for children (JQ-610, JQ-612). |
 | `LOGIN_RATE_LIMIT`, `SESSION_HOURS` | defaults | Optional. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | optional | Enables password-reset email, user email notification preferences, and contact form forwarding. `SMTP_USER` and `SMTP_PASS` go together. Never commit credentials. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | optional | Enables password-reset email, user email notification preferences, and contact form forwarding. The forgot-password link stays hidden until SMTP is configured. `SMTP_USER` and `SMTP_PASS` go together. Never commit credentials. |
 | `ADMIN_CONTACT_EMAIL` | optional | Admin inbox address for forwarded public `/contact` messages when SMTP is configured. Falls back to `SMTP_FROM` or `SMTP_USER`. |
 | `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` | optional | Private media uploads. Keep public bucket access disabled. When omitted, Admin Media Library gracefully disables uploads and surfaces status. |
 
-For local development, store database credentials in the ignored root `.env` file. Do not copy local defaults into deployment settings; configure production values in the hosting provider as described above.
+For local development, create the ignored root `.env` file and set the variables needed for your setup; the API defaults and validation rules are in `apps/api/src/config/env.ts`. Do not copy local values into deployment settings; configure production values in the hosting provider as described above.
 
 ## 3. First deploy
 

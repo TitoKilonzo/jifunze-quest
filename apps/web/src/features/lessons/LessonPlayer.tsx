@@ -10,6 +10,7 @@ import { ReportContent } from "./ReportContent";
 export function LessonPlayer() {
   const { id } = useParams();
   const { data, error, reload } = useApi<{ lesson: LessonView }>(`/learner/lessons/${id}`);
+  const { data: tutorStatus } = useApi<{ enabled: boolean }>("/learner/tutor-status");
   const [speaking, setSpeaking] = useState(false);
 
   const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
@@ -65,7 +66,7 @@ export function LessonPlayer() {
         .map((a) => (
           <ActivityCard key={a.id} activity={a} onDone={reload} />
         ))}
-      <Tutor lessonId={lesson.id} />
+      {tutorStatus?.enabled && <Tutor lessonId={lesson.id} />}
     </div>
   );
 }

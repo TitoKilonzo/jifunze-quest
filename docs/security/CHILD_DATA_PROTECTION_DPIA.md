@@ -10,9 +10,14 @@
 ## 1. Data Minimization & Lawful Basis
 
 1. **No Self-Registration by Children (`JQ-105`, `ADR-007`):** Public `/auth/register` creates `PARENT` accounts only and requires explicit `adultConfirmation: true`. Child accounts (`LEARNER`) are provisioned exclusively by school administrators with a `schoolIssuedId` (and optional email).
-2. **Parental / Guardian Consent (`GuardianRelationship`):**
-   - Each parent–child link stores `consentGranted` (`boolean`), `consentRecordedAt` (`DateTime`), and `consentNote` (`string`).
-   - Guardians can inspect, grant, or withdraw consent via `/parent/dashboard` (`POST /api/v1/parent/children/:learnerId/consent`), with every change recorded in `audit_logs`.
+2. **Purpose-specific Parental / Guardian Consent (`ConsentRecord`):**
+   - The legacy `GuardianRelationship.consentGranted` flag is retained for compatibility, but access decisions use the latest append-only `ConsentRecord` for each purpose.
+   - Guardians can inspect, grant, or withdraw consent for `learning_progress`, `assessment_results`, `teacher_feedback`, and `ai_tutor` via `/parent/dashboard` (`POST /api/v1/parent/children/:learnerId/consent`).
+   - A missing purpose record denies that purpose; when multiple guardians are linked, every guardian must have an explicit latest grant. Any denial or missing decision blocks the purpose.
+   - Withdrawing consent blocks subsequent purpose-specific API access and restricts access to retained data; withdrawal does not itself erase existing records.
+   - Learners with no linked guardian can access lesson content, but purpose-specific persistent records and features remain disabled.
+   - Consent changes are append-only in `consent_records`; the legacy single boolean is not used to infer per-purpose grants.
+   - **Open technical risk:** an operation already in flight is not serialized with a concurrent withdrawal. This needs resolution and verification before legal sign-off or real-child launch.
    - Parents can submit a formal erasure request (`POST /api/v1/parent/children/:learnerId/erasure-request`), which alerts active administrators via in-app `Notification` and records an audit event.
 3. **Pseudonymous Optional Leaderboard (`JQ-509`):** Disabled by default (`leaderboardOptIn: false`). When opted in, only an administrator/learner-chosen nickname (`leaderboardAlias` or `Learner #<4 chars>`), rank, level, and total XP are exposed—never `displayName`, `email`, `schoolIssuedId`, `userId`, or assessment scores.
 
@@ -24,9 +29,9 @@
 |---|---|---|---|
 | Learner identity | `users`, `school_memberships`, `classroom_members` | Authentication, grade access, teacher reporting | School educational delivery + recorded guardian consent |
 | Credentials & sessions | `users.password_hash`, `sessions`, `password_reset_tokens` | Access control | Argon2id password hash; SHA-256 hashed session & reset tokens |
-| Learning & assessment | `lesson_progress`, `assessment_attempts`, `learner_responses`, `assessment_results`, `mastery_evidence`, `learner_mastery`, `practical_evidence` | CBC curriculum tracking & teacher feedback | Educational instruction; answer keys stored server-side only |
+| Learning & assessment | `lesson_progress`, `assessment_attempts`, `learner_responses`, `assessment_results`, `mastery_evidence`, `learner_mastery`, `practical_evidence` | CBC curriculum tracking & teacher feedback | Purpose-specific consent gates; answer keys stored server-side only |
 | Gamification | `xp_transactions`, `learner_badges`, `quest_assignments`, `challenge_completions` | Engagement | Server-only calculation; optional pseudonymous leaderboard |
-| AI Tutor telemetry | `ai_interactions` | Daily quota & model usage tracking | No child PII stored; learner prompt redacted before provider call |
+| AI Tutor telemetry | `ai_interactions` | Daily quota & model usage tracking | Tutor feature flag is off by default; `ai_tutor` consent is also required; no child PII stored and learner prompt redacted before provider call |
 | Public contact inquiries | `contact_messages` | Support & safeguarding contact | 90-day automatic retention window (`retention_expires_at`) |
 | Accountability trail | `audit_logs` | Security & moderation accountability | Stores opaque `userId` (`actor_id`, `target`), never raw names/emails |
 
@@ -63,7 +68,7 @@ Administrators execute or schedule `POST /api/v1/admin/retention/purge` (`purgeE
 | Section | Requirement | Technical Implementation | Legal Review Status |
 |---|---|---|---|
 | **Sec. 25** | Lawful, fair, minimal, accurate, storage-limited processing | Minimization in learner profiles; 90-day contact expiry; retention purge | Code complete |
-| **Sec. 30 & 33** | Verifiable parental/guardian consent & age verification before processing child data | No child self-signup; `GuardianRelationship.consentGranted` + timestamps | Requires school onboarding policy + legal sign-off |
+| **Sec. 30 & 33** | Verifiable parental/guardian consent & age verification before processing child data | No child self-signup; latest per-purpose `ConsentRecord`; missing/conflicting guardian decisions deny processing | Requires school onboarding policy + qualified Kenya DPA/DPO legal sign-off |
 | **Sec. 40** | Right of erasure / correction | Parent erasure request + admin atomic `eraseUserData` endpoint | Code complete |
 | **Sec. 41** | Data protection by design and default | Leaderboard opt-in defaults to `false`; HTTP-only cookies; CSRF; RBAC; AI redaction | Code complete |
 | **Sec. 48–49** | Cross-border transfer safeguards | Release 1 AI defaults to `mock`; DB/object storage regions configured by operator | Operator hosting check + legal sign-off |

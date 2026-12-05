@@ -29,6 +29,8 @@ const CONSENT_PURPOSES = [
     description: "Allow moderated study hints when enabled by the school.",
   },
 ] as const;
+type ConsentPurposeKey = (typeof CONSENT_PURPOSES)[number]["key"];
+type PurposeDecisions = Record<ConsentPurposeKey, boolean>;
 
 const ERASURE_LABELS: Record<NonNullable<GuardianChildSummary["latestErasureRequest"]>["status"], string> = {
   PENDING: "Erasure request pending review",
@@ -41,44 +43,51 @@ export function ParentDashboard() {
   const { data, error, reload } = useApi<{ children: GuardianChildSummary[] }>("/parent/children");
   const [status, setStatus] = useState("");
   const [actionError, setActionError] = useState("");
-  const [selectedPurposes, setSelectedPurposes] = useState<Record<string, string[]>>({});
-  const [confirmConsent, setConfirmConsent] = useState<{ learnerId: string; grant: boolean } | null>(null);
+  const [selectedPurposes, setSelectedPurposes] = useState<Record<string, PurposeDecisions>>({});
+  const [confirmConsent, setConfirmConsent] = useState<string | null>(null);
   const [confirmErasureId, setConfirmErasureId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  function purposesFor(learnerId: string) {
-    return selectedPurposes[learnerId] ?? ["learning_progress", "assessment_results", "teacher_feedback"];
+  function purposesFor(learnerId: string, c: GuardianChildSummary): PurposeDecisions {
+    return (
+      selectedPurposes[learnerId] ??
+      (Object.fromEntries(
+        CONSENT_PURPOSES.map(({ key }) => [key, c.consentPurposes?.[key] ?? false]),
+      ) as PurposeDecisions)
+    );
   }
 
-  function togglePurpose(learnerId: string, purposeKey: string) {
+  function togglePurpose(learnerId: string, c: GuardianChildSummary, purposeKey: ConsentPurposeKey) {
     setSelectedPurposes((prev) => {
-      const current = prev[learnerId] ?? ["learning_progress", "assessment_results", "teacher_feedback"];
-      const next = current.includes(purposeKey)
-        ? current.filter((p) => p !== purposeKey)
-        : [...current, purposeKey];
-      return { ...prev, [learnerId]: next.length ? next : [purposeKey] };
+      const current =
+        prev[learnerId] ??
+        (Object.fromEntries(
+          CONSENT_PURPOSES.map(({ key }) => [key, c.consentPurposes?.[key] ?? false]),
+        ) as PurposeDecisions);
+      return { ...prev, [learnerId]: { ...current, [purposeKey]: !current[purposeKey] } };
     });
   }
 
-  async function submitConsent(learnerId: string, grant: boolean) {
+  async function submitConsent(learnerId: string, c: GuardianChildSummary) {
     setBusyId(learnerId);
     setStatus("");
     setActionError("");
     try {
+      const purposeDecisions = purposesFor(learnerId, c);
       await api(`/parent/children/${learnerId}/consent`, {
         method: "POST",
         body: {
-          consentGranted: grant,
-          purposes: purposesFor(learnerId),
+          purposeDecisions,
           policyVersion: POLICY_VERSION,
         },
       });
       setConfirmConsent(null);
-      setStatus(
-        grant
-          ? `Guardian consent recorded under policy v${POLICY_VERSION}.`
-          : `Guardian consent withdrawn under policy v${POLICY_VERSION}.`,
-      );
+      setSelectedPurposes((previous) => {
+        const next = { ...previous };
+        delete next[learnerId];
+        return next;
+      });
+      setStatus(`Purpose-specific consent decisions saved under policy v${POLICY_VERSION}.`);
       reload();
     } catch (err) {
       setActionError((err as Error).message);
@@ -135,7 +144,14 @@ export function ParentDashboard() {
       )}
       <ul className="grid gap-4 md:grid-cols-2" aria-label="Linked children">
         {data.children.map((c) => {
-          const activePurposes = purposesFor(c.learner.id);
+          const purposeDecisions = purposesFor(c.learner.id, c);
+          const allowedPurposes = Object.values(purposeDecisions).filter(Boolean).length;
+          const consentStatus =
+            allowedPurposes === CONSENT_PURPOSES.length
+              ? "All purposes granted"
+              : allowedPurposes
+                ? "Some purposes allowed"
+                : "Purpose-specific consent withheld";
           const erasureBlocked =
             c.latestErasureRequest?.status === "PENDING" || c.latestErasureRequest?.status === "APPROVED";
 
@@ -145,10 +161,10 @@ export function ParentDashboard() {
                 <h2 className="text-lg font-bold">{c.learner.displayName}</h2>
                 <span
                   className={`rounded-lg px-3 py-1 text-xs font-semibold ${
-                    c.consentGranted ? "bg-leaf/15 text-leaf" : "bg-sun/25 text-ink"
+                    allowedPurposes ? "bg-leaf/15 text-leaf" : "bg-sun/25 text-ink"
                   }`}
                 >
-                  {c.consentGranted ? "Consent granted" : "Consent withheld"}
+                  {consentStatus}
                 </span>
               </div>
               <p className="text-sm">
@@ -171,8 +187,8 @@ export function ParentDashboard() {
                     <input
                       type="checkbox"
                       className="mt-1"
-                      checked={activePurposes.includes(p.key)}
-                      onChange={() => togglePurpose(c.learner.id, p.key)}
+                      checked={purposeDecisions[p.key]}
+                      onChange={() => togglePurpose(c.learner.id, c, p.key)}
                     />
                     <span>
                       <strong className="block">{p.label}</strong>
@@ -181,8 +197,8 @@ export function ParentDashboard() {
                   </label>
                 ))}
                 <p className="text-xs text-ink-soft">
-                  Withdrawing consent keeps previous school records intact while pausing optional tracking until consent
-                  is granted again.
+                  Turning off a purpose stops new processing and restricts access to existing records for that purpose.
+                  Records remain retained pending the platform&apos;s reviewed retention policy.
                 </p>
               </fieldset>
 
@@ -217,18 +233,17 @@ export function ParentDashboard() {
                 <Link className="btn" to={`/parent/children/${c.learner.id}`}>
                   View progress
                 </Link>
-                {confirmConsent?.learnerId === c.learner.id ? (
+                {confirmConsent === c.learner.id ? (
                   <div className="flex w-full flex-wrap items-center gap-2 rounded-xl border border-ink bg-glacier-soft p-3">
                     <p className="w-full text-xs font-semibold">
-                      {confirmConsent.grant
-                        ? `Confirm granting consent for ${activePurposes.length} selected purpose(s) under Policy v${POLICY_VERSION}?`
-                        : `Confirm withdrawing guardian consent for ${c.learner.displayName}?`}
+                      Confirm these purpose-specific decisions for {c.learner.displayName} under Policy v
+                      {POLICY_VERSION}?
                     </p>
                     <button
                       type="button"
                       className="min-h-12 rounded-xl bg-racing px-4 text-sm font-semibold text-white"
                       disabled={busyId === c.learner.id}
-                      onClick={() => void submitConsent(c.learner.id, confirmConsent.grant)}
+                      onClick={() => void submitConsent(c.learner.id, c)}
                     >
                       Confirm
                     </button>
@@ -246,9 +261,9 @@ export function ParentDashboard() {
                     type="button"
                     className="min-h-12 rounded-xl border border-glacier px-4 text-sm font-semibold"
                     disabled={busyId === c.learner.id}
-                    onClick={() => setConfirmConsent({ learnerId: c.learner.id, grant: !c.consentGranted })}
+                    onClick={() => setConfirmConsent(c.learner.id)}
                   >
-                    {c.consentGranted ? "Withdraw consent" : "Grant consent"}
+                    Save consent decisions
                   </button>
                 )}
 

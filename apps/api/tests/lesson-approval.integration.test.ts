@@ -94,7 +94,7 @@ beforeAll(async () => {
   });
   expect(imported.status).toBe(201);
   createdVersionId = imported.body.version.id;
-  const lessonsRes = await admin.get(`/admin/curriculum/lessons?versionId=${createdVersionId}`);
+  const lessonsRes = await admin.get(`/admin/curriculum/lessons?q=${encodeURIComponent(`Lesson ${run}`)}`);
   expect(lessonsRes.status).toBe(200);
   expect(lessonsRes.body.lessons).toHaveLength(1);
   createdLessonId = lessonsRes.body.lessons[0].id;
@@ -120,7 +120,9 @@ afterAll(async () => {
 describe("per-lesson content review and approval (JQ-208)", () => {
   it("enforces admin role on review and listing endpoints", async () => {
     expect((await learner.get("/admin/curriculum/lessons")).status).toBe(403);
-    expect((await teacher.post(`/admin/curriculum/lessons/${createdLessonId}/review`, { decision: "APPROVED" })).status).toBe(403);
+    expect(
+      (await teacher.post(`/admin/curriculum/lessons/${createdLessonId}/review`, { decision: "APPROVED" })).status,
+    ).toBe(403);
   });
 
   it("blocks publishing a draft while a lesson is pending or rejected", async () => {
@@ -128,7 +130,7 @@ describe("per-lesson content review and approval (JQ-208)", () => {
 
     const rejected = await admin.post(`/admin/curriculum/lessons/${createdLessonId}/review`, {
       decision: "REJECTED",
-      notes: "Needs clearer wording",
+      reviewNote: "Needs clearer wording",
     });
     expect(rejected.status).toBe(200);
     expect(rejected.body.review.decision).toBe("REJECTED");
@@ -137,14 +139,18 @@ describe("per-lesson content review and approval (JQ-208)", () => {
   });
 
   it("rejects invalid payloads and unknown lessons", async () => {
-    expect((await admin.post(`/admin/curriculum/lessons/${createdLessonId}/review`, { decision: "MAYBE" })).status).toBe(400);
-    expect((await admin.post("/admin/curriculum/lessons/nonexistent-id/review", { decision: "APPROVED" })).status).toBe(404);
+    expect(
+      (await admin.post(`/admin/curriculum/lessons/${createdLessonId}/review`, { decision: "MAYBE" })).status,
+    ).toBe(400);
+    expect((await admin.post("/admin/curriculum/lessons/nonexistent-id/review", { decision: "APPROVED" })).status).toBe(
+      404,
+    );
   });
 
   it("publishes once every lesson is approved and blocks reviewing published lessons", async () => {
     const approved = await admin.post(`/admin/curriculum/lessons/${createdLessonId}/review`, {
       decision: "APPROVED",
-      notes: "Verified for Grade 4",
+      reviewNote: "Verified for Grade 4",
     });
     expect(approved.status).toBe(200);
     expect(approved.body.review.decision).toBe("APPROVED");

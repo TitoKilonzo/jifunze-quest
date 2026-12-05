@@ -49,14 +49,29 @@ export async function login(identifier: string, password: string) {
 
 export async function registerAdultAccount(input: RegistrationInput) {
   const passwordHash = await hashPassword(input.password);
-  await prisma.user.create({
-    data: {
-      email: input.email,
-      displayName: input.displayName,
-      passwordHash,
-      roles: { create: { role: { connect: { name: "PARENT" } } } },
-    },
-  });
+  try {
+    await prisma.user.create({
+      data: {
+        email: input.email,
+        displayName: input.displayName,
+        passwordHash,
+        roles: { create: { role: { connect: { name: "PARENT" } } } },
+      },
+    });
+  } catch (error) {
+    if (!isDuplicateEmail(error)) throw error;
+  }
+}
+
+export function isDuplicateEmail(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("code" in error) || error.code !== "P2002") return false;
+  if (!("meta" in error) || typeof error.meta !== "object" || error.meta === null || !("target" in error.meta)) {
+    return false;
+  }
+  const target = error.meta.target;
+  return Array.isArray(target)
+    ? target.includes("email")
+    : typeof target === "string" && target.toLowerCase().includes("email");
 }
 
 export async function changePassword(userId: string, sessionId: string, currentPassword: string, newPassword: string) {
