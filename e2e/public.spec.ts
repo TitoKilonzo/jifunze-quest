@@ -33,7 +33,7 @@ test("a visitor can move between public pages and use the dropdowns", async ({ p
 
   await page.getByRole("link", { name: "Privacy", exact: true }).click();
   await expect(page).toHaveURL(/\/privacy$/);
-  await page.getByRole("link", { name: "Terms" }).click();
+  await page.getByRole("link", { name: "Terms", exact: true }).click();
   await expect(page).toHaveURL(/\/terms$/);
 
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }).click();
@@ -142,7 +142,7 @@ test("learner dashboard shows real progress and keeps the mobile sidebar usable"
   await expect(page.getByRole("heading", { name: "Current quest" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
   await page.getByText("Browse lessons", { exact: true }).click();
-  await expect(page.getByText("Count together")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Count together", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Open navigation" }).click();
   const navigation = page.getByRole("navigation", { name: "Dashboard" });
@@ -254,6 +254,7 @@ test("lesson questions render ordering controls and accessible image/audio media
           title: "Media lesson",
           content: "Try each question.",
           outcome: { code: "M1", description: "Use media." },
+          assessmentAvailable: true,
           activities: [
             {
               id: "activity-1",

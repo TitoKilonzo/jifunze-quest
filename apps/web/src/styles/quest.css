@@ -1,0 +1,37 @@
+/* Quest look: chunky, bright "toy" surfaces on top of the existing 60-30-10 palette. */
+.card { border-radius: 1.5rem; box-shadow: 0 6px 0 var(--color-glacier-soft), 0 12px 28px rgb(16 42 58 / 8%); }
+.btn { border-radius: 999px; font-weight: 800; box-shadow: 0 5px 0 var(--color-racing-dark); transition: transform 0.08s, box-shadow 0.08s; }
+.btn:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 0 0 var(--color-racing-dark); }
+.learner-stat-card, .learner-rail-card, .learner-area-card { border-radius: 1.5rem; box-shadow: 0 6px 0 rgb(124 196 226 / 35%); }
+.role-nav-link { border-radius: 999px; }
+
+.world-panel { overflow: hidden; margin-block: 1.25rem; border: 3px solid var(--color-glacier); border-radius: 1.75rem; background: var(--color-surface); box-shadow: 0 8px 0 rgb(124 196 226 / 40%); }
+.world-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; }
+.world-head h2 { font-size: 1.5rem; font-weight: 900; }
+.world-switch { min-height: 48px; min-width: 5.5rem; border: 2px solid var(--color-glacier); border-radius: 999px; background: var(--color-glacier-soft); font-weight: 800; cursor: pointer; }
+.world-canvas { height: clamp(20rem, 52vh, 30rem); background: linear-gradient(#bfe6f7, #f4f9fc); touch-action: pan-y; }
+.world-canvas canvas { touch-action: pan-y !important; }
+.world-off { padding: 1.5rem; text-align: center; background: var(--color-glacier-soft); }
+.island-label { display: block; white-space: nowrap; border-radius: 999px; background: #fff; padding: 0.25rem 0.8rem; font-size: 0.8rem; font-weight: 800; box-shadow: 0 3px 0 rgb(16 42 58 / 15%); }
+.world-paths { display: grid; gap: 1rem; padding: 1rem 1.25rem 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.world-paths h3 { margin-bottom: 0.5rem; font-weight: 800; }
+.world-paths ol { display: grid; gap: 0.6rem; }
+.quest-stop { display: flex; min-height: 56px; align-items: center; gap: 0.75rem; border: 2px solid var(--color-glacier); border-radius: 1.1rem; padding: 0.5rem 0.85rem; box-shadow: 0 4px 0 rgb(124 196 226 / 45%); }
+.quest-stop > span { display: grid; width: 2.25rem; height: 2.25rem; flex: none; place-items: center; border-radius: 50%; background: var(--color-racing); color: #fff; font-weight: 900; }
+.quest-stop strong { flex: 1; }
+.quest-stop small { font-weight: 700; }
+.quest-stop--completed > span { background: var(--color-leaf); }
+.quest-stop--next { border-color: #ffb703; background: #fff8e6; }
+.quest-stop--next > span { background: #ffb703; color: var(--color-ink); }
+.reward-canvas { height: 13rem; }
+
+.home-hero-stage { min-height: 22rem; }
+.home-hero-stage .world-canvas { height: 24rem; border-radius: 2rem; }
+
+.card-head { border-radius: 1.35rem 1.35rem 0 0; }
+.role-brand img { border: 2px solid #fff; border-radius: 0.6rem; }
+
+.tap-canvas { height: 17rem; border-radius: 1.25rem; background: linear-gradient(#bfe6f7, #f4f9fc); cursor: pointer; }
+.tap-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+.tap-buttons button { min-height: 56px; border: 2px solid var(--color-glacier); border-radius: 1rem; background: var(--color-surface); box-shadow: 0 4px 0 rgb(124 196 226 / 55%); font-weight: 800; cursor: pointer; }
+.tap-buttons button[aria-pressed="true"] { border-color: var(--color-leaf); background: #e6f6ec; }
