@@ -61,11 +61,15 @@ export function LessonPlayer() {
         <p className="whitespace-pre-line text-lg leading-relaxed">{lesson.content}</p>
         <ReportContent contentId={lesson.id} />
       </article>
-      {[...lesson.activities]
-        .sort((a, b) => Number(b.activityType === "MATCHING") - Number(a.activityType === "MATCHING"))
-        .map((a) => (
-          <ActivityCard key={a.id} activity={a} onDone={reload} />
-        ))}
+      {lesson.assessmentAvailable ? (
+        [...lesson.activities]
+          .sort((a, b) => Number(b.activityType === "MATCHING") - Number(a.activityType === "MATCHING"))
+          .map((a) => <ActivityCard key={a.id} activity={a} onDone={reload} />)
+      ) : (
+        <p role="status" className="card">
+          Assessment activities are unavailable because guardian consent for assessment results is not active.
+        </p>
+      )}
       {tutorStatus?.enabled && <Tutor lessonId={lesson.id} />}
     </div>
   );

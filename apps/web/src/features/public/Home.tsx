@@ -17,8 +17,8 @@ export function Home() {
               <span>Small quests.</span>
             </h1>
             <p className="home-hero-description">
-              Explore Grades 1–9 subjects, try a quick practice question, and build steady mastery in a calm,
-              school-safe learning space.
+              Explore the current Grade 1 demo curriculum, try a sample practice question, and see how a school-safe
+              learning adventure works.
             </p>
             <div className="home-hero-actions">
               <Link className="btn" to="/home#grades">
@@ -30,9 +30,9 @@ export function Home() {
               </Link>
             </div>
             <div className="home-hero-highlights" aria-label="Platform highlights">
-              <span>Grades 1–9</span>
-              <span>Learn by play</span>
-              <span>Progress at your pace</span>
+              <span>Grade 1 demo content</span>
+              <span>Sample practice</span>
+              <span>No saved progress</span>
             </div>
           </div>
           <div className="home-hero-scene">

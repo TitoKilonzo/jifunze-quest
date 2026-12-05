@@ -37,7 +37,7 @@ test("learner portal supports skip link and renders assignments under slow-netwo
   );
 
   // Simulate slow 3G API response (~450ms) and verify loading status + accessible rendering
-  await page.route("**/api/v1/learner/assignments", async (route) => {
+  await page.route("**/api/v1/learner/assignments*", async (route) => {
     await new Promise((r) => setTimeout(r, 450));
     await route.fulfill({
       status: 200,

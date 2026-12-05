@@ -1,7 +1,7 @@
 {
   "name": "Jifunze Quest Demo Curriculum",
   "version": "0.1.0",
-  "sourceNote": "DEMO CONTENT v0.1.0 written to demonstrate Jifunze Quest. NOT verified against official KICD curriculum designs. DEMO- codes are not official codes.",
+  "sourceNote": "DEMO CONTENT v0.1.0 — UNVERIFIED; requires teacher review before classroom use. Not verified against official KICD curriculum designs. DEMO- labels are placeholders, not official codes.",
   "grades": [{
     "level": 1,
     "learningAreas": [{

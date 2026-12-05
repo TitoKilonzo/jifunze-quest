@@ -12,6 +12,7 @@ export interface LessonView {
   title: string;
   content: string;
   outcome: { code: string; description: string };
+  assessmentAvailable: boolean;
   activities: ActivityView[];
 }
 export interface ActivityView {
