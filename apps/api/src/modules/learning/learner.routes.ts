@@ -1,6 +1,12 @@
 import { Router } from "express";
-import { leaderboardPreferenceSchema, listPaginationQuerySchema, submitAttemptSchema, tutorSchema } from "@jq/validation";
+import {
+  leaderboardPreferenceSchema,
+  listPaginationQuerySchema,
+  submitAttemptSchema,
+  tutorSchema,
+} from "@jq/validation";
 import { requireAuth, requirePasswordChanged, requireRole } from "../../middleware/auth";
+import { env } from "../../config/env";
 import { publishedTree } from "../curriculum/curriculum.service";
 import { learnerGradeLevels } from "../schools/schools.service";
 import { getAttemptResult, startAttempt, submitAttempt } from "../assessments/assessment.service";
@@ -10,6 +16,7 @@ import { listAchievements, listQuests } from "../gamification/gamification.servi
 import { listLearnerChallenges } from "../gamification/challenges.service";
 import { getLearnerLeaderboard, updateLeaderboardPreference } from "../gamification/leaderboard.service";
 import { listLearnerAssignments } from "../schools/assignments.service";
+import { learnerConsentPurposes } from "../schools/consent-policy";
 import * as learning from "./learning.service";
 
 export const learnerRoutes = Router();
@@ -20,9 +27,14 @@ learnerRoutes.get("/curriculum", async (req, res) => {
 });
 learnerRoutes.get("/lessons/:id", async (req, res) => {
   const id = String(req.params.id);
-  const lesson = await learning.getLessonForLearner(id, req.auth!.userId);
-  await learning.markLessonStarted(req.auth!.userId, id);
+  const consent = await learnerConsentPurposes(req.auth!.userId);
+  const lesson = await learning.getLessonForLearner(id, req.auth!.userId, consent);
+  if (consent.learning_progress) await learning.markLessonStarted(req.auth!.userId, id);
   res.json({ lesson });
+});
+learnerRoutes.get("/tutor-status", async (req, res) => {
+  const consent = await learnerConsentPurposes(req.auth!.userId);
+  res.json({ enabled: env.AI_TUTOR_ENABLED && consent.ai_tutor });
 });
 learnerRoutes.post("/activities/:id/attempts", async (req, res) => {
   res.status(201).json({ attempt: await startAttempt(String(req.params.id), req.auth!.userId) });

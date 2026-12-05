@@ -34,9 +34,7 @@ const LearnerLeaderboard = lazy(() =>
 const LearnerSubjects = lazy(() =>
   import("../features/learner/Subjects").then((m) => ({ default: m.LearnerSubjects })),
 );
-const LearnerSubject = lazy(() =>
-  import("../features/learner/Subjects").then((m) => ({ default: m.LearnerSubject })),
-);
+const LearnerSubject = lazy(() => import("../features/learner/Subjects").then((m) => ({ default: m.LearnerSubject })));
 const LessonPlayer = lazy(() => import("../features/lessons/LessonPlayer").then((m) => ({ default: m.LessonPlayer })));
 const TeacherDashboard = lazy(() =>
   import("../features/teacher/Dashboard").then((m) => ({ default: m.TeacherDashboard })),
@@ -50,9 +48,7 @@ const TeacherAssignments = lazy(() =>
 const TeacherChallenges = lazy(() =>
   import("../features/teacher/Challenges").then((m) => ({ default: m.TeacherChallenges })),
 );
-const ClassReports = lazy(() =>
-  import("../features/teacher/ClassReports").then((m) => ({ default: m.ClassReports })),
-);
+const ClassReports = lazy(() => import("../features/teacher/ClassReports").then((m) => ({ default: m.ClassReports })));
 const ParentDashboard = lazy(() =>
   import("../features/parent/Dashboard").then((m) => ({ default: m.ParentDashboard })),
 );
@@ -206,6 +202,7 @@ export function App() {
               links={[
                 ["/admin/curriculum", "Curriculum"],
                 ["/admin/content", "Content approval"],
+                ["/admin/ai-management", "AI Management"],
                 ["/admin/media", "Media library"],
                 ["/admin/schools", "Schools"],
                 ["/admin/users", "Users"],
@@ -224,10 +221,7 @@ export function App() {
           <Route path="users" element={<AdminUsers />} />
           <Route path="notifications" element={<Notifications />} />
           <Route path="reports" element={<ContentReports />} />
-          {stubs([
-            
-            ["analytics", "Analytics"],
-          ])}
+          {stubs([["analytics", "Analytics"]])}
         </Route>
       </Routes>
     </Suspense>

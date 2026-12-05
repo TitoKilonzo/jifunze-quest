@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button, ErrorNote, Field } from "@jq/ui";
 import { api } from "../../services/api";
+import { useApi } from "../../hooks/useApi";
 import { homeFor, useAuth } from "./AuthContext";
 
 function AuthPanel({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
@@ -65,6 +66,7 @@ function AuthPanel({ title, intro, children }: { title: string; intro: string; c
 
 export function SignIn() {
   const { user, signIn } = useAuth();
+  const { data: publicConfig } = useApi<{ passwordResetEnabled: boolean }>("/public/config");
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -121,9 +123,11 @@ export function SignIn() {
           <Field name="password" type="password" autoComplete="current-password" required />
         </label>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-          <Link className="font-semibold underline" to="/auth/forgot-password">
-            Forgot password?
-          </Link>
+          {publicConfig?.passwordResetEnabled && (
+            <Link className="font-semibold underline" to="/auth/forgot-password">
+              Forgot password?
+            </Link>
+          )}
           <Link className="font-semibold underline" to="/auth/register">
             Create an account
           </Link>
@@ -285,6 +289,7 @@ export function ChangePassword() {
 }
 
 export function ForgotPassword() {
+  const { data: publicConfig, error: configError } = useApi<{ passwordResetEnabled: boolean }>("/public/config");
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -306,7 +311,16 @@ export function ForgotPassword() {
 
   return (
     <AuthPanel title="Reset your password" intro="We’ll send a reset link if an account matches that email address.">
-      {submitted ? (
+      {configError || publicConfig?.passwordResetEnabled === false ? (
+        <div className="space-y-4">
+          <p role="status">Password reset is temporarily unavailable. Please contact your school administrator.</p>
+          <Link className="font-semibold underline" to="/auth/sign-in">
+            Return to sign in
+          </Link>
+        </div>
+      ) : !publicConfig ? (
+        <p role="status">Checking password reset availability...</p>
+      ) : submitted ? (
         <div className="space-y-4">
           <p role="status" className="rounded-xl bg-glacier-soft p-3 text-sm">
             If an account exists for that email, reset instructions will be sent.
@@ -335,6 +349,7 @@ export function ForgotPassword() {
 }
 
 export function ResetPassword() {
+  const { data: publicConfig } = useApi<{ passwordResetEnabled: boolean }>("/public/config");
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [token] = useState(() => searchParams.get("token") ?? "");
@@ -374,9 +389,11 @@ export function ResetPassword() {
       {!token ? (
         <div className="space-y-4">
           <p role="alert">This reset link is invalid or has expired. Request a new one to continue.</p>
-          <Link className="font-semibold underline" to="/auth/forgot-password">
-            Request another reset link
-          </Link>
+          {publicConfig?.passwordResetEnabled && (
+            <Link className="font-semibold underline" to="/auth/forgot-password">
+              Request another reset link
+            </Link>
+          )}
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-4">

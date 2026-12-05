@@ -4,6 +4,7 @@ import type { GuardianChildSummary, Role } from "@jq/shared-types";
 import { prisma } from "../../infrastructure/database/prisma";
 import { notFound } from "../../shared/errors";
 import { createUserNotification } from "../notifications/notifications.service";
+import { learnerConsentPurposesFor, requireLearnerPurpose } from "./consent-policy";
 
 const DEFAULT_POLICY_VERSION = "2026.12";
 
@@ -75,6 +76,7 @@ export async function guardianChildren(guardianId: string): Promise<GuardianChil
       take: 20,
     }),
   ]);
+  const consentByLearner = await learnerConsentPurposesFor(rows.map((row) => row.learner.id));
 
   return rows.map((r) => {
     const childConsents = consentRows.filter((c) => c.learnerId === r.learner.id).slice(0, 10);
@@ -82,6 +84,7 @@ export async function guardianChildren(guardianId: string): Promise<GuardianChil
     return {
       relationship: r.relationship,
       consentGranted: r.consentGranted,
+      consentPurposes: consentByLearner.get(r.learner.id),
       consentRecordedAt: r.consentRecordedAt?.toISOString() ?? null,
       consentNote: r.consentNote,
       policyVersion: childConsents[0]?.policyVersion ?? DEFAULT_POLICY_VERSION,
@@ -117,12 +120,13 @@ export async function updateGuardianConsent(guardianId: string, learnerId: strin
 
     const now = new Date();
     const policyVersion = input.policyVersion ?? DEFAULT_POLICY_VERSION;
-    const purposes = input.purposes?.length ? input.purposes : ["general_learning"];
+    const purposes = input.purposeDecisions;
+    const consentGranted = Object.values(purposes).every(Boolean);
 
     const updated = await tx.guardianRelationship.update({
       where: { guardianId_learnerId: { guardianId, learnerId } },
       data: {
-        consentGranted: input.consentGranted,
+        consentGranted,
         consentRecordedAt: now,
         consentNote: input.consentNote ?? null,
       },
@@ -134,12 +138,12 @@ export async function updateGuardianConsent(guardianId: string, learnerId: strin
     });
 
     await tx.consentRecord.createMany({
-      data: purposes.map((purpose) => ({
+      data: Object.entries(purposes).map(([purpose, granted]) => ({
         guardianId,
         learnerId,
         purpose,
         policyVersion,
-        granted: input.consentGranted,
+        granted,
         note: input.consentNote ?? null,
         recordedAt: now,
       })),
@@ -148,7 +152,7 @@ export async function updateGuardianConsent(guardianId: string, learnerId: strin
     await tx.auditLog.create({
       data: {
         actorId: guardianId,
-        action: input.consentGranted ? "GUARDIAN_CONSENT_GRANTED" : "GUARDIAN_CONSENT_WITHDRAWN",
+        action: consentGranted ? "GUARDIAN_CONSENT_GRANTED" : "GUARDIAN_CONSENT_UPDATED",
         target: `${learnerId}:${policyVersion}`,
       },
     });
@@ -157,6 +161,7 @@ export async function updateGuardianConsent(guardianId: string, learnerId: strin
       consentRecordedAt: updated.consentRecordedAt?.toISOString() ?? null,
       consentNote: updated.consentNote,
       policyVersion,
+      purposeDecisions: purposes,
     };
   });
 }
@@ -227,7 +232,10 @@ export async function assertCanViewLearner(viewer: { userId: string; roles: Role
         classroom: { members: { some: { userId: viewer.userId, memberType: "TEACHER" } } },
       },
     });
-    if (shared) return;
+    if (shared) {
+      await requireLearnerPurpose(learnerId, "teacher_feedback");
+      return;
+    }
   }
   if (viewer.roles.includes("PARENT")) {
     const link = await prisma.guardianRelationship.findUnique({

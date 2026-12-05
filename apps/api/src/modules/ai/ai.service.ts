@@ -12,6 +12,8 @@ import { estimateCost, modelKey, parsePricing } from "./pricing";
 import { moderateInput, moderateOutput, redact } from "./safety";
 import { SUMMARY_PROMPT, checkSummary, summaryUserPrompt } from "./summary";
 import { TEACHER_PROMPT, checkTeacherReply, prepareTeacherRequest, teacherUserPrompt } from "./teacher-assistant";
+import { ensureTutorEnabled } from "./tutor-access";
+import { requireLearnerPurpose } from "../schools/consent-policy";
 
 const registry = buildRegistry();
 
@@ -73,6 +75,8 @@ async function ensurePromptVersion(p: { name: string; version: number; template:
 }
 
 export async function askTutor(user: { userId: string; displayName: string }, lessonId: string, question: string) {
+  ensureTutorEnabled(env.AI_TUTOR_ENABLED);
+  await requireLearnerPurpose(user.userId, "ai_tutor");
   const lesson = await getLessonForLearner(lessonId, user.userId);
   // JQ-610: check the question before it can reach any provider. Log the category only, never the text.
   const inputCheck = moderateInput(question);

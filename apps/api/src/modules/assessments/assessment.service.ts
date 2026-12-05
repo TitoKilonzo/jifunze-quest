@@ -8,6 +8,7 @@ import { recordAssessmentProgress } from "../progress/progress.service";
 import { awardEarnedBadges, rewardPassedActivity, syncQuests } from "../gamification/gamification.service";
 import { syncChallenges } from "../gamification/challenges.service";
 import { createUserNotification } from "../notifications/notifications.service";
+import { learnerConsentPurposes, requireLearnerPurpose } from "../schools/consent-policy";
 import { scoreActivity, type Answer } from "./scoring";
 
 async function grantedExtraTries(tx: Pick<Tx, "retakeGrant">, learnerId: string, activityId: string) {
@@ -20,6 +21,7 @@ async function grantedExtraTries(tx: Pick<Tx, "retakeGrant">, learnerId: string,
 
 /** Returns the open attempt if there is one; otherwise creates the next one. */
 export async function startAttempt(activityId: string, learnerId: string) {
+  await requireLearnerPurpose(learnerId, "assessment_results");
   const activity = await prisma.activity.findFirst({
     where: { id: activityId, lesson: await visibleLessonFilter(learnerId) },
   });
@@ -51,6 +53,10 @@ export async function submitAttempt(
   learnerId: string,
   responses: SubmittedResponse[],
 ): Promise<SubmitResult> {
+  const consent = await learnerConsentPurposes(learnerId);
+  if (!consent.assessment_results) {
+    throw new AppError(403, "CONSENT_REQUIRED", "Guardian consent is required for this feature.");
+  }
   // Grading, progress, mastery and rewards commit together or not at all.
   return prisma.$transaction(async (tx) => {
     await lockLearner(tx, learnerId);
@@ -104,29 +110,33 @@ export async function submitAttempt(
       data: { status: "GRADED", submittedAt: new Date() },
     });
 
-    await recordAssessmentProgress(tx, {
-      learnerId,
-      activityId: attempt.activityId,
-      stableKey: attempt.activity.stableKey,
-      lessonId: attempt.activity.lessonId,
-      outcomeId: attempt.activity.lesson.outcomeId,
-      score,
-      passed,
-    });
-    const rewards = passed
-      ? await rewardPassedActivity(tx, {
-          learnerId,
-          activityId: attempt.activityId,
-          stableKey: attempt.activity.stableKey,
-          points: attempt.activity.xpReward,
-        })
-      : { xpAwarded: 0, newBadges: [] as string[] };
+    if (consent.learning_progress) {
+      await recordAssessmentProgress(tx, {
+        learnerId,
+        activityId: attempt.activityId,
+        stableKey: attempt.activity.stableKey,
+        lessonId: attempt.activity.lessonId,
+        outcomeId: attempt.activity.lesson.outcomeId,
+        score,
+        passed,
+      });
+    }
+    const rewards =
+      passed && consent.learning_progress
+        ? await rewardPassedActivity(tx, {
+            learnerId,
+            activityId: attempt.activityId,
+            stableKey: attempt.activity.stableKey,
+            points: attempt.activity.xpReward,
+          })
+        : { xpAwarded: 0, newBadges: [] as string[] };
     // JQ-505: quests are re-checked on the server after every graded attempt.
-    const newQuests = passed ? (await syncQuests(tx, learnerId)).newlyCompleted : [];
+    const newQuests = passed && consent.learning_progress ? (await syncQuests(tx, learnerId)).newlyCompleted : [];
     // JQ-506: finishing a quest can earn a "quests completed" badge, so check badges again.
-    const questBadges = passed ? await awardEarnedBadges(tx, learnerId) : [];
+    const questBadges = passed && consent.learning_progress ? await awardEarnedBadges(tx, learnerId) : [];
     // JQ-508: a passed activity may finish a classroom challenge.
-    const newChallenges = passed ? (await syncChallenges(tx, learnerId)).newlyCompleted : [];
+    const newChallenges =
+      passed && consent.learning_progress ? (await syncChallenges(tx, learnerId)).newlyCompleted : [];
 
     await createUserNotification(
       tx,
@@ -152,6 +162,7 @@ export async function submitAttempt(
 
 /** K-01: lets a learner review their graded attempt answers without ever exposing answer keys. */
 export async function getAttemptResult(attemptId: string, learnerId: string): Promise<AttemptResultView> {
+  await requireLearnerPurpose(learnerId, "assessment_results");
   const attempt = await prisma.assessmentAttempt.findFirst({
     where: { id: attemptId, learnerId },
     select: {
@@ -209,6 +220,8 @@ export async function getAttemptResult(attemptId: string, learnerId: string): Pr
 
 /** JQ-409: teacher view of a learner's attempts and granted extra tries per activity. */
 export async function getLearnerRetakeSummary(learnerId: string): Promise<LearnerRetakeSummary[]> {
+  await requireLearnerPurpose(learnerId, "teacher_feedback");
+  await requireLearnerPurpose(learnerId, "assessment_results");
   const attempts = await prisma.assessmentAttempt.findMany({
     where: { learnerId },
     select: {
@@ -296,6 +309,8 @@ export async function getLearnerRetakeSummary(learnerId: string): Promise<Learne
 
 /** JQ-409: teacher grants additional tries to an assigned learner without deleting history. */
 export async function grantExtraTries(teacherId: string, learnerId: string, input: RetakeGrantInput) {
+  await requireLearnerPurpose(learnerId, "teacher_feedback");
+  await requireLearnerPurpose(learnerId, "assessment_results");
   return prisma.$transaction(async (tx) => {
     const activity = await tx.activity.findUnique({
       where: { id: input.activityId },

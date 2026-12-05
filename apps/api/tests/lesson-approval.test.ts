@@ -5,15 +5,17 @@ import { summarizeLessonApprovals, unapprovedLessonCount } from "../src/modules/
 describe("lessonReviewSchema (JQ-208)", () => {
   it("accepts APPROVED and REJECTED with optional notes", () => {
     expect(lessonReviewSchema.safeParse({ decision: "APPROVED" }).success).toBe(true);
-    expect(lessonReviewSchema.safeParse({ decision: "REJECTED", notes: "Check typo in activity 1" }).success).toBe(
-      true,
-    );
+    expect(
+      lessonReviewSchema.safeParse({ decision: "REJECTED", reviewNote: "Check typo in activity 1" }).success,
+    ).toBe(true);
   });
 
   it("rejects unknown decisions, extra fields, and oversized notes", () => {
     expect(lessonReviewSchema.safeParse({ decision: "PENDING" }).success).toBe(false);
     expect(lessonReviewSchema.safeParse({ decision: "APPROVED", extra: true }).success).toBe(false);
-    expect(lessonReviewSchema.safeParse({ decision: "REJECTED", notes: "a".repeat(1001) }).success).toBe(false);
+    expect(
+      lessonReviewSchema.safeParse({ decision: "REJECTED", reviewNote: "a".repeat(501) }).success,
+    ).toBe(false);
   });
 });
 

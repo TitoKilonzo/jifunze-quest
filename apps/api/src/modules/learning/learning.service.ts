@@ -1,6 +1,7 @@
 import { prisma } from "../../infrastructure/database/prisma";
 import { AppError, notFound } from "../../shared/errors";
 import { learnerGradeLevels } from "../schools/schools.service";
+import { learnerConsentPurposes, type ConsentPurpose } from "../schools/consent-policy";
 import { signedMediaUrl } from "../media/media.service";
 
 /** Prisma filter: published lessons in the learner's own grade. */
@@ -49,7 +50,12 @@ export async function mediaView(asset: {
   return { mediaType: asset.mediaType, contentType: asset.contentType, transcript: asset.transcript, url };
 }
 
-export async function getLessonForLearner(lessonId: string, learnerId: string) {
+export async function getLessonForLearner(
+  lessonId: string,
+  learnerId: string,
+  consent?: Record<ConsentPurpose, boolean>,
+) {
+  const purposes = consent ?? (await learnerConsentPurposes(learnerId));
   // Explicit `select`: answerKey is never read on this path.
   const lesson = await prisma.lesson.findFirst({
     where: { id: lessonId, ...(await visibleLessonFilter(learnerId)) },
@@ -58,7 +64,7 @@ export async function getLessonForLearner(lessonId: string, learnerId: string) {
       title: true,
       content: true,
       outcome: { select: { code: true, description: true } },
-      progress: { where: { learnerId }, select: { completionStatus: true } },
+      ...(purposes.learning_progress ? { progress: { where: { learnerId }, select: { completionStatus: true } } } : {}),
       activities: {
         orderBy: { id: "asc" },
         select: {
@@ -68,11 +74,15 @@ export async function getLessonForLearner(lessonId: string, learnerId: string) {
           passMark: true,
           maxAttempts: true,
           xpReward: true,
-          attempts: {
-            where: { learnerId },
-            orderBy: { attemptNumber: "asc" },
-            select: { id: true, status: true, result: { select: { score: true, passed: true } } },
-          },
+          ...(purposes.assessment_results
+            ? {
+                attempts: {
+                  where: { learnerId },
+                  orderBy: { attemptNumber: "asc" },
+                  select: { id: true, status: true, result: { select: { score: true, passed: true } } },
+                },
+              }
+            : {}),
           questions: {
             orderBy: { position: "asc" },
             select: {
@@ -98,12 +108,13 @@ export async function getLessonForLearner(lessonId: string, learnerId: string) {
   });
   if (!lesson) throw notFound("Lesson");
   const activityIds = lesson.activities.map((a) => a.id);
-  const grants = activityIds.length
-    ? await prisma.retakeGrant.findMany({
-        where: { learnerId, activityId: { in: activityIds } },
-        select: { activityId: true, extraTries: true },
-      })
-    : [];
+  const grants =
+    purposes.teacher_feedback && activityIds.length
+      ? await prisma.retakeGrant.findMany({
+          where: { learnerId, activityId: { in: activityIds } },
+          select: { activityId: true, extraTries: true },
+        })
+      : [];
   const extraByActivity = new Map<string, number>();
   for (const g of grants) {
     extraByActivity.set(g.activityId, (extraByActivity.get(g.activityId) ?? 0) + g.extraTries);
@@ -129,7 +140,7 @@ export async function getLessonForLearner(lessonId: string, learnerId: string) {
   };
 }
 
-/** Opening a lesson marks it in progress; it never downgrades COMPLETED. */
+/** Opening a lesson marks it in progress; callers must verify learning_progress consent. */
 export const markLessonStarted = (learnerId: string, lessonId: string) =>
   prisma.lessonProgress.createMany({
     data: [{ learnerId, lessonId, completionStatus: "IN_PROGRESS" }],

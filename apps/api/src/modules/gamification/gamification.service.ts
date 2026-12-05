@@ -1,6 +1,8 @@
 import { prisma, type Tx } from "../../infrastructure/database/prisma";
+import { requireLearnerPurpose } from "../schools/consent-policy";
 import { evaluateQuest, type LearnerStats } from "./quests";
 import { evaluateBadge, type BadgeStats } from "./badges";
+import { aggregateLearnerStatsBetween } from "./learner-stats";
 
 /** Only the server calls this, and only after server-side grading. */
 export async function rewardPassedActivity(
@@ -128,7 +130,10 @@ export async function syncQuests(tx: Tx, learnerId: string) {
   return { quests: out, newlyCompleted };
 }
 
-export const listQuests = (learnerId: string) => prisma.$transaction((tx) => syncQuests(tx, learnerId));
+export async function listQuests(learnerId: string) {
+  await requireLearnerPurpose(learnerId, "learning_progress");
+  return prisma.$transaction((tx) => syncQuests(tx, learnerId));
+}
 
 /** Awards every badge whose rule the learner now meets, once. Returns the names of new badges. */
 export async function awardEarnedBadges(tx: Tx, learnerId: string): Promise<string[]> {
@@ -150,8 +155,9 @@ export async function awardEarnedBadges(tx: Tx, learnerId: string): Promise<stri
 }
 
 /** The achievements screen: every badge, whether it is earned, and progress towards the rest. */
-export const listAchievements = (learnerId: string) =>
-  prisma.$transaction(async (tx) => {
+export async function listAchievements(learnerId: string) {
+  await requireLearnerPurpose(learnerId, "learning_progress");
+  return prisma.$transaction(async (tx) => {
     await syncQuests(tx, learnerId); // so quest-based badges are up to date
     const newlyEarned = await awardEarnedBadges(tx, learnerId);
     const [badges, owned, stats] = await Promise.all([
@@ -176,22 +182,49 @@ export const listAchievements = (learnerId: string) =>
     }
     return { achievements, newlyEarned };
   });
+}
 
 /** Same numbers as learnerStats, but only for records made inside [from, to]. Used by classroom challenges (JQ-508). */
 export async function learnerStatsBetween(tx: Tx, learnerId: string, from: Date, to: Date): Promise<LearnerStats> {
+  const stats = await learnerStatsBetweenMany(tx, [learnerId], from, to);
+  return stats.get(learnerId)!;
+}
+
+export async function learnerStatsBetweenMany(tx: Tx, learnerIds: string[], from: Date, to: Date) {
+  const ids = [...new Set(learnerIds)];
+  if (!ids.length) return new Map<string, LearnerStats>();
   const [passed, lessons, xp] = await Promise.all([
     tx.assessmentAttempt.findMany({
-      where: { learnerId, result: { is: { passed: true, gradedAt: { gte: from, lte: to } } } },
-      select: { activityId: true },
-      distinct: ["activityId"],
+      where: {
+        learnerId: { in: ids },
+        result: { is: { passed: true, gradedAt: { gte: from, lte: to } } },
+      },
+      select: { learnerId: true, activityId: true },
+      distinct: ["learnerId", "activityId"],
     }),
-    tx.lessonProgress.count({
-      where: { learnerId, completionStatus: "COMPLETED", updatedAt: { gte: from, lte: to } },
+    tx.lessonProgress.groupBy({
+      by: ["learnerId"],
+      where: {
+        learnerId: { in: ids },
+        completionStatus: "COMPLETED",
+        updatedAt: { gte: from, lte: to },
+      },
+      _count: { _all: true },
     }),
-    tx.xpTransaction.aggregate({
-      where: { learnerId, sourceType: { notIn: ["QUEST", "CHALLENGE"] }, createdAt: { gte: from, lte: to } },
+    tx.xpTransaction.groupBy({
+      by: ["learnerId"],
+      where: {
+        learnerId: { in: ids },
+        sourceType: { notIn: ["QUEST", "CHALLENGE"] },
+        createdAt: { gte: from, lte: to },
+      },
       _sum: { points: true },
     }),
   ]);
-  return { passedActivities: passed.length, completedLessons: lessons, xpEarned: xp._sum.points ?? 0 };
+  return aggregateLearnerStatsBetween(
+    ids,
+    passed,
+    lessons.map((row) => ({ learnerId: row.learnerId, count: row._count._all })),
+    xp.map((row) => ({ learnerId: row.learnerId, points: row._sum.points })),
+  );
 }
