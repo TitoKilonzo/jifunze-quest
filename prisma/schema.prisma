@@ -206,6 +206,7 @@ model UserRole {
   role   Role   @relation(fields: [roleId], references: [id])
 
   @@id([userId, roleId])
+  @@index([roleId])
   @@map("user_roles")
 }
 
@@ -252,6 +253,7 @@ model SchoolMembership {
   school         School     @relation(fields: [schoolId], references: [id])
 
   @@id([userId, schoolId])
+  @@index([schoolId])
   @@map("school_memberships")
 }
 
@@ -405,6 +407,7 @@ model OutcomeCompetency {
   competency   Competency      @relation(fields: [competencyId], references: [id])
 
   @@id([outcomeId, competencyId])
+  @@index([competencyId])
   @@map("outcome_competencies")
 }
 
@@ -415,6 +418,7 @@ model OutcomeValue {
   value     Value           @relation(fields: [valueId], references: [id])
 
   @@id([outcomeId, valueId])
+  @@index([valueId])
   @@map("outcome_values")
 }
 
@@ -491,6 +495,7 @@ model MediaAsset {
   questions    Question[]
 
   @@index([status, createdAt])
+  @@index([uploadedById])
   @@map("media_assets")
 }
 
@@ -523,6 +528,7 @@ model AssessmentAttempt {
 
   @@unique([learnerId, activityId, attemptNumber])
   @@index([learnerId])
+  @@index([activityId])
   @@map("assessment_attempts")
 }
 
@@ -537,6 +543,7 @@ model LearnerResponse {
 
   @@unique([attemptId, questionId])
   @@index([attemptId])
+  @@index([questionId])
   @@map("learner_responses")
 }
 
@@ -561,6 +568,7 @@ model LessonProgress {
   lesson           Lesson           @relation(fields: [lessonId], references: [id])
 
   @@id([learnerId, lessonId])
+  @@index([lessonId])
   @@map("lesson_progress")
 }
 
@@ -575,6 +583,7 @@ model LessonReview {
   reviewer   User           @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
 
   @@index([lessonId, createdAt])
+  @@index([reviewerId])
   @@map("lesson_reviews")
 }
 
@@ -598,6 +607,7 @@ model QuestAssignment {
   learner   User        @relation(fields: [learnerId], references: [id], onDelete: Cascade)
 
   @@unique([questId, learnerId])
+  @@index([learnerId])
   @@map("quest_assignments")
 }
 
@@ -618,6 +628,7 @@ model Challenge {
   completions ChallengeCompletion[]
 
   @@index([classroomId, endsAt])
+  @@index([createdById])
   @@map("challenges")
 }
 
@@ -649,6 +660,8 @@ model LiveQuiz {
   participants LiveQuizParticipant[]
 
   @@index([classroomId, status, createdAt])
+  @@index([activityId])
+  @@index([createdById])
   @@map("live_quizzes")
 }
 
@@ -681,6 +694,8 @@ model Assignment {
   assignedBy   User      @relation("assignment_creator", fields: [assignedById], references: [id])
 
   @@index([classroomId, dueAt])
+  @@index([activityId])
+  @@index([assignedById])
   @@map("assignments")
 }
 
@@ -698,6 +713,8 @@ model RetakeGrant {
   grantedBy   User     @relation("retake_teacher", fields: [grantedById], references: [id])
 
   @@index([learnerId, activityId])
+  @@index([activityId])
+  @@index([grantedById])
   @@map("retake_grants")
 }
 
@@ -719,6 +736,7 @@ model LearnerBadge {
   badge     Badge    @relation(fields: [badgeId], references: [id])
 
   @@id([learnerId, badgeId])
+  @@index([badgeId])
   @@map("learner_badges")
 }
 
@@ -757,6 +775,7 @@ model MasteryEvidence {
   outcome    LearningOutcome @relation(fields: [outcomeId], references: [id])
 
   @@unique([learnerId, outcomeId, sourceType, sourceId])
+  @@index([outcomeId])
   @@map("mastery_evidence")
 }
 
@@ -773,6 +792,8 @@ model PracticalEvidence {
   outcome     LearningOutcome @relation(fields: [outcomeId], references: [id])
 
   @@index([learnerId, outcomeId, createdAt])
+  @@index([outcomeId])
+  @@index([teacherId])
   @@map("practical_evidence")
 }
 
@@ -787,6 +808,7 @@ model LearnerMastery {
 
   @@id([learnerId, outcomeId])
   @@index([learnerId])
+  @@index([outcomeId])
   @@map("learner_mastery")
 }
 
@@ -834,6 +856,7 @@ model AiInteraction {
   model         AiModel  @relation(fields: [modelId], references: [id])
 
   @@index([learnerId, createdAt])
+  @@index([modelId])
   @@map("ai_interactions")
 }
 
@@ -846,6 +869,7 @@ model AiGeneration {
   createdAt     DateTime         @default(now()) @map("created_at")
   model         AiModel          @relation(fields: [modelId], references: [id])
   reviews       AiReview[]
+  @@index([modelId])
 
   @@map("ai_generations")
 }
@@ -858,6 +882,8 @@ model AiReview {
   createdAt    DateTime       @default(now()) @map("created_at")
   generation   AiGeneration   @relation(fields: [generationId], references: [id], onDelete: Cascade)
   reviewer     User           @relation(fields: [reviewerId], references: [id])
+  @@index([generationId])
+  @@index([reviewerId])
 
   @@map("ai_reviews")
 }
@@ -871,6 +897,7 @@ model AiUsageLog {
   model        AiModel  @relation(fields: [modelId], references: [id])
 
   @@index([createdAt])
+  @@index([modelId])
   @@map("ai_usage_logs")
 }
 
@@ -881,6 +908,7 @@ model AuditLog {
   target    String
   createdAt DateTime @default(now()) @map("created_at")
   actor     User     @relation(fields: [actorId], references: [id])
+  @@index([actorId])
 
   @@map("audit_logs")
 }
@@ -931,6 +959,8 @@ model ContentReport {
 
   @@index([status, createdAt])
   @@index([contentType, contentId])
+  @@index([moderatedById])
+  @@index([reporterId])
   @@map("content_reports")
 }
 
@@ -951,6 +981,7 @@ model ContactMessage {
 
   @@index([status, createdAt])
   @@index([retentionExpiresAt])
+  @@index([reviewedById])
   @@map("contact_messages")
 }
 
@@ -972,6 +1003,7 @@ model ErasureRequest {
   @@index([status, createdAt])
   @@index([learnerId])
   @@index([guardianId])
+  @@index([reviewedById])
   @@map("erasure_requests")
 }
 
@@ -989,5 +1021,6 @@ model ConsentRecord {
   learner       User     @relation("consent_learner", fields: [learnerId], references: [id], onDelete: Cascade)
 
   @@index([guardianId, learnerId, recordedAt])
+  @@index([learnerId])
   @@map("consent_records")
 }
