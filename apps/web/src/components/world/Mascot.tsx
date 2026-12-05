@@ -9,7 +9,17 @@ const BELLY = "#f4f9fc";
 const EAR = "#7cc4e2";
 const INK = "#102a3a";
 
-function Ball({ p, r, color, s }: { p: [number, number, number]; r: number; color: string; s?: [number, number, number] }) {
+function Ball({
+  p,
+  r,
+  color,
+  s,
+}: {
+  p: [number, number, number];
+  r: number;
+  color: string;
+  s?: [number, number, number];
+}) {
   return (
     <mesh position={p} scale={s} castShadow>
       <sphereGeometry args={[r, 24, 20]} />

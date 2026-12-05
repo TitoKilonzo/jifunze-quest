@@ -27,7 +27,12 @@ function Tree({ x, z }: { x: number; z: number }) {
   );
 }
 
-function LessonStop({ stop, position, still, onOpen }: {
+function LessonStop({
+  stop,
+  position,
+  still,
+  onOpen,
+}: {
   stop: Stop;
   position: [number, number, number];
   still: boolean;
@@ -84,7 +89,13 @@ function LessonStop({ stop, position, still, onOpen }: {
   );
 }
 
-function IslandModel({ island, position, active, still, onOpen }: {
+function IslandModel({
+  island,
+  position,
+  active,
+  still,
+  onOpen,
+}: {
   island: Island;
   position: [number, number, number];
   active: boolean;
@@ -142,7 +153,11 @@ function Camera({ width }: { width: number }) {
   return null;
 }
 
-export default function QuestWorld({ islands, still, onOpen }: {
+export default function QuestWorld({
+  islands,
+  still,
+  onOpen,
+}: {
   islands: Island[];
   still: boolean;
   onOpen: (id: string) => void;
@@ -158,7 +173,10 @@ export default function QuestWorld({ islands, still, onOpen }: {
   const shown = islands.slice(0, MAX_ISLANDS);
   const columns = Math.min(shown.length, 3);
   const rows = Math.ceil(shown.length / 3);
-  const active = Math.max(0, shown.findIndex((island) => island.stops.some((stop) => stop.state === "next")));
+  const active = Math.max(
+    0,
+    shown.findIndex((island) => island.stops.some((stop) => stop.state === "next")),
+  );
   return (
     <div ref={holder} className="world-canvas">
       <Canvas

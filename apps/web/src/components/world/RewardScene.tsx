@@ -28,8 +28,12 @@ function Stars({ still }: { still: boolean }) {
 export default function RewardScene({ passed, still }: { passed: boolean; still: boolean }) {
   return (
     <div className="reward-canvas" aria-hidden="true">
-      <Canvas dpr={[1, 1.5]} frameloop={still ? "demand" : "always"} camera={{ position: [0, 1.4, 4.2], fov: 38 }}
-        onCreated={({ camera }) => camera.lookAt(0, 0.8, 0)}>
+      <Canvas
+        dpr={[1, 1.5]}
+        frameloop={still ? "demand" : "always"}
+        camera={{ position: [0, 1.4, 4.2], fov: 38 }}
+        onCreated={({ camera }) => camera.lookAt(0, 0.8, 0)}
+      >
         <hemisphereLight args={["#ffffff", "#b9d9e8", 1.8]} />
         <directionalLight position={[3, 5, 4]} intensity={1.6} />
         <Mascot mood={passed ? "cheer" : "encourage"} still={still} />

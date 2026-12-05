@@ -55,7 +55,13 @@ export function WorldPanel({ grades, report }: { grades: CurriculumGrade[]; repo
       </div>
       {enabled && (
         <SafeScene fallback={unavailable}>
-          <Suspense fallback={<p className="world-off" role="status">Building your world…</p>}>
+          <Suspense
+            fallback={
+              <p className="world-off" role="status">
+                Building your world…
+              </p>
+            }
+          >
             <QuestWorld islands={islands} still={still} onOpen={open} />
           </Suspense>
         </SafeScene>

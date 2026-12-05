@@ -7,36 +7,75 @@ import type { Item } from "./TapGame";
 function Shape({ id }: { id: Item["id"] }) {
   const material = (color: string) => <meshStandardMaterial color={color} roughness={0.4} />;
   if (id === "soap")
-    return <mesh scale={[1.3, 0.55, 0.85]}><sphereGeometry args={[0.3, 24, 18]} />{material("#f28cb1")}</mesh>;
+    return (
+      <mesh scale={[1.3, 0.55, 0.85]}>
+        <sphereGeometry args={[0.3, 24, 18]} />
+        {material("#f28cb1")}
+      </mesh>
+    );
   if (id === "toothbrush")
     return (
       <group rotation={[0, 0, 0.7]}>
-        <mesh><boxGeometry args={[0.12, 0.8, 0.08]} />{material("#2a7f52")}</mesh>
-        <mesh position={[0, 0.3, 0.1]}><boxGeometry args={[0.14, 0.24, 0.14]} />{material("#ffffff")}</mesh>
+        <mesh>
+          <boxGeometry args={[0.12, 0.8, 0.08]} />
+          {material("#2a7f52")}
+        </mesh>
+        <mesh position={[0, 0.3, 0.1]}>
+          <boxGeometry args={[0.14, 0.24, 0.14]} />
+          {material("#ffffff")}
+        </mesh>
       </group>
     );
   if (id === "towel")
     return (
       <group>
-        <mesh><boxGeometry args={[0.6, 0.5, 0.18]} />{material("#ffd166")}</mesh>
-        <mesh position={[0, -0.12, 0.1]}><boxGeometry args={[0.6, 0.08, 0.01]} />{material("#d95d39")}</mesh>
+        <mesh>
+          <boxGeometry args={[0.6, 0.5, 0.18]} />
+          {material("#ffd166")}
+        </mesh>
+        <mesh position={[0, -0.12, 0.1]}>
+          <boxGeometry args={[0.6, 0.08, 0.01]} />
+          {material("#d95d39")}
+        </mesh>
       </group>
     );
   if (id === "comb")
     return (
       <group>
-        <mesh position={[0, 0.12, 0]}><boxGeometry args={[0.72, 0.14, 0.1]} />{material("#7b4fb3")}</mesh>
+        <mesh position={[0, 0.12, 0]}>
+          <boxGeometry args={[0.72, 0.14, 0.1]} />
+          {material("#7b4fb3")}
+        </mesh>
         {[-3, -2, -1, 0, 1, 2, 3].map((n) => (
-          <mesh key={n} position={[n * 0.1, -0.08, 0]}><boxGeometry args={[0.04, 0.28, 0.08]} />{material("#7b4fb3")}</mesh>
+          <mesh key={n} position={[n * 0.1, -0.08, 0]}>
+            <boxGeometry args={[0.04, 0.28, 0.08]} />
+            {material("#7b4fb3")}
+          </mesh>
         ))}
       </group>
     );
   if (id === "ball")
-    return <mesh><sphereGeometry args={[0.3, 24, 18]} />{material("#d95d39")}</mesh>;
-  return <mesh scale={[1.2, 0.8, 1]}><dodecahedronGeometry args={[0.3]} /><meshStandardMaterial color="#8b949b" flatShading /></mesh>;
+    return (
+      <mesh>
+        <sphereGeometry args={[0.3, 24, 18]} />
+        {material("#d95d39")}
+      </mesh>
+    );
+  return (
+    <mesh scale={[1.2, 0.8, 1]}>
+      <dodecahedronGeometry args={[0.3]} />
+      <meshStandardMaterial color="#8b949b" flatShading />
+    </mesh>
+  );
 }
 
-function Prop({ item, index, found, still, onPick }: {
+function Prop({
+  item,
+  index,
+  found,
+  still,
+  onPick,
+}: {
   item: Item;
   index: number;
   found: boolean;
@@ -63,7 +102,13 @@ function Prop({ item, index, found, still, onPick }: {
   );
 }
 
-export default function TapScene({ items, found, mood, still, onPick }: {
+export default function TapScene({
+  items,
+  found,
+  mood,
+  still,
+  onPick,
+}: {
   items: Item[];
   found: Set<string>;
   mood: Mood;
