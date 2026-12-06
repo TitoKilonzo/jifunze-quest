@@ -1,91 +1,157 @@
 # Jifunze Quest
 
-**Learn. Play. Discover. Grow.** A web-first, gamified CBC learning platform for Grades 1-9.
+**Learn. Play. Discover. Grow.** A web-first, gamified Competency-Based Curriculum (CBC) learning platform for Grades 1–9, designed for safe school and home use.
 
-## Quick start
+---
 
-You need Node 22.12+ and PostgreSQL 16 (Docker, or installed locally).
+## Live Deployment & Demo
+
+- **Live Application (Frontend + API):** [https://jifunze-quest.onrender.com](https://jifunze-quest.onrender.com)
+- **API Health Check:** [https://jifunze-quest.onrender.com/api/v1/health](https://jifunze-quest.onrender.com/api/v1/health)
+
+### Demo Accounts (Sandbox / Evaluation)
+
+Password for all demo accounts: `Jifunze@123`
+
+| Role | Email / School ID | Portal |
+|---|---|---|
+| **Learner** | `learner@jifunze.ac.ke` or `JQ-G1-001` | `/learner/dashboard` |
+| **Teacher** | `teacher@jifunze.ac.ke` | `/teacher/dashboard` |
+| **Parent / Guardian** | `parent@jifunze.ac.ke` | `/parent/dashboard` |
+| **Administrator** | `admin@jifunze.ac.ke` | `/admin/curriculum` |
+
+> Demo credentials are strictly for isolated evaluation/staging environments and are never seeded when `NODE_ENV=production`.
+
+---
+
+## UN SDG Alignment
+
+- **SDG 4 — Quality Education:** Delivers structured, interactive CBC lessons, formative assessments, practical evidence tracking, and cross-version mastery progression for primary and junior school learners (Grades 1–9), alongside bilingual English/Kiswahili lesson content and read-aloud accessibility.
+- **SDG 10 — Reduced Inequalities:** Engineered with low-bandwidth route-splitting (`apps/web`), accessible `>= 48px` touch targets, child-safe defaults (no ads, no external tracking, pseudonymous opt-in leaderboards), and school-issued ID sign-in so learners without personal email addresses can participate equally.
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+|---|---|
+| **Frontend (`apps/web`)** | React 18, TypeScript, Vite 6, React Router 7, Tailwind CSS 4, Three.js / React Three Fiber (`QuestWorld` 3D island) |
+| **Backend (`apps/api`)** | Node.js 22, Express 5, TypeScript (`tsx`), Zod, Argon2id (`@node-rs/argon2`), Helmet, Express Rate Limit |
+| **Database & ORM (`prisma/`)** | PostgreSQL 16, Prisma 7 (`@prisma/adapter-pg`) with automatic in-memory mock fallback for local preview without a DB |
+| **Shared Packages (`packages/`)** | `@jq/shared-types`, `@jq/validation` (Zod schemas), `@jq/ui` |
+| **AI Governance (`apps/api/src/modules/ai`)** | Multi-provider registry (`mock` + OpenAI-compatible slots A/B/C), fallback orchestrator, rule-based safety filter, advisory-locked quotas |
+| **Testing & Quality** | Vitest + Supertest (`apps/api/tests/*.test.ts`), Playwright (`e2e/*.spec.ts`), ESLint 9, TypeScript strict checks |
+
+---
+
+## Core Features
+
+- **Public Explorer (`/home`, `/about`, `/faq`, `/contact`):** Interactive Grade/Subject browser, no-login sample practice question, 3D Quest Island preview, and rate-limited contact form with 90-day retention.
+- **Learner Workspace (`/learner/*`):** 3D Quest World navigation, lesson player with Web Speech read-aloud, interactive assessments (multiple choice, matching, ordering, image/audio), cross-version deduplicated XP ledger, badges, quests, classroom challenges, opt-in pseudonymous leaderboard, and AI Lesson Helper.
+- **Teacher Workspace (`/teacher/*`):** Classroom roster search & pagination, assignments, classroom challenges, live classroom quizzes, class & individual learner mastery reports (`3+` evidence rule), practical evidence recording, retake grants, and privacy-preserving AI Assistant.
+- **Parent / Guardian Workspace (`/parent/*`):** Child progress visibility, granular opt-in consent toggles (`learning_progress`, `assessment_results`, `teacher_feedback`, `ai_tutor`), and data erasure requests aligned with Kenya DPA 2019 principles.
+- **Admin Workspace (`/admin/*`):** Curriculum JSON import & versioned publishing, second-person per-lesson content approval, AI Management & draft review, school & user directory with PII erasure, S3 media library, and moderation/contact inboxes.
+
+---
+
+## Advanced Feature: AI Tutor & Teacher Question Assistant (with Safety & Rate-Limit Guardrails)
+
+Our chosen capstone advanced feature is an **end-to-end child-safe AI orchestration pipeline** spanning Learner tutoring, Teacher lesson-planning assistance, and Admin question-draft governance:
+
+1. **Consent & Feature Gating:** Learner tutoring (`POST /api/v1/learner/lessons/:id/tutor`) is blocked unless both `AI_TUTOR_ENABLED=true` and the learner's parent/guardian has explicitly opted into the `ai_tutor` consent purpose (`consent-policy.ts`).
+2. **Input & Output Safety Guardrails (`apps/api/src/modules/ai/safety.ts`):**
+   - Normalizes leetspeak, accents, zero-width characters, and spaced-out spelling (`"k i l l"` / `"w a n t  t o  d i e"`).
+   - Blocks self-harm, sexual content, violence, hate speech, drugs/weapons, prompt-injection attempts, personal-info sharing, unsafe adult/off-platform contact cues, and system-prompt leaks.
+   - Redacts emails, phone numbers, and known learner/teacher names **before** prompts leave the platform (`redact()` and `prepareTeacherRequest()`).
+3. **Concurrency-Safe Hard Rate Limits (`apps/api/src/modules/ai/limits.ts`):**
+   - Uses a PostgreSQL transaction advisory lock (`pg_advisory_xact_lock`) to reserve a daily slot *before* calling any provider, preventing parallel-request race conditions against per-user (`20/day`) and platform (`500/day`) caps, and rolls back failed slots.
+4. **Teacher Assistant & Human-Reviewed Question Drafts (`teacher-assistant.routes.ts`, `ai-publish.service.ts`):**
+   - Teachers access `/teacher/assistant` to plan CBC classroom activities while automatically stripping enrolled learners' names from prompts; answers are never persisted.
+   - Admins generate practice question drafts and lesson summaries in `/admin/ai-management`, review (`APPROVED` / `REJECTED`), and promote approved drafts into a **draft** curriculum version that still requires per-lesson human approval before reaching learners.
+5. **Multi-Provider Routing & Cost Visibility (`orchestrator.ts`, `pricing.ts`):**
+   - Routes requests across configured providers (`mock` or OpenAI-compatible slots) with automatic fallback, prompt version tracking, and 30-day token/cost reporting.
+
+---
+
+## Screenshots
+
+### Public Landing & 3D Quest Island
+![Public landing page and 3D Quest Island](docs/screenshots/home.png)
+
+### Learner Dashboard
+![Learner dashboard](docs/screenshots/learner-dashboard.png)
+
+### Lesson Player & Guardrailed AI Tutor
+![Lesson player with interactive activities and AI Tutor](docs/screenshots/lesson-player-tutor.png)
+
+### Teacher AI Assistant
+![Teacher AI assistant with learner PII redaction notice](docs/screenshots/teacher-assistant.png)
+
+### Admin AI Management & Draft Review
+![Admin AI management usage report and question draft generator](docs/screenshots/admin-ai-management.png)
+
+---
+
+## Local Setup & Commands
+
+### Prerequisites
+
+- **Node.js** `>= 22.12.0` and **npm**
+- **PostgreSQL 16** (optional for quick UI/API preview—when `DATABASE_URL` is omitted, `apps/api` boots with a seeded in-memory mock store)
+
+### Run Locally
 
 ```bash
-docker compose up -d          # or create the same database in a local PostgreSQL
+cp .env.example .env
 npm ci
 npm run db:generate
+```
+
+**With PostgreSQL (recommended for full DB persistence & integration tests):**
+
+```bash
+docker compose up -d
+# Set DATABASE_URL in .env, e.g. postgresql://jq:jq_local_dev@127.0.0.1:5432/jifunze_quest
 npm run db:migrate
 npm run db:seed
-npm run dev                   # serves built web app + API at http://localhost:3000
+npm run dev
 ```
 
-Upgrade status is tracked in [docs/UPGRADE_CHECKLIST.md](./docs/UPGRADE_CHECKLIST.md). Copy `.env.example` to `.env` first.
+**Quick Preview Mode (without local PostgreSQL):**
 
-Create an ignored `.env` in the repository root with `DATABASE_URL` matching your local PostgreSQL server. The Docker Compose default is `postgresql://jq:jq_local_dev@127.0.0.1:5432/jifunze_quest`; change it if your local server uses different credentials.
+```bash
+npm run dev   # serves apps/web + apps/api on http://localhost:3000 using the seeded mock store
+```
 
-### Demo accounts (development only)
+### Verification & Testing
 
-Password for all: `Jifunze@123` (set `SEED_PASSWORD` in `.env` before seeding to change it). These shared demo credentials are for isolated development/demo environments only; never use them with real learner data or on a public production system. 
+The repository keeps its existing Vitest unit/integration suite (`apps/api/tests/*.test.ts`) and Playwright browser suite (`e2e/*.spec.ts`):
 
-For a separate hosted demonstration app and disposable database, follow the [hosted demo setup](./docs/deployment/DEPLOYMENT.md#4c-hosted-public-demo).
+```bash
+npm run lint        # ESLint across all workspaces
+npm run typecheck   # TypeScript checks for apps/api and apps/web
+npm test            # Runs Vitest suite (21 unit test files without DB; +9 integration files when DATABASE_URL is set)
+npm run build       # Prisma generate + Vite production build + API typecheck
+npm run test:e2e    # Playwright end-to-end browser specs (requires Chromium)
+```
 
-| Email / School ID | Role |
-|---|---|
-| `admin@jifunze.ac.ke` | Administrator |
-| `teacher@jifunze.ac.ke` | Teacher of Grade 1 Blue |
-| `learner@jifunze.ac.ke` / `JQ-G1-001` | Grade 1 learner |
-| `parent@jifunze.ac.ke` | Parent of that learner |
+---
 
-### Public pages (no sign-in)
-
-| Page | Visitors can |
-|---|---|
-| `/home` | Choose a grade and subject, try a sample practice question, pick a role to see how the platform works |
-| `/about` | Read how learning works, safety status, and expandable common questions |
-| `/contact` | Submit a rate-limited, spam-protected contact message (stored with 90-day automatic retention) or copy it |
-
-## What works and what remains
-
-| Area | Implemented | Pending / External |
-|---|---|---|
-| Sign-in & access | Argon2id, HTTP-only sessions, CSRF, origin check, role & ownership checks, adult registration, password reset, school-ID learner sign-in, admin user creation/search/PII erasure | Lockout policy & penetration review |
-| Curriculum | Validated JSON import, draft/publish/archive, Grades 1-9 structure, cross-version `stableKey` activity identity | Competencies/values editor, per-lesson approval UI, verified KICD Grade 1 content, DB-level immutability |
-| Learning & assessment | Multiple choice, matching, ordering, image & audio questions, private S3 media uploads, server scoring, retake grants, practical evidence, duplicate-safe submit | Practice mode (`JQ-310`), offline PWA plan |
-| Gamification & mastery | Cross-version deduplicated XP, levels, rule-driven badges, quests, classroom challenges, opt-in pseudonymous leaderboard, 3+ evidence mastery rules; activity results announce newly earned badges, completed quests, and class challenges | Live teacher sign-off on mastery rules (`JQ-507`) |
-| AI | Provider interface, fallback, 3 configurable slots, **mock** tutor, question drafts, lesson summaries, daily usage limits | External AI vendor selection, safety & legal DPO sign-off (`JQ-605`, `JQ-610`, `JQ-612`) |
-| Portals & governance | Learner, Teacher, Parent (consent & erasure requests), and Admin workspaces; assignments, class reports, notifications, content moderation, contact inbox, retention purge | Platform analytics (`JQ-707`), staging deploy (`JQ-801`), backup restore drill (`JQ-807`), UAT walkthrough (`JQ-808`), Kenya DPA legal sign-off (`JQ-805`), ADR team sign-off (`JQ-809`) |
-
-Notification sources and delivery channels are documented in [docs/NOTIFICATIONS.md](./docs/NOTIFICATIONS.md).
-
-Unfinished API routes that have been stubbed return `501` with a ticket ID. Unfinished screens show the ticket and owner.
-
-## Commands
-
-| Command | Does |
-|---|---|
-| `npm run dev` | Run web and API on port 3000 |
-| `npm run lint` / `npm run typecheck` | Code checks |
-| `npm run db:bootstrap` | Reference data and the first administrator, without demo data. Needs `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_PASSWORD` (see `docs/deployment/DEPLOYMENT.md`) |
-| `npm test` | Unit and integration tests. DB integration tests require a migrated, seeded development database |
-| `npm run test:e2e` | Playwright browser suite (`npx playwright install chromium` first; set `E2E_BASE_URL` for deployed sites) |
-| `npm run build` | Generate Prisma client, build `apps/web`, and typecheck `apps/api` |
-| `npm run staging:smoke <url>` | HTTP checks against a deployed site (see `docs/deployment/DEPLOYMENT.md`) |
-| `npm run db:migrate:dev --name x` | Create a migration after editing the schema |
-
-> **Migration warning:** the first migration has a hand-written partial index, `assessment_attempts_one_open`. Read every new migration before committing it and remove any `DROP INDEX` for it.
-
-## Layout
+## Project Layout & Capstone Docs
 
 ```text
-apps/api        Express + TypeScript (src/modules/<domain>)
-apps/web        React + TypeScript + Tailwind
-packages/       shared-types, validation (Zod), ui
-prisma/         the only schema, migrations, seed and demo content
-e2e/            Playwright
-scripts/        Node scripts (staging smoke test, backup restore drill, GitHub issue import)
-docs/           architecture, API, database, security, ADRs, backlog, reviews, status
+apps/api/               Express 5 + TypeScript modular backend (src/modules/<domain>)
+apps/web/               React 18 + Tailwind CSS + Three.js frontend
+packages/               Shared types (@jq/shared-types), Zod schemas (@jq/validation), UI (@jq/ui)
+prisma/                 Prisma schema, SQL migrations, bootstrap & Grade 1 demo seed
+apps/api/tests/         Vitest unit & integration test suites
+e2e/                    Playwright end-to-end browser tests
+DEPLOYMENT.md           Production/staging deployment guide & resolved issues
+CONTRIBUTIONS.md        Individual team member contribution logs
+docs/                   Architecture ADRs, ERD, OpenAPI spec, security DPIA, demo script & submission packet
 ```
 
-## Before real use
-
-Review and close the open P0 operational and legal items in `docs/BACKLOG.md`, including `JQ-209` (verified curriculum content), `JQ-610` & `JQ-612` (AI safety & data-protection sign-off), `JQ-805` (Kenya DPA 2019 legal sign-off on `docs/security/CHILD_DATA_PROTECTION_DPIA.md`), `JQ-807` (backup/restore drill), `JQ-808` (live teacher UAT), and `JQ-110` (`npm run db:bootstrap`; the demo seed refuses to run in production).
-
-## Team
-
-Start with `CONTRIBUTING.md`, `docs/TEAM_ALLOCATION.md`, and `docs/BACKLOG.md`.
+- [Deployment Guide](./DEPLOYMENT.md)
+- [Team Contributions](./CONTRIBUTIONS.md)
+- [Capstone Demo Script (5–7 min)](./docs/CAPSTONE_DEMO_SCRIPT.md)
+- [Capstone Google Doc Submission Packet](./docs/CAPSTONE_SUBMISSION_PACKET.md)
