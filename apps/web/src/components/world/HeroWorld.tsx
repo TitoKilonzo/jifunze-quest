@@ -22,7 +22,7 @@ const PREVIEW: Island[] = [
 export function HeroWorld() {
   const navigate = useNavigate();
   const still = useReducedMotion();
-  const { supported, enabled, toggle } = use3d();
+  const { enabled } = use3d();
   const picture = (
     <img
       className="home-hero-image"
@@ -42,11 +42,6 @@ export function HeroWorld() {
         </div>
       ) : (
         picture
-      )}
-      {supported && (
-        <button type="button" className="world-switch mt-3" aria-pressed={enabled} onClick={toggle}>
-          3D {enabled ? "on" : "off"}
-        </button>
       )}
     </div>
   );

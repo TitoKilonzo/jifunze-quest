@@ -83,7 +83,6 @@ export function GradeExplorer() {
               </div>
             )}
           </div>
-          {data.sourceNote?.startsWith("DEMO") && <p className="text-sm">{data.sourceNote}</p>}
         </div>
       )}
     </section>

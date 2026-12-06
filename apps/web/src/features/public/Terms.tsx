@@ -35,9 +35,8 @@ export function Terms() {
           <h2 className="text-xl font-bold">3. Curriculum content</h2>
         </div>
         <p>
-          Starter demo lessons are provided to evaluate platform features and clearly labeled when not yet verified
-          against official KICD designs. School administrators are responsible for reviewing and approving curriculum
-          packs before publishing them to classrooms.
+          School administrators are responsible for reviewing and approving curriculum packs before publishing them to
+          classrooms.
         </p>
       </section>
 

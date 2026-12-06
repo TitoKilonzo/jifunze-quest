@@ -33,6 +33,23 @@ export const registerSchema = z
   })
   .strict();
 export type RegistrationInput = z.infer<typeof registerSchema>;
+export const MAX_CHILDREN_PER_PARENT = 6;
+export const guardianAddChildSchema = z
+  .object({
+    displayName: z.string().trim().min(2).max(60),
+    gradeLevel: z.number().int().min(1).max(9),
+    relationship: z.string().trim().min(2).max(40).default("Parent/guardian"),
+    purposeDecisions: z
+      .object({
+        learning_progress: z.boolean(),
+        assessment_results: z.boolean(),
+        teacher_feedback: z.boolean(),
+        ai_tutor: z.boolean(),
+      })
+      .strict(),
+  })
+  .strict();
+export type GuardianAddChildInput = z.infer<typeof guardianAddChildSchema>;
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1).max(200),
