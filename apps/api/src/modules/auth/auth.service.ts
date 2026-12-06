@@ -59,7 +59,9 @@ export async function registerAdultAccount(input: RegistrationInput) {
       },
     });
   } catch (error) {
-    if (!isDuplicateEmail(error)) throw error;
+    // Email is the only unique value set here. Prisma 7 driver adapters do not always fill meta.target,
+    // so match on the code and reply the same way whether or not the account already existed.
+    if (!(typeof error === "object" && error !== null && "code" in error && error.code === "P2002")) throw error;
   }
 }
 

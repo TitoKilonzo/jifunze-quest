@@ -1,6 +1,7 @@
 import path from "node:path";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import compression from "compression";
 import express, { Router } from "express";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
@@ -51,6 +52,8 @@ export function createApp() {
       },
     }),
   );
+  // Auth replies carry session tokens, so they stay uncompressed (BREACH).
+  app.use(compression({ filter: (req, res) => !req.path.startsWith("/api/v1/auth") && compression.filter(req, res) }));
   app.use(cors({ origin: webOrigins, credentials: true }));
   // High ceiling: many children in one school share an IP address.
   app.use(rateLimit({ windowMs: 60_000, limit: 600 }));
@@ -68,6 +71,8 @@ export function createApp() {
   });
 
   app.get("/api/v1/public/curriculum", async (_req, res) => {
+    // The same for every visitor and holds no user data, so it may be cached briefly.
+    res.set("cache-control", "public, max-age=60");
     res.json(await publicOutline());
   });
   app.get("/api/v1/public/config", (_req, res) => {

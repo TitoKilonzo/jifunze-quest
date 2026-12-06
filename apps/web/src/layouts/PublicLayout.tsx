@@ -31,11 +31,13 @@ export function PublicLayout() {
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 p-3">
           {isAuthPage ? (
             <span className="mr-auto text-lg font-bold">
+              <img className="mr-2 inline-block align-middle" src="/logo-mark.svg" alt="" width="32" height="32" />
               Jifunze <span className="rounded-md bg-racing px-1.5 text-white">Quest</span>
             </span>
           ) : (
             <>
               <Link to="/home" className="mr-auto text-lg font-bold">
+                <img className="mr-2 inline-block align-middle" src="/logo-mark.svg" alt="" width="32" height="32" />
                 Jifunze <span className="rounded-md bg-racing px-1.5 text-white">Quest</span>
               </Link>
               <button
@@ -92,6 +94,7 @@ export function PublicLayout() {
             <div className="site-footer-brand">
               <div>
                 <p className="site-footer-logo">
+                  <img className="mr-2 inline-block align-middle" src="/logo-mark.svg" alt="" width="32" height="32" />
                   Jifunze <span>Quest</span>
                 </p>
                 <p className="site-footer-tagline">Learn. Play. Discover. Grow.</p>

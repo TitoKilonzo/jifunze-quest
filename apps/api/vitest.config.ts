@@ -19,6 +19,7 @@ export default defineConfig({
       NODE_ENV: "test",
       AI_ROUTE_TUTOR: "mock",
       AI_ROUTE_GENERATION: "mock",
+      AI_TUTOR_ENABLED: "true",
     },
     fileParallelism: false,
     testTimeout: 20_000,

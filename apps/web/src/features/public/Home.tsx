@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { HeroWorld } from "../../components/world/HeroWorld";
 import { GradeExplorer } from "./GradeExplorer";
 import { PracticeDemo } from "./PracticeDemo";
 
@@ -35,40 +36,7 @@ export function Home() {
               <span>No saved progress</span>
             </div>
           </div>
-          <div className="home-hero-scene">
-            <img
-              className="home-hero-image"
-              src="/learning-quest-world.svg"
-              alt="A 3D learning quest board with an open book, practice card, and star milestones."
-              loading="eager"
-              decoding="async"
-            />
-            <Link className="home-hero-hotspot home-hero-hotspot--grades" to="/home#grades">
-              <span className="home-hero-hotspot-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path d="M4 5h16v15H4zM8 3v4M16 3v4M4 9h16M8 13h3M8 17h3" />
-                </svg>
-              </span>
-              <span>
-                <small>CHOOSE A PATH</small>
-                <strong>Explore subjects</strong>
-              </span>
-            </Link>
-            <Link className="home-hero-hotspot home-hero-hotspot--practice" to="/home#practice">
-              <span className="home-hero-hotspot-icon home-hero-hotspot-icon--gold" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path d="m5 12 4 4L19 6M12 3a9 9 0 1 0 9 9" />
-                </svg>
-              </span>
-              <span>
-                <small>READY WHEN YOU ARE</small>
-                <strong>Try a question</strong>
-              </span>
-            </Link>
-            <span className="home-hero-level" aria-hidden="true">
-              <span>★</span> Quest 01
-            </span>
-          </div>
+          <HeroWorld />
         </div>
       </section>
       <div className="mx-auto grid max-w-5xl items-start gap-4 p-4">

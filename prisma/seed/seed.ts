@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { curriculumImportSchema } from "../../packages/validation/src/index";
+import { CONSENT_PURPOSES, curriculumImportSchema } from "../../packages/validation/src/index";
 import { databaseConnectionError, isDatabaseMock, prisma } from "../../apps/api/src/infrastructure/database/prisma";
 import { hashPassword } from "../../apps/api/src/modules/auth/auth.service";
 import { importCurriculum, publishVersion } from "../../apps/api/src/modules/curriculum/curriculum.service";
@@ -81,6 +81,21 @@ async function main() {
     skipDuplicates: true,
   });
 
+  // Access is decided per purpose from consent records, so the demo family needs them.
+  // Only when there are none: re-seeding never overrides a choice the demo parent made.
+  const consentKey = { guardianId: parent.id, learnerId: learner.id };
+  if ((await prisma.consentRecord.count({ where: consentKey })) === 0) {
+    await prisma.consentRecord.createMany({
+      data: CONSENT_PURPOSES.map((purpose) => ({
+        ...consentKey,
+        purpose,
+        policyVersion: "1.1",
+        granted: purpose !== "ai_tutor",
+        note: "Demo seed consent",
+      })),
+    });
+  }
+
   // Quest rules are data (see apps/api/src/modules/gamification/quests.ts). Create once, never overwrite.
   if ((await prisma.quest.count()) === 0) {
     await prisma.quest.createMany({
@@ -107,6 +122,10 @@ async function main() {
         decision: "APPROVED",
         notes: "Pre-approved demo curriculum",
       })),
+    });
+    await prisma.lesson.updateMany({
+      where: { id: { in: lessons.map(({ id }) => id) } },
+      data: { reviewNote: "Approved: demo content, UNVERIFIED by a teacher", reviewedAt: new Date() },
     });
     await publishVersion(version.id, admin.id);
   }

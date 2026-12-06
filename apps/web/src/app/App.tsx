@@ -72,9 +72,6 @@ const AdminMediaLibrary = lazy(() =>
 const Notifications = lazy(() =>
   import("../features/notifications/Notifications").then((m) => ({ default: m.Notifications })),
 );
-const LearnerWorldPreview = lazy(() =>
-  import("../features/design-preview/LearnerWorldPreview").then((m) => ({ default: m.LearnerWorldPreview })),
-);
 
 function PlayLessonRedirect() {
   const { id } = useParams();
@@ -99,9 +96,6 @@ export function App() {
   return (
     <Suspense fallback={<Loading />}>
       <Routes>
-        {import.meta.env.DEV && (
-          <Route path="/design-preview/learner-home" element={<LearnerWorldPreview />} />
-        )}
         <Route path="/" element={<Navigate to="/home" replace />} />
         <Route path="/play" element={<Navigate to="/learner/subjects" replace />} />
         <Route path="/play/:id" element={<PlayLessonRedirect />} />
