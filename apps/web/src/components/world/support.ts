@@ -19,24 +19,17 @@ function stored() {
   }
 }
 
-/** Per-device choice. 3D starts off on data-saver connections and where WebGL is missing. */
+/**
+ * Learners never see a switch. The scene shows wherever it can run and the plain list takes over
+ * on data-saver connections and devices without WebGL. localStorage "jq-3d" = "off" is a hidden
+ * override for support staff and tests.
+ */
 export function use3d() {
-  const [supported] = useState(hasWebGL);
-  const [enabled, setEnabled] = useState(() => {
-    const saved = stored();
-    if (saved) return saved === "on";
-    return !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  const [enabled] = useState(() => {
+    if (stored() === "off") return false;
+    return hasWebGL() && !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
   });
-  const toggle = () =>
-    setEnabled((value) => {
-      try {
-        localStorage.setItem(KEY, value ? "off" : "on");
-      } catch {
-        // Private mode: the choice lasts for this visit only.
-      }
-      return !value;
-    });
-  return { supported, enabled: supported && enabled, toggle };
+  return { enabled };
 }
 
 export function useReducedMotion() {

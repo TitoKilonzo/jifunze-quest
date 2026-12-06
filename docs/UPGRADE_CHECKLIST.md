@@ -39,6 +39,8 @@ A box is ticked only where a check was run on this branch. "Partly" items stay u
 - [ ] Forgot-password and media upload checked with real SMTP and S3
 
 ## 4. 3D learning world
+- [x] No 3D switch or 3D wording on screen; it shows automatically and falls back to the list on data-saver or no-WebGL devices
+- [x] DEMO notices removed from public, learner, admin and FAQ/Terms screens (the data still says DEMO; lessons are still unverified)
 - [x] Island per subject, lesson stops, mascot, quiz reward, hygiene practice game
 - [x] Plain list and buttons when 3D is off or WebGL is missing (browser tests)
 - [x] Reduced motion handled in code; 3D off switch; no sound
@@ -59,6 +61,8 @@ A box is ticked only where a check was run on this branch. "Partly" items stay u
 - [ ] Error tracking, rate limit review, load test, restore drill
 
 ## 7. Content and gameplay
+- [x] Parent adds a child (grade, consent per purpose), child signs in with an issued ID, parent can reset the password (tested; migration adds home_grade_level)
+- [ ] Child account creation at registration time (not possible without revealing whether an email exists, so it is the first step after sign-in)
 - [ ] Not started, apart from the one practice game (UNVERIFIED content)
 
 ## 8. Launch

@@ -34,11 +34,11 @@ export function toIslands(grades: CurriculumGrade[], report?: LearnerReport): Is
 export function WorldPanel({ grades, report }: { grades: CurriculumGrade[]; report?: LearnerReport }) {
   const navigate = useNavigate();
   const still = useReducedMotion();
-  const { supported, enabled, toggle } = use3d();
+  const { enabled } = use3d();
   const islands = toIslands(grades, report).filter((island) => island.stops.length);
   if (!islands.length) return null;
   const open = (id: string) => navigate(`/learner/lessons/${id}`);
-  const unavailable = <p className="world-off">3D is not available on this device. Pick a lesson below.</p>;
+  const unavailable = <p className="world-off">Pick a lesson below to play.</p>;
 
   return (
     <section className="world-panel" aria-labelledby="world-heading">
@@ -47,11 +47,6 @@ export function WorldPanel({ grades, report }: { grades: CurriculumGrade[]; repo
           <h2 id="world-heading">Your quest world</h2>
           <p>{enabled ? "Tap a stop to play. Drag to look around." : "Pick a lesson to play."}</p>
         </div>
-        {supported && (
-          <button type="button" className="world-switch" aria-pressed={enabled} onClick={toggle}>
-            3D {enabled ? "on" : "off"}
-          </button>
-        )}
       </div>
       {enabled && (
         <SafeScene fallback={unavailable}>

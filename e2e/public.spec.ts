@@ -168,7 +168,7 @@ test("registration redirects to sign-in without signing the user in", async ({ p
   await page.getByRole("button", { name: "Create account" }).click();
 
   await expect(page).toHaveURL(/\/auth\/sign-in\?registered=1$/);
-  await expect(page.getByRole("status")).toHaveText("Your account has been created. Sign in with your registered email and password.");
+  await expect(page.getByRole("status")).toHaveText("Your account has been created. Sign in, then add your child under My children.");
 });
 
 test("temporary-password accounts must change their password before continuing", async ({ page }) => {

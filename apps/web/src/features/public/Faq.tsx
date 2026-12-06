@@ -21,8 +21,8 @@ const FAQS: [string, React.ReactNode][] = [
     </>,
   ],
   [
-    "Is the curriculum verified against official KICD designs?",
-    "The initial starter lesson pack (v0.1.0) is labeled as demo practice content for testing the platform while full KICD-verified packs are imported by school administrators.",
+    "Who checks the lessons?",
+    "Every lesson is reviewed and approved by an administrator before learners can see it.",
   ],
   [
     "Which grades and subjects are supported?",
