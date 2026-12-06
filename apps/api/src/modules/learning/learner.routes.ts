@@ -17,6 +17,8 @@ import { listLearnerChallenges } from "../gamification/challenges.service";
 import { getLearnerLeaderboard, updateLeaderboardPreference } from "../gamification/leaderboard.service";
 import { listLearnerAssignments } from "../schools/assignments.service";
 import { learnerConsentPurposes } from "../schools/consent-policy";
+import { z } from "zod";
+import { AVATAR_KEYS, chooseAvatar, companionState } from "../gamification/companion";
 import * as learning from "./learning.service";
 
 export const learnerRoutes = Router();
@@ -45,6 +47,13 @@ learnerRoutes.post("/attempts/:id/submit", async (req, res) => {
 });
 learnerRoutes.get("/attempts/:id/result", async (req, res) => {
   res.json({ attempt: await getAttemptResult(String(req.params.id), req.auth!.userId) });
+});
+learnerRoutes.get("/companion", async (req, res) => {
+  res.json(await companionState(req.auth!.userId));
+});
+learnerRoutes.put("/avatar", async (req, res) => {
+  const { key } = z.object({ key: z.enum(AVATAR_KEYS) }).strict().parse(req.body);
+  res.json(await chooseAvatar(req.auth!.userId, key));
 });
 learnerRoutes.get("/progress", async (req, res) => {
   res.json(await getLearnerReport(req.auth!.userId));

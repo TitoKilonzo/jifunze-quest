@@ -1,6 +1,7 @@
 import type { AchievementSummary } from "@jq/shared-types";
 import { useApi } from "../../hooks/useApi";
 import { BackButton, ErrorNote, Loading, Title } from "../../components/ui";
+import { AvatarPicker } from "../../components/world/Companion";
 
 /** JQ-506: shows badges. What is earned is decided on the server; nothing here can change it. */
 export function LearnerAchievements() {
@@ -12,6 +13,7 @@ export function LearnerAchievements() {
     <div className="space-y-4">
       <BackButton fallbackTo="/learner/dashboard" />
       <Title>My achievements</Title>
+      <AvatarPicker />
       {!data.achievements.length && <p>No badges yet. Check back soon!</p>}
       {!!data.achievements.length && (
         <p>

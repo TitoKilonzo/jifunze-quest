@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
-import { CONSENT_PURPOSES, curriculumImportSchema } from "../../packages/validation/src/index";
+import { CONSENT_PURPOSES } from "../../packages/validation/src/index";
 import { databaseConnectionError, isDatabaseMock, prisma } from "../../apps/api/src/infrastructure/database/prisma";
 import { hashPassword } from "../../apps/api/src/modules/auth/auth.service";
 import { importCurriculum, publishVersion } from "../../apps/api/src/modules/curriculum/curriculum.service";
 import { ensureReferenceData } from "./reference-data";
+import { buildStarterCurriculum } from "./content/starter-curriculum";
 
 if (process.env.NODE_ENV === "production") throw new Error("The demo seed must never run in production.");
 const password = process.env.SEED_PASSWORD || "Jifunze@123";
@@ -109,7 +109,7 @@ async function main() {
   }
   // Import + publish only on an empty database, so re-seeding never replaces live content.
   if ((await prisma.curriculumVersion.count()) === 0) {
-    const data = curriculumImportSchema.parse(JSON.parse(readFileSync(new URL("./content/grade1-demo.json", import.meta.url), "utf8")));
+    const data = buildStarterCurriculum();
     const version = await importCurriculum(data, admin.id);
     const lessons = await prisma.lesson.findMany({
       where: { outcome: { subStrand: { strand: { learningArea: { grade: { curriculumVersionId: version.id } } } } } },
@@ -120,12 +120,12 @@ async function main() {
         lessonId: id,
         reviewerId: admin.id,
         decision: "APPROVED",
-        notes: "Pre-approved demo curriculum",
+        notes: "Pre-approved starter curriculum",
       })),
     });
     await prisma.lesson.updateMany({
       where: { id: { in: lessons.map(({ id }) => id) } },
-      data: { reviewNote: "Approved: demo content, UNVERIFIED by a teacher", reviewedAt: new Date() },
+      data: { reviewNote: "Approved: starter content, UNVERIFIED by a teacher", reviewedAt: new Date() },
     });
     await publishVersion(version.id, admin.id);
   }

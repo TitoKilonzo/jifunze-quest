@@ -25,7 +25,7 @@ function Stars({ still }: { still: boolean }) {
   );
 }
 
-export default function RewardScene({ passed, still }: { passed: boolean; still: boolean }) {
+export default function RewardScene({ passed, still, fur }: { passed: boolean; still: boolean; fur?: string }) {
   return (
     <div className="reward-canvas" aria-hidden="true">
       <Canvas
@@ -36,7 +36,7 @@ export default function RewardScene({ passed, still }: { passed: boolean; still:
       >
         <hemisphereLight args={["#ffffff", "#b9d9e8", 1.8]} />
         <directionalLight position={[3, 5, 4]} intensity={1.6} />
-        <Mascot mood={passed ? "cheer" : "encourage"} still={still} />
+        <Mascot mood={passed ? "cheer" : "encourage"} still={still} fur={fur} />
         {passed && <Stars still={still} />}
       </Canvas>
     </div>
