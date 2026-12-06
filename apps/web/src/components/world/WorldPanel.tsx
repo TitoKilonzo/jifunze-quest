@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import type { CurriculumGrade, LearnerReport } from "@jq/shared-types";
 import { SafeScene } from "./SafeScene";
 import { use3d, useReducedMotion } from "./support";
+import { useFur } from "./Companion";
 import type { Island, Stop } from "./QuestWorld";
 
 const QuestWorld = lazy(() => import("./QuestWorld"));
@@ -34,6 +35,7 @@ export function toIslands(grades: CurriculumGrade[], report?: LearnerReport): Is
 export function WorldPanel({ grades, report }: { grades: CurriculumGrade[]; report?: LearnerReport }) {
   const navigate = useNavigate();
   const still = useReducedMotion();
+  const fur = useFur();
   const { enabled } = use3d();
   const islands = toIslands(grades, report).filter((island) => island.stops.length);
   if (!islands.length) return null;
@@ -57,7 +59,7 @@ export function WorldPanel({ grades, report }: { grades: CurriculumGrade[]; repo
               </p>
             }
           >
-            <QuestWorld islands={islands} still={still} onOpen={open} />
+            <QuestWorld islands={islands} still={still} fur={fur} onOpen={open} />
           </Suspense>
         </SafeScene>
       )}

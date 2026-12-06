@@ -145,6 +145,7 @@ model User {
   status             UserStatus @default(ACTIVE)
   mustChangePassword Boolean    @default(false) @map("must_change_password")
   homeGradeLevel     Int?       @map("home_grade_level")
+  avatarKey          String?    @map("avatar_key")
   leaderboardOptIn   Boolean    @default(false) @map("leaderboard_opt_in")
   leaderboardAlias   String?    @map("leaderboard_alias")
   erasedAt           DateTime?  @map("erased_at")

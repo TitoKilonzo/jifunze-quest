@@ -63,6 +63,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ),
     signOut: async () => {
       await api("/auth/sign-out", { method: "POST" });
+      // Nothing from the API is cached, but static files are cleared too so a shared device is left clean.
+      navigator.serviceWorker?.controller?.postMessage("clear-caches");
       setCsrf("");
       setUser(null);
     },
