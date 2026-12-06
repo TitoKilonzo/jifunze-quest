@@ -46,7 +46,7 @@ A box is ticked only where a check was run on this branch. "Partly" items stay u
 - [x] Reduced motion handled in code; 3D off switch; no sound
 - [ ] Locked stops (the server has no lesson unlock rule yet)
 - [ ] Chest, spinning badge, level-up moment
-- [ ] Avatar picker (unlocks must come from the server)
+- [x] Avatar picker, unlocks decided by the server
 - [ ] Mini-game stored with lesson data (today tied to one demo lesson title)
 - [ ] Redesign of sign-in, teacher, parent and admin screens (they only get the new shapes)
 - [ ] Tested on a low-cost Android phone
@@ -61,12 +61,15 @@ A box is ticked only where a check was run on this branch. "Partly" items stay u
 - [ ] Error tracking, rate limit review, load test, restore drill
 
 ## 7. Content and gameplay
+- [x] Starter lesson and server-graded quiz for every learning area in Grades 1-9 (69 areas, 69 lessons). Written by the team, UNVERIFIED by a teacher; Indigenous Language is left to schools (tested for coverage)
+- [x] Daily quest and gentle weekly stars: days are only added, nothing resets (tested, server-side, Nairobi time)
+- [x] Avatar colours unlocked by XP; the server checks the XP (tested)
 - [x] Parent adds a child (grade, consent per purpose), child signs in with an issued ID, parent can reset the password (tested; migration adds home_grade_level)
 - [ ] Child account creation at registration time (not possible without revealing whether an email exists, so it is the first step after sign-in)
-- [ ] Not started, apart from the one practice game (UNVERIFIED content)
 
 ## 8. Launch
 - [x] Web app manifest and icons
-- [ ] Service worker and offline lessons
+- [x] Service worker: offline page and cached app files; no API data cached; cleared at sign-out (checked in a real browser)
+- [ ] Offline lessons and quizzes (needs a design for syncing answers without trusting client scores)
 - [ ] Accessibility and low-bandwidth pass on the new screens
 - [ ] Staging smoke test, teacher acceptance, content approval

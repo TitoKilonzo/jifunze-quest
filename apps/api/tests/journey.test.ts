@@ -388,7 +388,7 @@ describe("public visitors", () => {
         expect(area.topics.every((t: unknown) => typeof t === "string")).toBe(true);
       }
     }
-    expect(res.body.grades[0].learningAreas[0].name).toBe("Environmental Activities");
+    expect(res.body.grades[0].learningAreas.map((a: any) => a.name)).toContain("Environmental Activities");
     expect(JSON.stringify(res.body)).not.toContain("We keep our bodies"); // lesson text
   });
 });
@@ -397,7 +397,8 @@ describe("Release 1 learner journey", () => {
   it("shows only the learner's grade", async () => {
     const res = await learner.get("/learner/curriculum");
     expect(res.body.grades.map((g: any) => g.level)).toEqual([1]);
-    const id = res.body.grades[0].learningAreas[0].strands[0].subStrands[0].outcomes[0].lessons[0].id;
+    const env = res.body.grades[0].learningAreas.find((a: any) => a.name === "Environmental Activities");
+    const id = env.strands[0].subStrands[0].outcomes[0].lessons[0].id;
     const opened = await learner.get(`/learner/lessons/${id}`);
     expect(opened.status).toBe(200);
     lesson = opened.body.lesson;

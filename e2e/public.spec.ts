@@ -6,7 +6,9 @@ test("a visitor can move between public pages and use the dropdowns", async ({ p
   await page.getByLabel("Subject").selectOption("Environmental Activities");
   await expect(page.getByText("Social Environment › Cleaning My Body")).toBeVisible();
   await page.getByLabel("Grade").selectOption("5");
-  await expect(page.getByText("Lessons for Grade 5 have not been published yet.")).toBeVisible();
+  // Every grade from 1 to 9 now has lessons, so Grade 5 lists its own subjects.
+  await page.getByLabel("Subject").selectOption("Science and Technology");
+  await expect(page.getByText("Solids, Liquids and Gases")).toBeVisible();
 
   await page.getByLabel("Topic").selectOption("Numbers");
   await page.getByLabel("What is 4 + 3?").selectOption({ label: "7" });

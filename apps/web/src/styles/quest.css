@@ -9,10 +9,11 @@
 .world-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; }
 .world-head h2 { font-size: 1.5rem; font-weight: 900; }
 .world-switch { min-height: 48px; min-width: 5.5rem; border: 2px solid var(--color-glacier); border-radius: 999px; background: var(--color-glacier-soft); font-weight: 800; cursor: pointer; }
+.world-canvas[data-rows="3"] { height: clamp(24rem, 62vh, 34rem); }
 .world-canvas { height: clamp(20rem, 52vh, 30rem); background: linear-gradient(#bfe6f7, #f4f9fc); touch-action: pan-y; }
 .world-canvas canvas { touch-action: pan-y !important; }
 .world-off { padding: 1.5rem; text-align: center; background: var(--color-glacier-soft); }
-.island-label { display: block; white-space: nowrap; border-radius: 999px; background: #fff; padding: 0.25rem 0.8rem; font-size: 0.8rem; font-weight: 800; box-shadow: 0 3px 0 rgb(16 42 58 / 15%); }
+.island-label { display: block; max-width: 8.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 999px; background: #fff; padding: 0.25rem 0.8rem; font-size: 0.8rem; font-weight: 800; box-shadow: 0 3px 0 rgb(16 42 58 / 15%); }
 .world-paths { display: grid; gap: 1rem; padding: 1rem 1.25rem 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
 .world-paths h3 { margin-bottom: 0.5rem; font-weight: 800; }
 .world-paths ol { display: grid; gap: 0.6rem; }

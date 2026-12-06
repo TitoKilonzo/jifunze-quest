@@ -94,8 +94,10 @@ function IslandModel({
   position,
   active,
   still,
+  fur,
   onOpen,
 }: {
+  fur?: string;
   island: Island;
   position: [number, number, number];
   active: boolean;
@@ -131,7 +133,7 @@ function IslandModel({
       ))}
       {active && (
         <group position={target >= 0 ? [at(target)[0] * 0.35, 0.3, -0.25] : [0, 0.3, -0.2]} scale={0.72}>
-          <Mascot still={still} />
+          <Mascot still={still} fur={fur} />
         </group>
       )}
       <Html position={[0, -0.75, 1.3]} center zIndexRange={[5, 0]}>
@@ -141,29 +143,32 @@ function IslandModel({
   );
 }
 
-function Camera({ width }: { width: number }) {
+function Camera({ width, depth }: { width: number; depth: number }) {
   const { camera, size } = useThree();
   useEffect(() => {
     // Keep every island in frame on narrow phones as well as wide screens.
     const aspect = size.width / Math.max(size.height, 1);
-    const distance = Math.max(7, (width / aspect) * 1.75);
+    const distance = Math.max(7, (width / aspect) * 1.6, depth * 0.85 + 4);
     camera.position.set(0, distance * 0.52, distance * 0.85);
     camera.lookAt(0, 0, 0);
-  }, [camera, size, width]);
+  }, [camera, size, width, depth]);
   return null;
 }
 
 export default function QuestWorld({
   islands,
   still,
+  fur,
   onOpen,
 }: {
+  fur?: string;
   islands: Island[];
   still: boolean;
   onOpen: (id: string) => void;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
+  const [size] = useState(() => ({ narrow: window.innerWidth < 640 }));
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => setVisible(Boolean(entry?.isIntersecting)));
     if (holder.current) observer.observe(holder.current);
@@ -171,14 +176,20 @@ export default function QuestWorld({
   }, []);
 
   const shown = islands.slice(0, MAX_ISLANDS);
-  const columns = Math.min(shown.length, 3);
-  const rows = Math.ceil(shown.length / 3);
+  // Two islands per row on a phone, three on wider screens.
+  const perRow = size.narrow ? 2 : 3;
+  const columns = Math.min(shown.length, perRow);
+  const rows = Math.ceil(shown.length / perRow);
   const active = Math.max(
     0,
     shown.findIndex((island) => island.stops.some((stop) => stop.state === "next")),
   );
   return (
-    <div ref={holder} className="world-canvas">
+    <div
+      ref={holder}
+      className="world-canvas"
+      data-rows={Math.ceil(Math.min(islands.length, MAX_ISLANDS) / (size.narrow ? 2 : 3))}
+    >
       <Canvas
         shadows
         dpr={[1, 1.5]}
@@ -188,18 +199,19 @@ export default function QuestWorld({
       >
         <hemisphereLight args={["#ffffff", "#b9d9e8", 1.6]} />
         <directionalLight position={[4, 7, 5]} intensity={1.8} castShadow />
-        <Camera width={columns * 3.5 + (rows - 1)} />
+        <Camera width={columns * 3.7} depth={rows * 4.2} />
         {shown.map((island, index) => (
           <IslandModel
             key={island.id}
             island={island}
             position={[
-              ((index % 3) - (columns - 1) / 2) * 3.7,
+              ((index % perRow) - (columns - 1) / 2) * 3.7,
               index % 2 ? 0.25 : 0,
-              (Math.floor(index / 3) - (rows - 1) / 2) * 3.4,
+              (Math.floor(index / perRow) - (rows - 1) / 2) * 4.2,
             ]}
             active={index === active}
             still={still}
+            fur={fur}
             onOpen={onOpen}
           />
         ))}

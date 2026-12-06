@@ -5,6 +5,7 @@ import { useApi } from "../../hooks/useApi";
 import { ReportView } from "../../components/ReportView";
 import { useAuth } from "../auth/AuthContext";
 import { WorldPanel } from "../../components/world/WorldPanel";
+import { DailyCard } from "../../components/world/Companion";
 
 export function LearnerDashboard() {
   const { user } = useAuth();
@@ -73,6 +74,8 @@ export function LearnerDashboard() {
           <span className="learner-art-star learner-art-star--two">★</span>
         </div>
       </section>
+
+      <DailyCard />
 
       <WorldPanel grades={data.grades} report={report} />
 
@@ -220,7 +223,9 @@ export function LearnerDashboard() {
                 ))}
               </ul>
             ) : (
-              <p>Classroom assignments from your teacher appear here. Your published lessons are ready whenever you are.</p>
+              <p>
+                Classroom assignments from your teacher appear here. Your published lessons are ready whenever you are.
+              </p>
             )}
             <Link to="/learner/assignments">
               View assignments <span aria-hidden="true">→</span>
