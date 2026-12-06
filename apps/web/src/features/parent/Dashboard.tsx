@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { GuardianChildSummary } from "@jq/shared-types";
 import { useApi } from "../../hooks/useApi";
-import { EmptyNote, ErrorNote, Loading, Title } from "../../components/ui";
+import { ErrorNote, Loading, Title } from "../../components/ui";
 import { api } from "../../services/api";
+import { AddChild } from "./AddChild";
 
 const POLICY_VERSION = "1.1";
 
@@ -137,11 +138,7 @@ export function ParentDashboard() {
           {status}
         </p>
       )}
-      {!data.children.length && (
-        <EmptyNote title="No children are linked to your account yet">
-          The school links a child to your account. Ask the school office if you expected to see one here.
-        </EmptyNote>
-      )}
+      <AddChild first={!data.children.length} onDone={reload} />
       <ul className="grid gap-4 md:grid-cols-2" aria-label="Linked children">
         {data.children.map((c) => {
           const purposeDecisions = purposesFor(c.learner.id, c);

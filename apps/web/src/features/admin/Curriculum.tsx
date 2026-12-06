@@ -55,7 +55,7 @@ export function AdminCurriculum() {
     <div className="space-y-4">
       <Title>Curriculum versions</Title>
       <p className="card text-sm">
-        Sample curriculum v0.1.0 is marked as demo content aligned to CBC strands for review. Clone a version into a new
+        Clone a version into a new
         draft to update lessons safely without changing past learner records.
       </p>
       <label className="card block space-y-2">
@@ -85,7 +85,7 @@ export function AdminCurriculum() {
             {v.name} · v{v.version}{" "}
             <span className="ml-2 rounded-lg bg-glacier-soft px-2 py-0.5 text-sm">{v.status}</span>
           </h2>
-          <p className="text-sm">{v.sourceNote}</p>
+          {!v.sourceNote.startsWith("DEMO") && <p className="text-sm">{v.sourceNote}</p>}
           <div className="flex flex-wrap gap-2">
             {v.status === "DRAFT" && (
               <button

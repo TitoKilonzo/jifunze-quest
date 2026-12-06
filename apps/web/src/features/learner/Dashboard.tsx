@@ -126,9 +126,6 @@ export function LearnerDashboard() {
                 <h3>Grade {grade.level}</h3>
                 <span>{grade.learningAreas.length} learning areas</span>
               </div>
-              {grade.curriculumVersion.sourceNote.startsWith("DEMO") && (
-                <p className="learner-demo-note">{grade.curriculumVersion.sourceNote}</p>
-              )}
               <div className="learner-area-grid">
                 {grade.learningAreas.map((area) => {
                   const lessons = area.strands.flatMap((strand) =>

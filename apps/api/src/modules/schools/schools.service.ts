@@ -1,8 +1,10 @@
 import type { Prisma } from "@prisma/client";
-import type { GuardianConsentInput, ListPaginationQuery } from "@jq/validation";
+import { randomInt } from "node:crypto";
+import { MAX_CHILDREN_PER_PARENT, type GuardianAddChildInput, type GuardianConsentInput, type ListPaginationQuery } from "@jq/validation";
 import type { GuardianChildSummary, Role } from "@jq/shared-types";
 import { prisma } from "../../infrastructure/database/prisma";
-import { notFound } from "../../shared/errors";
+import { AppError, notFound } from "../../shared/errors";
+import { hashPassword } from "../auth/auth.service";
 import { createUserNotification } from "../notifications/notifications.service";
 import { learnerConsentPurposesFor, requireLearnerPurpose } from "./consent-policy";
 
@@ -14,7 +16,13 @@ export async function learnerGradeLevels(learnerId: string): Promise<number[]> {
     where: { userId: learnerId, memberType: "LEARNER" },
     select: { classroom: { select: { gradeLevel: true } } },
   });
-  return [...new Set(rows.map((r) => r.classroom.gradeLevel))];
+  const levels = rows.map((r) => r.classroom.gradeLevel);
+  if (!levels.length) {
+    // A child added by a parent studies at home, with no classroom.
+    const home = await prisma.user.findUnique({ where: { id: learnerId }, select: { homeGradeLevel: true } });
+    if (home?.homeGradeLevel) levels.push(home.homeGradeLevel);
+  }
+  return [...new Set(levels)];
 }
 
 export async function teacherClassrooms(teacherId: string, query: Partial<ListPaginationQuery> = {}) {
@@ -107,6 +115,85 @@ export async function guardianChildren(guardianId: string): Promise<GuardianChil
       learner: r.learner,
     };
   });
+}
+
+// No 0/O/1/I/L so a child can read the details aloud or copy them from paper.
+const READABLE = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const pick = (length: number) => Array.from({ length }, () => READABLE[randomInt(READABLE.length)]).join("");
+const newChildPassword = () => `${pick(4)}-${pick(4)}-${pick(4)}`;
+
+/** A parent creates a child account linked to them, with consent recorded per purpose. */
+export async function guardianAddChild(guardianId: string, input: GuardianAddChildInput) {
+  const count = await prisma.guardianRelationship.count({ where: { guardianId } });
+  if (count >= MAX_CHILDREN_PER_PARENT) {
+    throw new AppError(409, "CHILD_LIMIT", `You can add up to ${MAX_CHILDREN_PER_PARENT} children. Ask the school office for more.`);
+  }
+  const password = newChildPassword();
+  const passwordHash = await hashPassword(password);
+  const role = await prisma.role.findUniqueOrThrow({ where: { name: "LEARNER" } });
+  const now = new Date();
+  const purposes = input.purposeDecisions;
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const identifier = `JQ-H-${pick(6)}`;
+    try {
+      const learner = await prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            schoolIssuedId: identifier,
+            displayName: input.displayName,
+            passwordHash,
+            homeGradeLevel: input.gradeLevel,
+            roles: { create: { roleId: role.id } },
+          },
+          select: { id: true, displayName: true },
+        });
+        await tx.guardianRelationship.create({
+          data: {
+            guardianId,
+            learnerId: created.id,
+            relationship: input.relationship,
+            consentGranted: Object.values(purposes).every(Boolean),
+            consentRecordedAt: now,
+          },
+        });
+        await tx.consentRecord.createMany({
+          data: Object.entries(purposes).map(([purpose, granted]) => ({
+            guardianId,
+            learnerId: created.id,
+            purpose,
+            policyVersion: DEFAULT_POLICY_VERSION,
+            granted,
+            recordedAt: now,
+          })),
+        });
+        await tx.auditLog.create({ data: { actorId: guardianId, action: "GUARDIAN_CHILD_ADDED", target: created.id } });
+        return created;
+      });
+      return { learner: { ...learner, schoolIssuedId: identifier }, signIn: { identifier, password } };
+    } catch (error) {
+      // Only a clash on the generated ID is worth another try.
+      if (!(typeof error === "object" && error !== null && "code" in error && error.code === "P2002")) throw error;
+    }
+  }
+  throw new AppError(503, "TRY_AGAIN", "Could not create the account. Please try again.");
+}
+
+/** The password is shown once, so a parent who lost it gets a new one. */
+export async function guardianResetChildPassword(guardianId: string, learnerId: string) {
+  const link = await prisma.guardianRelationship.findUnique({
+    where: { guardianId_learnerId: { guardianId, learnerId } },
+    select: { learner: { select: { schoolIssuedId: true, homeGradeLevel: true } } },
+  });
+  // Only children the parent created at home; school-issued accounts are reset by the school.
+  if (!link?.learner.schoolIssuedId || !link.learner.homeGradeLevel) throw notFound("Learner");
+  const password = newChildPassword();
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: learnerId }, data: { passwordHash: await hashPassword(password) } }),
+    prisma.session.deleteMany({ where: { userId: learnerId } }),
+    prisma.auditLog.create({ data: { actorId: guardianId, action: "GUARDIAN_CHILD_PASSWORD_RESET", target: learnerId } }),
+  ]);
+  return { signIn: { identifier: link.learner.schoolIssuedId, password } };
 }
 
 /** JQ-805 / B-06: guardian records or withdraws consent with append-only audit trail per purpose. */

@@ -101,7 +101,7 @@ export function SignIn() {
       <form onSubmit={submit} className="space-y-4">
         {accountCreated && (
           <p className="rounded-xl bg-glacier-soft p-3 text-sm" role="status">
-            Your account has been created. Sign in with your registered email and password.
+            Your account has been created. Sign in, then add your child under My children.
           </p>
         )}
         {passwordReset && (
