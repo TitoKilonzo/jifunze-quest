@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import type { LessonView } from "@jq/shared-types";
 import { useApi } from "../../hooks/useApi";
 import { BackButton, ErrorNote, Loading } from "../../components/ui";
+import { TapGame } from "../../components/world/TapGame";
 import { ActivityCard } from "../assessments/ActivityCard";
 import { Tutor } from "../ai/Tutor";
 import { ReportContent } from "./ReportContent";
@@ -61,6 +62,8 @@ export function LessonPlayer() {
         <p className="whitespace-pre-line text-lg leading-relaxed">{lesson.content}</p>
         <ReportContent contentId={lesson.id} />
       </article>
+      {/* Demo lesson only until lessons can carry their own mini-game. */}
+      {lesson.title.startsWith("Cleaning My Body") && <TapGame />}
       {lesson.assessmentAvailable ? (
         [...lesson.activities]
           .sort((a, b) => Number(b.activityType === "MATCHING") - Number(a.activityType === "MATCHING"))

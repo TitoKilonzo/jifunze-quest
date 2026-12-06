@@ -4,6 +4,7 @@ import { BackButton, ErrorNote, Loading, Title } from "../../components/ui";
 import { useApi } from "../../hooks/useApi";
 import { ReportView } from "../../components/ReportView";
 import { useAuth } from "../auth/AuthContext";
+import { WorldPanel } from "../../components/world/WorldPanel";
 
 export function LearnerDashboard() {
   const { user } = useAuth();
@@ -72,6 +73,8 @@ export function LearnerDashboard() {
           <span className="learner-art-star learner-art-star--two">★</span>
         </div>
       </section>
+
+      <WorldPanel grades={data.grades} report={report} />
 
       <section className="learner-stat-grid" aria-label="Learning summary">
         <article className="learner-stat-card">

@@ -181,6 +181,7 @@ export function RoleLayout({ role, links }: { role: Role; links: [string, string
       {menuOpen && <div className="role-drawer-backdrop" aria-hidden="true" onClick={() => setMenuOpen(false)} />}
       <aside id="role-navigation" className={`role-sidebar${menuOpen ? " is-open" : ""}`}>
         <Link className="role-brand" to={homeFor(user.roles)} onClick={() => setMenuOpen(false)}>
+          <img src="/logo-mark.svg" alt="" width="32" height="32" />
           Jifunze <span>Quest</span>
         </Link>
         <p className="role-sidebar-caption">{workspaceCaption[role]}</p>

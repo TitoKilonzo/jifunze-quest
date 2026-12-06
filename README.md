@@ -15,6 +15,8 @@ npm run db:seed
 npm run dev                   # serves built web app + API at http://localhost:3000
 ```
 
+Upgrade status is tracked in [docs/UPGRADE_CHECKLIST.md](./docs/UPGRADE_CHECKLIST.md). Copy `.env.example` to `.env` first.
+
 Create an ignored `.env` in the repository root with `DATABASE_URL` matching your local PostgreSQL server. The Docker Compose default is `postgresql://jq:jq_local_dev@127.0.0.1:5432/jifunze_quest`; change it if your local server uses different credentials.
 
 ### Demo accounts (development only)

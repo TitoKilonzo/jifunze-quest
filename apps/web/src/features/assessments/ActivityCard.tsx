@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ActivityView, SubmitResult } from "@jq/shared-types";
 import { api } from "../../services/api";
 import { ErrorNote } from "../../components/ui";
+import { Reward } from "../../components/world/Reward";
 import { isComplete, QuestionInput, type Answer } from "./QuestionInput";
 
 export function ActivityCard({ activity, onDone }: { activity: ActivityView; onDone(): void }) {
@@ -61,6 +62,7 @@ export function ActivityCard({ activity, onDone }: { activity: ActivityView; onD
           role="status"
           className={`space-y-2 rounded-xl border-2 p-3 ${result.passed ? "border-glacier bg-glacier-soft" : "border-dashed border-ink/50 bg-polar"}`}
         >
+          <Reward passed={result.passed} />
           <p className="text-xl font-bold">{result.score}%</p>
           <p>{result.feedback}</p>
           {result.xpAwarded > 0 && <p className="text-lg font-bold text-racing">+{result.xpAwarded} XP</p>}
